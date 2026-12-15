@@ -1,0 +1,16 @@
+[package]
+name = "flowrun-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HTTP API server for FlowRun: run .flowrun programs and generate code"
+
+[[bin]]
+name = "flowrun-api"
+path = "src/main.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+flowrun-core = { path = "../flowrun-core" }
+flowrun-codegen = { path = "../flowrun-codegen" }
