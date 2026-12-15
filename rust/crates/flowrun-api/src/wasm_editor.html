@@ -126,7 +126,7 @@ input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var
 
 <script type="module">
 window.__mod = 'started';
-import initWasm, { WasmRunner, WasmDebugger, render_dot, generate_code, function_names, normalise, languages } from '/wasm/flowrun_wasm.js';
+import initWasm, { WasmRunner, WasmDebugger, render_dot, generate_code, function_names, normalise, languages } from './flowrun_wasm.js';
 window.__mod = 'linked';
 
 const $ = s => document.querySelector(s);
@@ -666,8 +666,8 @@ window.__boot = 'ok';
   document.title = 'BOOTERR ' + e;
 }
 </script>
-<script src="/vendor/d3.min.js"></script>
-<script src="/vendor/graphviz.umd.js"></script>
-<script src="/vendor/d3-graphviz.min.js"></script>
+<script src="../vendor/d3.min.js"></script>
+<script src="../vendor/graphviz.umd.js"></script>
+<script src="../vendor/d3-graphviz.min.js"></script>
 </body>
 </html>

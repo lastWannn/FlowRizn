@@ -115,6 +115,19 @@ fn respond(
     Ok(())
 }
 
+/// 302 with a RELATIVE Location: works both behind the nginx `/flowrun/`
+/// prefix and on the direct tailnet URL.
+fn redirect(stream: &mut TcpStream, location: &str) -> std::io::Result<()> {
+    let body = format!("moved to {location}");
+    let head = format!(
+        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body.as_bytes())?;
+    Ok(())
+}
+
 fn json_error(msg: &str) -> String {
     let mut map = BTreeMap::new();
     map.insert("error", msg);
@@ -127,7 +140,18 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         return Ok(());
     };
     match (req.method.as_str(), req.path.as_str()) {
-        ("GET", "/") | ("GET", "/index.html") => match demo_html() {
+        // The Rust/WASM editor is the default entry point.
+        ("GET", "/") | ("GET", "/index.html") => redirect(&mut stream, "./wasm/"),
+        ("GET", "/wasm") => redirect(&mut stream, "./wasm/"),
+        ("GET", "/wasm/") => respond(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            WASM_EDITOR_HTML,
+        ),
+        // The original Scala.js editor, kept as the codegen reference.
+        ("GET", "/legacy") => redirect(&mut stream, "./legacy/"),
+        ("GET", "/legacy/") => match demo_html() {
             Some(html) => respond(&mut stream, "200 OK", "text/html; charset=utf-8", &html),
             None => respond(
                 &mut stream,
@@ -136,12 +160,6 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 &json_error("editor assets not found; set FLOWRUN_REPO"),
             ),
         },
-        ("GET", "/wasm") => respond(
-            &mut stream,
-            "200 OK",
-            "text/html; charset=utf-8",
-            WASM_EDITOR_HTML,
-        ),
         ("GET", "/playground") => {
             respond(&mut stream, "200 OK", "text/html; charset=utf-8", page())
         }
@@ -254,7 +272,14 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         _ => {
             // static editor assets: /vendor/*, /scripts/*, /flowrun.css, /main.css, /images/*
             if req.method == "GET" {
-                if let Some((gzipped, resp)) = serve_static(&req.path, req.accept_gzip) {
+                // `/legacy/<asset>` serves the same files as `/<asset>`, so the
+                // legacy page's relative URLs resolve on every host.
+                let asset_path = req
+                    .path
+                    .strip_prefix("/legacy")
+                    .filter(|p| p.starts_with('/'))
+                    .unwrap_or(&req.path);
+                if let Some((gzipped, resp)) = serve_static(asset_path, req.accept_gzip) {
                     return respond_bytes(&mut stream, resp.0, resp.1, resp.2, gzipped);
                 }
             }
@@ -285,7 +310,14 @@ fn demo_html() -> Option<String> {
     // demo.html is a Jekyll layout: the single `{{page.content}}` slot receives
     // the page body — here the blank editor instance div.
     let html = std::fs::read_to_string(demo).ok()?;
-    Some(html.replace("{{page.content}}", "<div class=\"flowrun-instance\"></div>"))
+    Some(
+        html.replace("{{page.content}}", "<div class=\"flowrun-instance\"></div>")
+            // Relative asset URLs: the page is served at `/legacy/` (direct) and
+            // at `/flowrun/legacy/` behind nginx, so absolute `/vendor/...`
+            // would escape the proxy prefix and 404 at the domain root.
+            .replace("href=\"/", "href=\"")
+            .replace("src=\"/", "src=\""),
+    )
 }
 
 fn content_type_of(path: &str) -> &'static str {
