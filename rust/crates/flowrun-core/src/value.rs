@@ -1,0 +1,255 @@
+//! Runtime values, ported from `eval/RunVal.scala`.
+//!
+//! `Value` keeps the static type alongside the payload because the Scala
+//! interpreter preserves the runtime type during evaluation (`IntegerVal` and
+//! `RealVal` stay distinct even though JavaScript could not tell them apart).
+//!
+//! Number formatting follows the original `valueString`: integers print bare and
+//! reals print with Rust's shortest round-trip form, which matches Scala.js
+//! `Double.toString` for every value FlowRun can produce.
+
+use std::fmt;
+
+use crate::ast::ExpressionType;
+use crate::errors::FlowRunError;
+
+/// A runtime value: the `RunVal` enum of the Scala interpreter.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    /// `NoVal`: the absence of a value (`Void`, prints as `()`).
+    None,
+    Integer(i32),
+    Real(f64),
+    String(String),
+    Boolean(bool),
+    IntegerArray(Vec<i32>),
+    RealArray(Vec<f64>),
+    StringArray(Vec<String>),
+    BooleanArray(Vec<bool>),
+    IntegerMatrix(Vec<Vec<i32>>),
+    RealMatrix(Vec<Vec<f64>>),
+    StringMatrix(Vec<Vec<String>>),
+    BooleanMatrix(Vec<Vec<bool>>),
+}
+
+impl Value {
+    /// The static type this value carries (`RunVal.tpe`).
+    pub fn tpe(&self) -> ExpressionType {
+        match self {
+            Value::None => ExpressionType::Void,
+            Value::Integer(_) => ExpressionType::Integer,
+            Value::Real(_) => ExpressionType::Real,
+            Value::String(_) => ExpressionType::String,
+            Value::Boolean(_) => ExpressionType::Boolean,
+            Value::IntegerArray(_) => ExpressionType::IntegerArray,
+            Value::RealArray(_) => ExpressionType::RealArray,
+            Value::StringArray(_) => ExpressionType::StringArray,
+            Value::BooleanArray(_) => ExpressionType::BooleanArray,
+            Value::IntegerMatrix(_) => ExpressionType::IntegerMatrix,
+            Value::RealMatrix(_) => ExpressionType::RealMatrix,
+            Value::StringMatrix(_) => ExpressionType::StringMatrix,
+            Value::BooleanMatrix(_) => ExpressionType::BooleanMatrix,
+        }
+    }
+
+    /// `RunVal.valueString`: how a value is rendered inside program output.
+    pub fn value_string(&self) -> String {
+        match self {
+            Value::None => "()".into(),
+            Value::Integer(v) => v.to_string(),
+            Value::Real(v) => v.to_string(),
+            Value::String(s) => s.clone(),
+            Value::Boolean(b) => b.to_string(),
+            Value::IntegerArray(v) => join(v, |x| x.to_string()),
+            Value::RealArray(v) => join(v, |x| x.to_string()),
+            Value::StringArray(v) => join(v, |x| x.clone()),
+            Value::BooleanArray(v) => join(v, |x| x.to_string()),
+            Value::IntegerMatrix(v) => matrix(v, |x| x.to_string()),
+            Value::RealMatrix(v) => matrix(v, |x| x.to_string()),
+            Value::StringMatrix(v) => matrix(v, |x| x.clone()),
+            Value::BooleanMatrix(v) => matrix(v, |x| x.to_string()),
+        }
+    }
+
+    /// `RunVal.valueAndTypeString`, used by the debugger and by errors.
+    pub fn value_and_type_string(&self) -> String {
+        match self {
+            Value::None => "(): Void".into(),
+            _ => format!("{}: {}", self.value_string(), self.tpe().as_str()),
+        }
+    }
+
+    /// `RunVal.promote`: allow an Integer where a Real is expected.
+    ///
+    /// `expected_name` is the variable/parameter name used in the error message
+    /// (`""` when the original passed an empty name for arithmetic).
+    pub fn promote(
+        &self,
+        node_id: &str,
+        expected_name: &str,
+        expected: ExpressionType,
+    ) -> Result<Value, FlowRunError> {
+        if expected == ExpressionType::Real {
+            match self {
+                Value::Real(v) => return Ok(Value::Real(*v)),
+                Value::Integer(v) => return Ok(Value::Real(*v as f64)),
+                _ => {}
+            }
+        } else if self.tpe() == expected {
+            return Ok(self.clone());
+        }
+        Err(eval_error(
+            node_id,
+            format!(
+                "Expected '{}: {}' but got '{}: {}'",
+                expected_name,
+                expected.as_str(),
+                self.value_string(),
+                self.tpe().as_str()
+            ),
+        ))
+    }
+
+    /// `RunVal.fromString`: parse text entered by the user.
+    ///
+    /// Order matters and matches the original: boolean, then integer, then
+    /// real, then fall back to a raw string.
+    pub fn from_string(input: &str) -> Value {
+        if let Ok(b) = input.parse::<bool>() {
+            return Value::Boolean(b);
+        }
+        if let Ok(i) = input.parse::<i32>() {
+            return Value::Integer(i);
+        }
+        if let Ok(r) = input.parse::<f64>() {
+            return Value::Real(r);
+        }
+        Value::String(input.to_string())
+    }
+
+    pub fn as_integer(&self) -> Option<i32> {
+        match self {
+            Value::Integer(v) => Some(*v),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Value::Boolean(v) => Some(*v),
+            _ => None,
+        }
+    }
+
+    pub fn as_string(&self) -> Option<&str> {
+        match self {
+            Value::String(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// Number of elements of an array, rows of a matrix, or chars of a string.
+    pub fn len(&self) -> Option<usize> {
+        match self {
+            Value::String(s) => Some(s.chars().count()),
+            Value::IntegerArray(v) => Some(v.len()),
+            Value::RealArray(v) => Some(v.len()),
+            Value::StringArray(v) => Some(v.len()),
+            Value::BooleanArray(v) => Some(v.len()),
+            Value::IntegerMatrix(v) => Some(v.len()),
+            Value::RealMatrix(v) => Some(v.len()),
+            Value::StringMatrix(v) => Some(v.len()),
+            Value::BooleanMatrix(v) => Some(v.len()),
+            _ => None,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len().is_some_and(|n| n == 0)
+    }
+}
+
+/// Build the shared `EvalException` shape: `message` plus owning node id.
+pub fn eval_error(node_id: &str, msg: impl Into<String>) -> FlowRunError {
+    FlowRunError::Type(format!("{} (node {node_id})", msg.into()))
+}
+
+fn join<T, F: Fn(&T) -> String>(items: &[T], render: F) -> String {
+    let body: Vec<String> = items.iter().map(&render).collect();
+    format!("[{}]", body.join(","))
+}
+
+fn matrix<T, F: Fn(&T) -> String>(rows: &[Vec<T>], render: F) -> String {
+    let body: Vec<String> = rows.iter().map(|row| join(row, &render)).collect();
+    format!("[{}]", body.join(",\n "))
+}
+
+impl fmt::Display for Value {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.value_and_type_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renders_scalars_like_the_original() {
+        assert_eq!(Value::None.value_string(), "()");
+        assert_eq!(Value::Integer(5).value_string(), "5");
+        assert_eq!(Value::Real(5.0).value_string(), "5");
+        assert_eq!(Value::Real(5.5).value_string(), "5.5");
+        assert_eq!(Value::Boolean(true).value_string(), "true");
+        assert_eq!(Value::String("hi".into()).value_string(), "hi");
+    }
+
+    #[test]
+    fn renders_arrays_and_matrices_like_the_original() {
+        assert_eq!(Value::IntegerArray(vec![1, 2, 3]).value_string(), "[1,2,3]");
+        assert_eq!(
+            Value::StringArray(vec!["a".into(), "b".into()]).value_string(),
+            "[a,b]"
+        );
+        assert_eq!(
+            Value::IntegerMatrix(vec![vec![1, 2], vec![3, 4]]).value_string(),
+            "[[1,2],\n [3,4]]"
+        );
+        assert_eq!(Value::IntegerArray(vec![]).value_string(), "[]");
+    }
+
+    #[test]
+    fn renders_value_and_type() {
+        assert_eq!(Value::None.value_and_type_string(), "(): Void");
+        assert_eq!(Value::Integer(1).value_and_type_string(), "1: Integer");
+        assert_eq!(Value::Real(1.5).value_and_type_string(), "1.5: Real");
+        assert_eq!(
+            Value::IntegerMatrix(vec![vec![1]]).value_and_type_string(),
+            "[[1]]: Integer[][]"
+        );
+    }
+
+    #[test]
+    fn promotes_integer_to_real_but_never_the_reverse() {
+        let promoted = Value::Integer(3)
+            .promote("n1", "x", ExpressionType::Real)
+            .unwrap();
+        assert_eq!(promoted, Value::Real(3.0));
+
+        let err = Value::Real(3.0)
+            .promote("n1", "x", ExpressionType::Integer)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Type error: Expected 'x: Integer' but got '3: Real' (node n1)"
+        );
+    }
+
+    #[test]
+    fn parses_input_strings_in_the_original_order() {
+        assert_eq!(Value::from_string("true"), Value::Boolean(true));
+        assert_eq!(Value::from_string("42"), Value::Integer(42));
+        assert_eq!(Value::from_string("4.25"), Value::Real(4.25));
+        assert_eq!(Value::from_string("halo"), Value::String("halo".into()));
+    }
+}

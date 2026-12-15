@@ -1,0 +1,1058 @@
+//! Statement interpreter, ported from `eval/Interpreter.scala`.
+//!
+//! The Scala version was asynchronous (`Future[RunVal]`) because the editor
+//! needed to pause for input and for the step debugger. Here the pauses are
+//! explicit: [`Interpreter::run`] executes until it finishes or needs input,
+//! and [`RunOutcome::NeedsInput`] tells the caller which variable to feed back
+//! through [`Interpreter::resume_with_input`].
+//!
+//! Execution is otherwise synchronous, so a whole program runs on one thread
+//! and a Rust test can compare output against the Scala editor directly.
+
+use std::collections::HashMap;
+
+use crate::ast::{Block, ExpressionType, Function, Program, Statement};
+use crate::errors::FlowRunError;
+use crate::evaluator::{eval_expression, CollectingHost, Host, Rng};
+use crate::expression::parse_expression;
+use crate::symbol_table::SymbolTable;
+use crate::value::{eval_error, Value};
+
+/// What the interpreter produced this call.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RunOutcome {
+    /// The program ran to completion.
+    Finished,
+    /// Execution stopped because `readInput()` needs a value for `name`.
+    NeedsInput {
+        node_id: String,
+        name: String,
+        prompt: Option<String>,
+    },
+}
+
+/// Progress notifications, for the editor's highlight and debug panels.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StepEvent {
+    FunctionStarted(String),
+    FunctionFinished(String),
+    BeforeStatement(String),
+    AfterStatement(String),
+    Output(String),
+    Cleared,
+}
+
+/// Hard stop so a runaway `while` cannot hang the browser.
+const MAX_STEPS: u64 = 5_000_000;
+
+/// The statement tree walker.
+pub struct Interpreter {
+    symbols: SymbolTable,
+    rng: Rng,
+    /// Statement to resume at after `readInput()`.
+    pending_input: Option<(String, String, Option<String>)>,
+    /// Answers already given, keyed by `Input` statement id.
+    ///
+    /// The Scala editor's `readInput()` resolvable let the interpreter restart
+    /// `main` from the top with the answers memoised, so the statements that
+    /// ran before the `Input` execute again. Keeping the answers here
+    /// reproduces that: `run` replays from the start, and an `Input` whose id
+    /// already has an answer reads the answer instead of pausing.
+    input_answers: HashMap<String, Value>,
+    steps: u64,
+    /// Program currently being executed, for user function calls from expressions.
+    current_program: Option<Program>,
+    pub events: Vec<StepEvent>,
+    /// `main`'s return statement value, when it returns something.
+    pub return_value: Option<Value>,
+}
+
+impl Interpreter {
+    pub fn new() -> Self {
+        Self {
+            symbols: SymbolTable::new(),
+            rng: Rng::default(),
+            pending_input: None,
+            input_answers: HashMap::new(),
+            steps: 0,
+            current_program: None,
+            events: Vec::new(),
+            return_value: None,
+        }
+    }
+
+    /// Replace the RNG seed, so recorded runs reproduce `randomInt` output.
+    pub fn with_seed(seed: u64) -> Self {
+        let mut interpreter = Self::new();
+        interpreter.rng = Rng::new(seed);
+        interpreter
+    }
+
+    pub fn symbols(&self) -> &SymbolTable {
+        &self.symbols
+    }
+
+    /// Run `program` to completion, collecting output into `host`.
+    ///
+    /// Returns [`RunOutcome::NeedsInput`] when the program calls `readInput()`;
+    /// call [`Self::resume_with_input`] with the answer to continue.
+    pub fn run<H: Host>(
+        &mut self,
+        program: &Program,
+        host: &mut H,
+    ) -> Result<RunOutcome, FlowRunError> {
+        self.steps = 0;
+        self.current_program = Some(program.clone());
+        self.register_functions(program)?;
+        // `main` has no parameters: an empty scope argument list.
+        self.exec_function(program, &program.main, Vec::new(), host)
+    }
+
+    /// Feed the value for the pending `readInput()` and keep going.
+    ///
+    /// The prescan in [`Self::run`] has already stopped at the `Input`
+    /// statement; this writes the answer into the variable it names and starts
+    /// `main` again from the top, the way the Scala editor continued.
+    pub fn resume_with_input<H: Host>(
+        &mut self,
+        program: &Program,
+        value: Value,
+        host: &mut H,
+    ) -> Result<RunOutcome, FlowRunError> {
+        let Some((node_id, _name, _prompt)) = self.pending_input.take() else {
+            return Err(FlowRunError::Input(
+                "resume_with_input called without a pending input".into(),
+            ));
+        };
+        self.input_answers.insert(node_id, value);
+        // Replay from the top, exactly like the Scala editor's memoised
+        // `readInput()`: the recorded answers make the earlier statements
+        // reproduce the same state, and the loop reaches the next `Input`.
+        self.steps = 0;
+        self.symbols = SymbolTable::new();
+        self.events.clear();
+        self.return_value = None;
+        self.current_program = Some(program.clone());
+        self.register_functions(program)?;
+        self.exec_function(program, &program.main, Vec::new(), host)
+    }
+
+    fn register_functions(&mut self, program: &Program) -> Result<(), FlowRunError> {
+        for fun in program.all_functions() {
+            if !self.symbols.is_declared_function(&fun.name) {
+                let node = fun.id();
+                self.symbols.add_function(&node, &fun.name, fun.tpe)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn tick(&mut self) -> Result<(), FlowRunError> {
+        self.steps += 1;
+        if self.steps > MAX_STEPS {
+            return Err(FlowRunError::Type(format!(
+                "Program exceeded {MAX_STEPS} steps (infinite loop?)"
+            )));
+        }
+        Ok(())
+    }
+
+    /// `interpretFunction`: enter a scope, bind parameters, run the body.
+    fn exec_function<H: Host>(
+        &mut self,
+        program: &Program,
+        fun: &Function,
+        arguments: Vec<(String, ExpressionType, Value)>,
+        host: &mut H,
+    ) -> Result<RunOutcome, FlowRunError> {
+        let fun_id = fun.id();
+        self.symbols.enter_scope(&fun_id, &fun.name);
+        self.events.push(StepEvent::FunctionStarted(fun_id.clone()));
+
+        let outcome = (|| -> Result<RunOutcome, FlowRunError> {
+            for (name, tpe, value) in arguments {
+                self.symbols.add_var(&fun_id, &name, tpe, Some(value))?;
+            }
+            for statement in &fun.statements {
+                if let Some(outcome) = self.exec_statement(program, statement, host)? {
+                    return Ok(outcome);
+                }
+                if self.return_value.is_some() {
+                    return Ok(RunOutcome::Finished);
+                }
+            }
+            Ok(RunOutcome::Finished)
+        })();
+
+        // A paused function keeps its scope: resuming re-enters `main`, and the
+        // Scala version kept the scope alive while waiting for input.
+        if !matches!(outcome, Ok(RunOutcome::NeedsInput { .. })) {
+            self.symbols.exit_scope();
+            self.events.push(StepEvent::FunctionFinished(fun_id));
+        }
+        outcome
+    }
+
+    /// Execute one statement. `Ok(Some(outcome))` means execution must stop.
+    fn exec_statement<H: Host>(
+        &mut self,
+        program: &Program,
+        stmt: &Statement,
+        host: &mut H,
+    ) -> Result<Option<RunOutcome>, FlowRunError> {
+        if matches!(stmt, Statement::Comment { .. }) {
+            return Ok(None);
+        }
+
+        let node_id = statement_id(stmt);
+        self.tick()?;
+        self.events
+            .push(StepEvent::BeforeStatement(node_id.clone()));
+        let stop = self.exec_statement_body(program, stmt, host)?;
+        if stop.is_none() {
+            self.events.push(StepEvent::AfterStatement(node_id));
+        }
+        Ok(stop)
+    }
+
+    fn exec_statement_body<H: Host>(
+        &mut self,
+        program: &Program,
+        stmt: &Statement,
+        host: &mut H,
+    ) -> Result<Option<RunOutcome>, FlowRunError> {
+        match stmt {
+            Statement::Begin { .. } | Statement::Comment { .. } => Ok(None),
+
+            Statement::Declare {
+                id,
+                name,
+                tpe,
+                init_value,
+                length_value,
+                length_value1,
+                length_value2,
+            } => {
+                self.declare(
+                    id,
+                    name,
+                    *tpe,
+                    init_value.as_deref(),
+                    &length1(*length_value, length_value1),
+                    length_value2,
+                )?;
+                Ok(None)
+            }
+
+            Statement::Assign { id, name, value } => {
+                self.assign(id, name, value)?;
+                Ok(None)
+            }
+
+            Statement::Call { id, value } => {
+                let expr = parse_expression(id, value)?;
+                // A call statement must forward a called function's output to
+                // the surrounding host. The pure expression path intentionally
+                // uses a sink because it has no host parameter.
+                if let Some((name, args)) = self.find_user_call(id, &expr)? {
+                    self.call_user_function_with_host(id, &name, args, host)?;
+                } else {
+                    self.eval_parsed(id, &expr)?;
+                }
+                Ok(None)
+            }
+
+            Statement::Input { id, name, prompt } => {
+                let base = name.split('[').next().unwrap_or(name);
+                if !self.symbols.is_declared_var(base) {
+                    return Err(eval_error(
+                        id,
+                        format!("Variable '{name}' is not declared."),
+                    ));
+                }
+                if let Some(answer) = self.input_answers.get(id).cloned() {
+                    let sym = self.symbols.get_symbol(id, name)?;
+                    let promoted = answer.promote(id, name, sym.tpe)?;
+                    self.symbols.set_value(id, name, promoted)?;
+                    return Ok(None);
+                }
+                self.pending_input = Some((id.clone(), name.clone(), prompt.clone()));
+                self.events.push(StepEvent::BeforeStatement(id.clone()));
+                Ok(Some(RunOutcome::NeedsInput {
+                    node_id: id.clone(),
+                    name: name.clone(),
+                    prompt: prompt.clone(),
+                }))
+            }
+
+            Statement::Output { id, value, newline } => {
+                let result = self.eval_text(id, value)?;
+                let text = result.value_string();
+                host.output(&text, *newline);
+                self.events.push(StepEvent::Output(text));
+                Ok(None)
+            }
+
+            Statement::Block { statements, .. } => self.exec_block(program, statements, host),
+
+            Statement::If {
+                id,
+                condition,
+                true_block,
+                false_block,
+            } => {
+                let cond = self.eval_condition(id, condition)?;
+                let block = if cond { true_block } else { false_block };
+                self.exec_block(program, &block.statements, host)
+            }
+
+            Statement::While {
+                id,
+                condition,
+                body,
+            } => {
+                while self.eval_condition(id, condition)? {
+                    self.tick()?;
+                    if let Some(stop) = self.exec_block(program, &body.statements, host)? {
+                        return Ok(Some(stop));
+                    }
+                    if self.return_value.is_some() {
+                        break;
+                    }
+                }
+                Ok(None)
+            }
+
+            Statement::DoWhile {
+                id,
+                condition,
+                body,
+            } => {
+                loop {
+                    self.tick()?;
+                    if let Some(stop) = self.exec_block(program, &body.statements, host)? {
+                        return Ok(Some(stop));
+                    }
+                    if self.return_value.is_some() {
+                        break;
+                    }
+                    if !self.eval_condition(id, condition)? {
+                        break;
+                    }
+                }
+                Ok(None)
+            }
+
+            Statement::ForLoop {
+                id,
+                var_name,
+                start,
+                incr,
+                end,
+                body,
+            } => self.exec_for(id, var_name, start, incr, end, body, program, host),
+
+            Statement::Return { id, maybe_value } => {
+                let value = match maybe_value {
+                    None => Value::None,
+                    Some(expr) => self.eval_text(id, expr)?,
+                };
+                let current_scope = self.symbols.current_scope_id().to_string();
+                let fun = program
+                    .all_functions()
+                    .into_iter()
+                    .find(|f| f.id() == current_scope)
+                    .ok_or_else(|| {
+                        eval_error(id, format!("Function '{current_scope}' is not declared."))
+                    })?;
+                if value.tpe() != fun.tpe {
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Expected function '{}' to return '{}' but got '{}'",
+                            fun.name,
+                            fun.tpe.as_str(),
+                            value.value_and_type_string()
+                        ),
+                    ));
+                }
+                self.return_value = Some(value);
+                Ok(Some(RunOutcome::Finished))
+            }
+        }
+    }
+
+    fn exec_block<H: Host>(
+        &mut self,
+        program: &Program,
+        statements: &[Statement],
+        host: &mut H,
+    ) -> Result<Option<RunOutcome>, FlowRunError> {
+        for statement in statements {
+            if let Some(stop) = self.exec_statement(program, statement, host)? {
+                return Ok(Some(stop));
+            }
+            if self.return_value.is_some() {
+                return Ok(Some(RunOutcome::Finished));
+            }
+        }
+        Ok(None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn exec_for<H: Host>(
+        &mut self,
+        id: &str,
+        var_name: &str,
+        start: &str,
+        incr: &str,
+        end: &str,
+        body: &Block,
+        program: &Program,
+        host: &mut H,
+    ) -> Result<Option<RunOutcome>, FlowRunError> {
+        let start_value = self.eval_text(id, start)?;
+        let incr_value = self.eval_text(id, incr)?;
+        let end_value = self.eval_text(id, end)?;
+
+        let start_int = start_value
+            .as_integer()
+            .ok_or_else(|| eval_error(id, "Loop start must be an Integer"))?;
+        let incr_int = incr_value
+            .as_integer()
+            .ok_or_else(|| eval_error(id, "Loop increment must be an Integer"))?;
+        let end_int = end_value
+            .as_integer()
+            .ok_or_else(|| eval_error(id, "Loop end must be an Integer"))?;
+
+        if self.symbols.is_declared_var(var_name) {
+            self.symbols
+                .set_value(id, var_name, Value::Integer(start_int))?;
+        } else {
+            self.symbols.add_var(
+                id,
+                var_name,
+                ExpressionType::Integer,
+                Some(Value::Integer(start_int)),
+            )?;
+        }
+
+        let compare = if incr_int >= 0 { "<=" } else { ">=" };
+        let condition = format!("{var_name} {compare} {end_int}");
+
+        loop {
+            if !self.eval_condition(id, &condition)? {
+                break;
+            }
+            self.tick()?;
+            if let Some(stop) = self.exec_block(program, &body.statements, host)? {
+                return Ok(Some(stop));
+            }
+            if self.return_value.is_some() {
+                break;
+            }
+            let current = self.symbols.get_value(id, var_name)?;
+            let Value::Integer(current_int) = current else {
+                return Err(eval_error(
+                    id,
+                    format!("Loop variable '{var_name}' is not an Integer"),
+                ));
+            };
+            self.symbols.set_value(
+                id,
+                var_name,
+                Value::Integer(current_int.wrapping_add(incr_int)),
+            )?;
+        }
+        Ok(None)
+    }
+
+    fn eval_text(&mut self, node_id: &str, text: &str) -> Result<Value, FlowRunError> {
+        let expr = parse_expression(node_id, text)?;
+        self.eval_parsed(node_id, &expr)
+    }
+
+    fn eval_parsed(
+        &mut self,
+        node_id: &str,
+        expr: &crate::expression::Expression,
+    ) -> Result<Value, FlowRunError> {
+        // A user function call inside an expression needs the interpreter, so
+        // atoms are walked here rather than in the pure evaluator.
+        if let Some((name, args)) = self.find_user_call(node_id, expr)? {
+            return self.call_user_function(node_id, &name, args);
+        }
+        eval_expression(node_id, expr, &self.symbols, &mut self.rng)
+    }
+
+    /// Detect a user function call that the pure evaluator cannot resolve.
+    fn find_user_call(
+        &mut self,
+        node_id: &str,
+        expr: &crate::expression::Expression,
+    ) -> Result<Option<(String, Vec<Value>)>, FlowRunError> {
+        for atom in expr.collect_atoms() {
+            if let crate::expression::Atom::FunctionCall { name, arguments } = atom {
+                if crate::builtins::lookup(name).is_none() {
+                    let mut values = Vec::with_capacity(arguments.len());
+                    for arg in arguments {
+                        values.push(self.eval_parsed(node_id, arg)?);
+                    }
+                    return Ok(Some((name.clone(), values)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    fn call_user_function(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        args: Vec<Value>,
+    ) -> Result<Value, FlowRunError> {
+        let program = self
+            .current_program
+            .clone()
+            .ok_or_else(|| eval_error(node_id, "No program is loaded for a user function call"))?;
+        let fun = program
+            .all_functions()
+            .into_iter()
+            .find(|f| f.name == name)
+            .ok_or_else(|| eval_error(node_id, format!("Function '{name}' is not declared.")))?
+            .clone();
+        if !self.symbols.is_declared_function(name) {
+            return Err(eval_error(
+                node_id,
+                format!("Function '{name}' is not declared."),
+            ));
+        }
+        self.call_function(node_id, &program, &fun, args)
+    }
+
+    fn call_user_function_with_host<H: Host>(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        args: Vec<Value>,
+        host: &mut H,
+    ) -> Result<Value, FlowRunError> {
+        let program = self
+            .current_program
+            .clone()
+            .ok_or_else(|| eval_error(node_id, "No program is loaded for a user function call"))?;
+        let fun = program
+            .all_functions()
+            .into_iter()
+            .find(|f| f.name == name)
+            .ok_or_else(|| eval_error(node_id, format!("Function '{name}' is not declared.")))?
+            .clone();
+        if args.len() != fun.parameters.len() {
+            return Err(eval_error(
+                node_id,
+                format!(
+                    "Wrong number of arguments in function {}, expected {} but got {}",
+                    fun.name,
+                    fun.parameters.len(),
+                    args.len()
+                ),
+            ));
+        }
+        let mut bindings = Vec::with_capacity(args.len());
+        for (idx, (param, value)) in fun.parameters.iter().zip(args.iter()).enumerate() {
+            if value.tpe() != param.tpe {
+                return Err(eval_error(
+                    node_id,
+                    format!(
+                        "Expected: '{}' at index {idx}, got value '{}'",
+                        param.tpe.as_str(),
+                        value.value_and_type_string()
+                    ),
+                ));
+            }
+            bindings.push((param.name.clone(), param.tpe, value.clone()));
+        }
+        self.return_value = None;
+        self.exec_function(&program, &fun, bindings, host)?;
+        Ok(self.return_value.take().unwrap_or(Value::None))
+    }
+
+    fn call_function(
+        &mut self,
+        node_id: &str,
+        program: &Program,
+        fun: &Function,
+        args: Vec<Value>,
+    ) -> Result<Value, FlowRunError> {
+        if args.len() != fun.parameters.len() {
+            return Err(eval_error(
+                node_id,
+                format!(
+                    "Wrong number of arguments in function {}, expected {} but got {}",
+                    fun.name,
+                    fun.parameters.len(),
+                    args.len()
+                ),
+            ));
+        }
+        let mut bindings = Vec::with_capacity(args.len());
+        for (idx, (param, value)) in fun.parameters.iter().zip(args.iter()).enumerate() {
+            if value.tpe() != param.tpe {
+                return Err(eval_error(
+                    node_id,
+                    format!(
+                        "Expected: '{}' at index {idx}, got value '{}'",
+                        param.tpe.as_str(),
+                        value.value_and_type_string()
+                    ),
+                ));
+            }
+            bindings.push((param.name.clone(), param.tpe, value.clone()));
+        }
+        self.return_value = None;
+        let mut sink = CollectingHost::default();
+        self.exec_function(program, fun, bindings, &mut sink)?;
+        let returned = self.return_value.take().unwrap_or(Value::None);
+        Ok(returned)
+    }
+
+    fn eval_condition(&mut self, node_id: &str, text: &str) -> Result<bool, FlowRunError> {
+        let value = self.eval_text(node_id, text)?;
+        value.as_bool().ok_or_else(|| {
+            eval_error(
+                node_id,
+                format!("Not a valid condition: '{}'", value.value_string()),
+            )
+        })
+    }
+
+    fn declare(
+        &mut self,
+        id: &str,
+        name: &str,
+        tpe: ExpressionType,
+        init_value: Option<&str>,
+        length1_expr: &str,
+        length2_expr: &str,
+    ) -> Result<(), FlowRunError> {
+        if tpe.is_array() {
+            let length = self.eval_text(id, length1_expr)?;
+            let len = length.as_integer().ok_or_else(|| {
+                eval_error(
+                    id,
+                    format!(
+                        "Unsupported array length value: '{}'. Expected Integer",
+                        length.value_and_type_string()
+                    ),
+                )
+            })?;
+            if len < 0 {
+                return Err(eval_error(
+                    id,
+                    format!("Array length can not be negative: '{len}'"),
+                ));
+            }
+            self.create_array(id, name, tpe, len as usize)
+        } else if tpe.is_matrix() {
+            let rows_value = self.eval_text(id, length1_expr)?;
+            let cols_value = self.eval_text(id, length2_expr)?;
+            let (rows, cols) = match (rows_value.as_integer(), cols_value.as_integer()) {
+                (Some(r), Some(c)) => (r, c),
+                _ => {
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Unsupported matrix length values: '{}' and '{}'. Expected Integers",
+                            rows_value.value_and_type_string(),
+                            cols_value.value_and_type_string()
+                        ),
+                    ))
+                }
+            };
+            if rows < 0 {
+                return Err(eval_error(
+                    id,
+                    format!("Matrix rows length can not be negative: '{rows}'"),
+                ));
+            }
+            if cols < 0 {
+                return Err(eval_error(
+                    id,
+                    format!("Matrix columns length can not be negative: '{cols}'"),
+                ));
+            }
+            self.create_matrix(id, name, tpe, rows as usize, cols as usize)
+        } else {
+            match init_value {
+                None => {
+                    self.symbols.add_var(id, name, tpe, None)?;
+                    Ok(())
+                }
+                Some(text) => {
+                    let value = self.eval_text(id, text)?;
+                    let promoted = value.promote(id, name, tpe)?;
+                    self.symbols.add_var(id, name, tpe, Some(promoted))?;
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    fn create_array(
+        &mut self,
+        id: &str,
+        name: &str,
+        tpe: ExpressionType,
+        len: usize,
+    ) -> Result<(), FlowRunError> {
+        let value = match tpe {
+            ExpressionType::IntegerArray => Value::IntegerArray(vec![0; len]),
+            ExpressionType::RealArray => Value::RealArray(vec![0.0; len]),
+            ExpressionType::StringArray => Value::StringArray(vec![String::new(); len]),
+            ExpressionType::BooleanArray => Value::BooleanArray(vec![false; len]),
+            other => {
+                return Err(eval_error(
+                    id,
+                    format!("'{}' is not an array type", other.as_str()),
+                ))
+            }
+        };
+        self.symbols.add_var(id, name, tpe, Some(value))?;
+        Ok(())
+    }
+
+    fn create_matrix(
+        &mut self,
+        id: &str,
+        name: &str,
+        tpe: ExpressionType,
+        rows: usize,
+        cols: usize,
+    ) -> Result<(), FlowRunError> {
+        let value = match tpe {
+            ExpressionType::IntegerMatrix => Value::IntegerMatrix(vec![vec![0; cols]; rows]),
+            ExpressionType::RealMatrix => Value::RealMatrix(vec![vec![0.0; cols]; rows]),
+            ExpressionType::StringMatrix => {
+                Value::StringMatrix(vec![vec![String::new(); cols]; rows])
+            }
+            ExpressionType::BooleanMatrix => Value::BooleanMatrix(vec![vec![false; cols]; rows]),
+            other => {
+                return Err(eval_error(
+                    id,
+                    format!("'{}' is not a matrix type", other.as_str()),
+                ))
+            }
+        };
+        self.symbols.add_var(id, name, tpe, Some(value))?;
+        Ok(())
+    }
+
+    /// `assignExpr`: plain assignment, array element, or matrix element.
+    fn assign(&mut self, id: &str, name: &str, expr: &str) -> Result<(), FlowRunError> {
+        if let Some((matrix_name, row_expr, col_expr)) = parse_matrix_target(name) {
+            return self.assign_matrix(id, matrix_name, row_expr, col_expr, expr);
+        }
+        if let Some((array_name, index_expr)) = parse_array_target(name) {
+            return self.assign_array(id, array_name, index_expr, expr);
+        }
+        if !self.symbols.is_declared_var(name) {
+            return Err(eval_error(
+                id,
+                format!("Variable '{name}' is not declared."),
+            ));
+        }
+        let sym = self.symbols.get_symbol(id, name)?;
+        let value = self.eval_text(id, expr)?;
+        let promoted = value.promote(id, name, sym.tpe)?;
+        self.symbols.set_value(id, name, promoted)?;
+        Ok(())
+    }
+
+    fn assign_array(
+        &mut self,
+        id: &str,
+        name: &str,
+        index_expr: &str,
+        value_expr: &str,
+    ) -> Result<(), FlowRunError> {
+        if !self.symbols.is_declared_var(name) {
+            return Err(eval_error(
+                id,
+                format!("Variable '{name}' is not declared."),
+            ));
+        }
+        let value = self.eval_text(id, value_expr)?;
+        let index_value = self.eval_text(id, index_expr)?;
+        let index = index_value.as_integer().ok_or_else(|| {
+            eval_error(
+                id,
+                format!(
+                    "Array index has to be an Integer but got: '{}'",
+                    index_value.value_and_type_string()
+                ),
+            )
+        })?;
+        let mut array = self.symbols.get_value(id, name)?;
+        let sym = self.symbols.get_symbol(id, name)?;
+        let oob = |len: usize| {
+            eval_error(
+                id,
+                format!(
+                    "Array index out of bounds: '{}' (0..{})",
+                    index,
+                    len as i64 - 1
+                ),
+            )
+        };
+        if index < 0 {
+            let len = array.len().unwrap_or(0);
+            return Err(oob(len));
+        }
+        let idx = index as usize;
+        let mismatch = |v: &Value| {
+            eval_error(
+                id,
+                format!(
+                    "Cannot assign '{}' to an item of '{}'",
+                    v.value_and_type_string(),
+                    sym.as_var()
+                ),
+            )
+        };
+        // Bounds are checked before mutating so the error can quote the length.
+        let len = array.len().unwrap_or(0);
+        if idx >= len {
+            return Err(oob(len));
+        }
+        match &mut array {
+            Value::IntegerArray(values) => {
+                let Value::Integer(new_value) = value else {
+                    return Err(mismatch(&value));
+                };
+                values[idx] = new_value;
+            }
+            Value::RealArray(values) => match value {
+                Value::Real(new_value) => values[idx] = new_value,
+                Value::Integer(new_value) => values[idx] = new_value as f64,
+                other => return Err(mismatch(&other)),
+            },
+            Value::StringArray(values) => {
+                let Value::String(new_value) = value else {
+                    return Err(mismatch(&value));
+                };
+                values[idx] = new_value;
+            }
+            Value::BooleanArray(values) => {
+                let Value::Boolean(new_value) = value else {
+                    return Err(mismatch(&value));
+                };
+                values[idx] = new_value;
+            }
+            other => {
+                return Err(eval_error(
+                    id,
+                    format!(
+                        "Cannot assign '{}' to '{}[{}]' since '{}' is not an array",
+                        value.value_and_type_string(),
+                        name,
+                        index,
+                        other.tpe().as_str()
+                    ),
+                ))
+            }
+        }
+        self.symbols.set_value(id, name, array)?;
+        Ok(())
+    }
+
+    fn assign_matrix(
+        &mut self,
+        id: &str,
+        name: &str,
+        row_expr: &str,
+        col_expr: &str,
+        value_expr: &str,
+    ) -> Result<(), FlowRunError> {
+        if !self.symbols.is_declared_var(name) {
+            return Err(eval_error(
+                id,
+                format!("Variable '{name}' is not declared."),
+            ));
+        }
+        let value = self.eval_text(id, value_expr)?;
+        let row_value = self.eval_text(id, row_expr)?;
+        let col_value = self.eval_text(id, col_expr)?;
+        let row = row_value.as_integer().ok_or_else(|| {
+            eval_error(
+                id,
+                format!(
+                    "Matrix row index has to be an Integer but got: '{}'",
+                    row_value.value_and_type_string()
+                ),
+            )
+        })?;
+        let col = col_value.as_integer().ok_or_else(|| {
+            eval_error(
+                id,
+                format!(
+                    "Matrix column index has to be an Integer but got: '{}'",
+                    col_value.value_and_type_string()
+                ),
+            )
+        })?;
+        let mut matrix = self.symbols.get_value(id, name)?;
+        let sym = self.symbols.get_symbol(id, name)?;
+        let bounds = |rows: usize, cols: usize| -> Result<(usize, usize), FlowRunError> {
+            if row < 0 || row as usize >= rows {
+                return Err(eval_error(
+                    id,
+                    format!(
+                        "Row index out of bounds: '{}' (0..{})",
+                        row,
+                        rows as i64 - 1
+                    ),
+                ));
+            }
+            if col < 0 || col as usize >= cols {
+                return Err(eval_error(
+                    id,
+                    format!(
+                        "Column index out of bounds: '{}' (0..{})",
+                        col,
+                        cols as i64 - 1
+                    ),
+                ));
+            }
+            Ok((row as usize, col as usize))
+        };
+        let mismatch = |v: &Value| {
+            eval_error(
+                id,
+                format!(
+                    "Cannot assign '{}' to an item of '{}'",
+                    v.value_and_type_string(),
+                    sym.as_var()
+                ),
+            )
+        };
+        match &mut matrix {
+            Value::IntegerMatrix(m) => {
+                let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
+                let Value::Integer(v) = value else {
+                    return Err(mismatch(&value));
+                };
+                m[r][c] = v;
+            }
+            Value::RealMatrix(m) => {
+                let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
+                match value {
+                    Value::Real(v) => m[r][c] = v,
+                    Value::Integer(v) => m[r][c] = v as f64,
+                    other => return Err(mismatch(&other)),
+                }
+            }
+            Value::StringMatrix(m) => {
+                let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
+                let Value::String(v) = value else {
+                    return Err(mismatch(&value));
+                };
+                m[r][c] = v;
+            }
+            Value::BooleanMatrix(m) => {
+                let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
+                let Value::Boolean(v) = value else {
+                    return Err(mismatch(&value));
+                };
+                m[r][c] = v;
+            }
+            other => {
+                return Err(eval_error(
+                    id,
+                    format!(
+                        "Cannot assign '{}' to '{}[{}][{}]' since '{}' is not a matrix",
+                        value.value_and_type_string(),
+                        name,
+                        row,
+                        col,
+                        other.tpe().as_str()
+                    ),
+                ))
+            }
+        }
+        self.symbols.set_value(id, name, matrix)?;
+        Ok(())
+    }
+}
+
+impl Default for Interpreter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// `Declare.getLength1`: prefer the modern field, fall back to the legacy int.
+fn length1(length_value: i32, length_value1: &str) -> String {
+    if length_value1.is_empty() && length_value != -1 {
+        length_value.to_string()
+    } else {
+        length_value1.to_string()
+    }
+}
+
+fn statement_id(stmt: &Statement) -> String {
+    match stmt {
+        Statement::Begin { id }
+        | Statement::Return { id, .. }
+        | Statement::Declare { id, .. }
+        | Statement::Assign { id, .. }
+        | Statement::Call { id, .. }
+        | Statement::Input { id, .. }
+        | Statement::Output { id, .. }
+        | Statement::Block { id, .. }
+        | Statement::If { id, .. }
+        | Statement::While { id, .. }
+        | Statement::DoWhile { id, .. }
+        | Statement::ForLoop { id, .. }
+        | Statement::Comment { id, .. } => id.clone(),
+    }
+}
+
+/// Split `a[i]` into `("a", "i")`.
+pub fn parse_array_target(name: &str) -> Option<(&str, &str)> {
+    let open = name.find('[')?;
+    if !name.ends_with(']') {
+        return None;
+    }
+    let inner = &name[open + 1..name.len() - 1];
+    if inner.contains('[') {
+        return None;
+    }
+    Some((&name[..open], inner))
+}
+
+/// Split `m[i][j]` into `("m", "i", "j")`.
+pub fn parse_matrix_target(name: &str) -> Option<(&str, &str, &str)> {
+    let first_open = name.find('[')?;
+    let rest = &name[first_open..];
+    let close_first = rest.find(']')?;
+    let row = &rest[1..close_first];
+    let after_first = &rest[close_first + 1..];
+    let second = after_first.strip_prefix('[')?;
+    let col = second.strip_suffix(']')?;
+    if col.contains('[') || row.contains('[') {
+        return None;
+    }
+    Some((&name[..first_open], row, col))
+}
+
+/// Convenience: run a whole program with a collecting host and no input.
+pub fn run_program(program: &Program) -> Result<(String, SymbolTable), FlowRunError> {
+    let mut interpreter = Interpreter::new();
+    let mut host = CollectingHost::default();
+    match interpreter.run(program, &mut host)? {
+        RunOutcome::Finished => Ok((host.text(), interpreter.symbols)),
+        RunOutcome::NeedsInput { name, .. } => Err(FlowRunError::Input(format!(
+            "Program needs input for '{name}'"
+        ))),
+    }
+}

@@ -1,0 +1,978 @@
+//! Expression evaluation and FlowRun's predefined functions.
+//!
+//! Ported from `eval/Interpreter.scala` (`evalExpr` … `evalPredefinedFunction`).
+//! The Scala code returned `Future[RunVal]` purely because of its async input
+//! channel; the arithmetic itself is synchronous, so this port returns plain
+//! values and keeps the same promotion rules and error text.
+
+use crate::ast::ExpressionType;
+use crate::errors::FlowRunError;
+use crate::expression::{
+    Atom, BoolAndComparison, BoolOrComparison, Expression, Factor, NumComparison, Term, Unary,
+};
+use crate::lexer::TokenType;
+use crate::symbol_table::SymbolTable;
+use crate::value::{eval_error, Value};
+
+/// Small deterministic PRNG so `randomInt` runs are reproducible in tests.
+///
+/// The Scala version called `scala.util.Random.nextInt`; FlowRun never relied on
+/// the distribution, so a seeded LCG keeps behaviour comparable while making
+/// recorded runs repeatable.
+#[derive(Debug, Clone)]
+pub struct Rng {
+    state: u64,
+}
+
+impl Default for Rng {
+    fn default() -> Self {
+        Self::new(0x2545_F491_4F6C_DD1D)
+    }
+}
+
+impl Rng {
+    pub fn new(seed: u64) -> Self {
+        Self { state: seed | 1 }
+    }
+
+    /// `nextInt(bound)`: uniform in `[0, bound)`.
+    fn next_int(&mut self, bound: i32) -> Result<i32, FlowRunError> {
+        if bound <= 0 {
+            return Err(FlowRunError::Type(format!(
+                "randomInt() bound must be positive, got {bound}"
+            )));
+        }
+        self.state = self
+            .state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        Ok(((self.state >> 33) as i64 % bound as i64) as i32)
+    }
+}
+
+/// Input/output side effects the interpreter needs from its host.
+pub trait Host {
+    /// Append program output (`EvalOutput`).
+    fn output(&mut self, text: &str, newline: bool);
+    /// Clear the output pane (`ClearOutput`).
+    fn clear_output(&mut self);
+    /// Ask the user for a value (`EvalInput`); the node id, variable name and
+    /// optional prompt are passed through.
+    fn input(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        prompt: Option<&str>,
+    ) -> Result<Value, FlowRunError>;
+}
+
+/// Host that collects output and never provides input.
+#[derive(Debug, Default)]
+pub struct CollectingHost {
+    pub output: Vec<String>,
+}
+
+impl Host for CollectingHost {
+    fn output(&mut self, text: &str, newline: bool) {
+        if newline {
+            self.output.push(format!("{text}\n"));
+        } else {
+            self.output.push(text.to_string());
+        }
+    }
+
+    fn clear_output(&mut self) {
+        self.output.clear();
+    }
+
+    fn input(
+        &mut self,
+        _node_id: &str,
+        _name: &str,
+        _prompt: Option<&str>,
+    ) -> Result<Value, FlowRunError> {
+        Err(FlowRunError::Input(
+            "readInput() did not get any input".into(),
+        ))
+    }
+}
+
+impl CollectingHost {
+    pub fn text(&self) -> String {
+        self.output.concat()
+    }
+}
+
+/// Evaluate an expression to a value.
+pub fn eval_expression(
+    node_id: &str,
+    expr: &Expression,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    let mut current = eval_bool_or_comparison(node_id, &expr.bool_or_comparison, symbols, rng)?;
+    for next in &expr.bool_or_comparisons {
+        let rhs = eval_bool_or_comparison(node_id, next, symbols, rng)?;
+        current =
+            Value::Boolean(truthy_operand(node_id, &current)? || truthy_operand(node_id, &rhs)?);
+    }
+    Ok(current)
+}
+
+fn truthy_operand(node_id: &str, v: &Value) -> Result<bool, FlowRunError> {
+    v.as_bool().ok_or_else(|| {
+        eval_error(
+            node_id,
+            format!("Expected Boolean but got '{}'", v.value_and_type_string()),
+        )
+    })
+}
+
+fn eval_bool_or_comparison(
+    node_id: &str,
+    e: &BoolOrComparison,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    eval_bool_and_comparison(node_id, &e.bool_and_comparison, symbols, rng)
+}
+
+fn eval_bool_and_comparison(
+    node_id: &str,
+    e: &BoolAndComparison,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    // `a == b` compares the *values*, not their truthiness: the Scala
+    // `evalBoolAndComparison` matches on the full value pairs (Integer/Real
+    // with promotion, String, Boolean, and arrays). Returning the first operand
+    // unchanged when it is not a Boolean is also what the original does, so
+    // `if (x)` where x is already Boolean works and `if (3)` fails later.
+    let first = eval_num_comparison(node_id, &e.num_comparison, symbols, rng)?;
+    if e.num_comparisons.is_empty() {
+        return Ok(first);
+    }
+    let mut acc = first;
+    for opt in &e.num_comparisons {
+        let rhs = eval_num_comparison(node_id, &opt.num_comparison, symbols, rng)?;
+        let is_equals = opt.op.tpe == TokenType::EqualsEquals;
+        acc = Value::Boolean(compare_values(node_id, &acc, &rhs, is_equals)?);
+    }
+    Ok(acc)
+}
+
+/// Equality/inequality between two runtime values, with Integer→Real promotion
+/// exactly where the Scala matcher allowed it.
+fn compare_values(
+    node_id: &str,
+    left: &Value,
+    right: &Value,
+    is_equals: bool,
+) -> Result<bool, FlowRunError> {
+    let equal = match (left, right) {
+        (Value::Integer(a), Value::Integer(b)) => a == b,
+        (Value::Real(a), Value::Real(b)) => a == b,
+        (Value::Real(a), Value::Integer(b)) => *a == *b as f64,
+        (Value::Integer(a), Value::Real(b)) => *a as f64 == *b,
+        (Value::String(a), Value::String(b)) => a == b,
+        (Value::Boolean(a), Value::Boolean(b)) => a == b,
+        (Value::IntegerArray(a), Value::IntegerArray(b)) => a == b,
+        (Value::RealArray(a), Value::RealArray(b)) => a == b,
+        (Value::StringArray(a), Value::StringArray(b)) => a == b,
+        (Value::BooleanArray(a), Value::BooleanArray(b)) => a == b,
+        (a, b) => {
+            return Err(eval_error(
+                node_id,
+                format!(
+                    "Values '{}' and '{}' are not comparable.",
+                    a.value_and_type_string(),
+                    b.value_and_type_string()
+                ),
+            ))
+        }
+    };
+    Ok(if is_equals { equal } else { !equal })
+}
+
+fn eval_num_comparison(
+    node_id: &str,
+    e: &NumComparison,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    let left = eval_term(node_id, &e.term, symbols, rng)?;
+    let Some(opt) = &e.terms else {
+        return Ok(left);
+    };
+    let right = eval_term(node_id, &opt.term, symbols, rng)?;
+    // The original promotes both sides to Real and compares as doubles.
+    let v1 = as_real(node_id, &left)?;
+    let v2 = as_real(node_id, &right)?;
+    Ok(Value::Boolean(match opt.op.tpe {
+        TokenType::Lt => v1 < v2,
+        TokenType::LtEq => v1 <= v2,
+        TokenType::Gt => v1 > v2,
+        _ => v1 >= v2,
+    }))
+}
+
+fn as_real(node_id: &str, v: &Value) -> Result<f64, FlowRunError> {
+    match v {
+        Value::Integer(i) => Ok(*i as f64),
+        Value::Real(r) => Ok(*r),
+        other => Err(eval_error(
+            node_id,
+            format!(
+                "Expected a number but got '{}'",
+                other.value_and_type_string()
+            ),
+        )),
+    }
+}
+
+fn eval_term(
+    node_id: &str,
+    term: &Term,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    let mut acc = eval_factor(node_id, &term.factor, symbols, rng)?;
+    for opt in &term.factors {
+        let next = eval_factor(node_id, &opt.factor, symbols, rng)?;
+        let is_plus = opt.op.tpe == TokenType::Plus;
+        acc = add_or_sub(node_id, &acc, &next, is_plus)?;
+    }
+    Ok(acc)
+}
+
+fn add_or_sub(
+    node_id: &str,
+    left: &Value,
+    right: &Value,
+    is_plus: bool,
+) -> Result<Value, FlowRunError> {
+    match (left, right) {
+        (Value::Integer(a), Value::Integer(b)) => Ok(Value::Integer(if is_plus {
+            a.wrapping_add(*b)
+        } else {
+            a.wrapping_sub(*b)
+        })),
+        (Value::Real(a), Value::Real(b)) => Ok(Value::Real(if is_plus { a + b } else { a - b })),
+        (Value::Real(a), Value::Integer(b)) => {
+            let b = *b as f64;
+            Ok(Value::Real(if is_plus { a + b } else { a - b }))
+        }
+        (Value::Integer(a), Value::Real(b)) => {
+            let a = *a as f64;
+            Ok(Value::Real(if is_plus { a + b } else { a - b }))
+        }
+        // String concatenation: `"a" + b` renders b and appends it.
+        (Value::String(s), other) if is_plus => {
+            Ok(Value::String(format!("{}{}", s, other.value_string())))
+        }
+        (Value::String(_), _) => Err(eval_error(node_id, "Cannot subtract Strings")),
+        (a, b) => {
+            let op = if is_plus { "sum" } else { "deduct" };
+            Err(eval_error(
+                node_id,
+                format!(
+                    "Cannot {op} '{}' and '{}'",
+                    a.value_and_type_string(),
+                    b.value_and_type_string()
+                ),
+            ))
+        }
+    }
+}
+
+fn eval_factor(
+    node_id: &str,
+    factor: &Factor,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    let mut acc = eval_unary(node_id, &factor.unary, symbols, rng)?;
+    for opt in &factor.unaries {
+        let next = eval_unary(node_id, &opt.unary, symbols, rng)?;
+        let op = opt.op.tpe;
+        acc = mul_div_mod(node_id, &acc, &next, op)?;
+    }
+    Ok(acc)
+}
+
+fn mul_div_mod(
+    node_id: &str,
+    left: &Value,
+    right: &Value,
+    op: TokenType,
+) -> Result<Value, FlowRunError> {
+    let int_op = |a: i32, b: i32| -> Result<i32, FlowRunError> {
+        match op {
+            TokenType::Times => Ok(a.wrapping_mul(b)),
+            _ => {
+                if b == 0 {
+                    return Err(eval_error(node_id, format!("Division by zero {a} / {b}")));
+                }
+                Ok(if op == TokenType::Div { a / b } else { a % b })
+            }
+        }
+    };
+    let real_op = |a: f64, b: f64| -> f64 {
+        match op {
+            TokenType::Times => a * b,
+            TokenType::Div => a / b,
+            _ => a % b,
+        }
+    };
+    match (left, right) {
+        (Value::Integer(a), Value::Integer(b)) => Ok(Value::Integer(int_op(*a, *b)?)),
+        (Value::Real(a), Value::Real(b)) => Ok(Value::Real(real_op(*a, *b))),
+        (Value::Real(a), Value::Integer(b)) => Ok(Value::Real(real_op(*a, *b as f64))),
+        (Value::Integer(a), Value::Real(b)) => Ok(Value::Real(real_op(*a as f64, *b))),
+        (a, b) => {
+            let name = match op {
+                TokenType::Times => "multiply",
+                TokenType::Div => "divide",
+                _ => "mod",
+            };
+            Err(eval_error(
+                node_id,
+                format!(
+                    "Cannot {name} '{}' and '{}'",
+                    a.value_and_type_string(),
+                    b.value_and_type_string()
+                ),
+            ))
+        }
+    }
+}
+
+fn eval_unary(
+    node_id: &str,
+    unary: &Unary,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    match unary {
+        Unary::Prefixed { op, unary } => {
+            let inner = eval_unary(node_id, unary, symbols, rng)?;
+            if op.tpe == TokenType::Minus {
+                match inner {
+                    Value::Integer(v) => Ok(Value::Integer(v.wrapping_neg())),
+                    Value::Real(v) => Ok(Value::Real(-v)),
+                    other => Err(eval_error(
+                        node_id,
+                        format!("Cant negate '{}'", other.value_and_type_string()),
+                    )),
+                }
+            } else {
+                match inner {
+                    Value::Boolean(b) => Ok(Value::Boolean(!b)),
+                    other => Err(eval_error(
+                        node_id,
+                        format!("Cannot apply '!' to '{}'", other.value_and_type_string()),
+                    )),
+                }
+            }
+        }
+        Unary::Simple(atom) => eval_atom(node_id, atom, symbols, rng),
+    }
+}
+
+/// Result of an atom that needs the interpreter (a user function call).
+///
+/// FlowRun allows calling user-written functions from expressions. Rather than
+/// passing a callback through every evaluator frame, atom evaluation reports the
+/// call and the interpreter resumes with the arguments already evaluated.
+pub enum AtomOutcome {
+    Value(Value),
+    Call { name: String, arguments: Vec<Value> },
+}
+
+fn eval_atom(
+    node_id: &str,
+    atom: &Atom,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    match eval_atom_with_calls(node_id, atom, symbols, rng)? {
+        AtomOutcome::Value(v) => Ok(v),
+        AtomOutcome::Call { name, .. } => Err(eval_error(
+            node_id,
+            format!("Function '{name}' must be called from a statement"),
+        )),
+    }
+}
+
+pub fn eval_atom_with_calls(
+    node_id: &str,
+    atom: &Atom,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<AtomOutcome, FlowRunError> {
+    match atom {
+        Atom::IntegerLit(v) => Ok(AtomOutcome::Value(Value::Integer(*v as i32))),
+        Atom::RealLit(v) => Ok(AtomOutcome::Value(Value::Real(*v))),
+        Atom::StringLit(v) => Ok(AtomOutcome::Value(Value::String(v.clone()))),
+        Atom::TrueLit => Ok(AtomOutcome::Value(Value::Boolean(true))),
+        Atom::FalseLit => Ok(AtomOutcome::Value(Value::Boolean(false))),
+        Atom::Identifier(name) => Ok(AtomOutcome::Value(symbols.get_value(node_id, name)?)),
+        Atom::Parens(inner) => Ok(AtomOutcome::Value(eval_expression(
+            node_id, inner, symbols, rng,
+        )?)),
+        Atom::ArrayIndexAccess { name, index_expr } => {
+            let index_value = eval_expression(node_id, index_expr, symbols, rng)?;
+            let index = index_value.as_integer().ok_or_else(|| {
+                eval_error(
+                    node_id,
+                    format!(
+                        "Array index has to be an Integer but got: '{}'",
+                        index_value.value_and_type_string()
+                    ),
+                )
+            })?;
+            let array = symbols.get_value(node_id, name)?;
+            Ok(AtomOutcome::Value(index_array(
+                node_id, name, &array, index,
+            )?))
+        }
+        Atom::MatrixIndexAccess {
+            name,
+            index_expr1,
+            index_expr2,
+        } => {
+            let row_value = eval_expression(node_id, index_expr1, symbols, rng)?;
+            let row = row_value.as_integer().ok_or_else(|| {
+                eval_error(
+                    node_id,
+                    format!(
+                        "Matrix row index has to be an Integer but got: '{}'",
+                        row_value.value_and_type_string()
+                    ),
+                )
+            })?;
+            let col_value = eval_expression(node_id, index_expr2, symbols, rng)?;
+            let col = col_value.as_integer().ok_or_else(|| {
+                eval_error(
+                    node_id,
+                    format!(
+                        "Matrix column index has to be an Integer but got: '{}'",
+                        col_value.value_and_type_string()
+                    ),
+                )
+            })?;
+            let matrix = symbols.get_value(node_id, name)?;
+            Ok(AtomOutcome::Value(index_matrix(
+                node_id, name, &matrix, row, col,
+            )?))
+        }
+        Atom::FunctionCall { name, arguments } => {
+            let mut args = Vec::with_capacity(arguments.len());
+            for arg in arguments {
+                args.push(eval_expression(node_id, arg, symbols, rng)?);
+            }
+            if crate::builtins::lookup(name).is_some() {
+                Ok(AtomOutcome::Value(call_builtin(node_id, name, &args, rng)?))
+            } else {
+                Ok(AtomOutcome::Call {
+                    name: name.clone(),
+                    arguments: args,
+                })
+            }
+        }
+    }
+}
+
+fn index_array(
+    node_id: &str,
+    name: &str,
+    array: &Value,
+    index: i32,
+) -> Result<Value, FlowRunError> {
+    let oob = |len: usize| {
+        eval_error(
+            node_id,
+            format!(
+                "Array index out of bounds: '{}' (0..{})",
+                index,
+                len as i64 - 1
+            ),
+        )
+    };
+    let bad = |value: &Value| {
+        eval_error(
+            node_id,
+            format!(
+                "Cannot index into '{value}' because it is not an array {}",
+                name
+            ),
+        )
+    };
+    let idx = index as usize;
+    match array {
+        Value::IntegerArray(v) => v
+            .get(idx)
+            .map(|x| Value::Integer(*x))
+            .ok_or_else(|| oob(v.len())),
+        Value::RealArray(v) => v
+            .get(idx)
+            .map(|x| Value::Real(*x))
+            .ok_or_else(|| oob(v.len())),
+        Value::StringArray(v) => v
+            .get(idx)
+            .map(|x| Value::String(x.clone()))
+            .ok_or_else(|| oob(v.len())),
+        Value::BooleanArray(v) => v
+            .get(idx)
+            .map(|x| Value::Boolean(*x))
+            .ok_or_else(|| oob(v.len())),
+        other => Err(bad(other)),
+    }
+}
+
+fn index_matrix(
+    node_id: &str,
+    _name: &str,
+    matrix: &Value,
+    row: i32,
+    col: i32,
+) -> Result<Value, FlowRunError> {
+    let check = |rows: usize, cols: usize| -> Result<(usize, usize), FlowRunError> {
+        if row < 0 || row as usize >= rows {
+            return Err(eval_error(
+                node_id,
+                format!(
+                    "Matrix row index out of bounds: '{}' (0..{})",
+                    row,
+                    rows as i64 - 1
+                ),
+            ));
+        }
+        if col < 0 || col as usize >= cols {
+            return Err(eval_error(
+                node_id,
+                format!(
+                    "Matrix column index out of bounds: '{}' (0..{})",
+                    col,
+                    cols as i64 - 1
+                ),
+            ));
+        }
+        Ok((row as usize, col as usize))
+    };
+    match matrix {
+        Value::IntegerMatrix(m) => {
+            let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
+            Ok(Value::Integer(m[r][c]))
+        }
+        Value::RealMatrix(m) => {
+            let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
+            Ok(Value::Real(m[r][c]))
+        }
+        Value::StringMatrix(m) => {
+            let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
+            Ok(Value::String(m[r][c].clone()))
+        }
+        Value::BooleanMatrix(m) => {
+            let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
+            Ok(Value::Boolean(m[r][c]))
+        }
+        other => Err(eval_error(
+            node_id,
+            format!(
+                "Cannot index into '{}' because it is not an array",
+                other.value_and_type_string()
+            ),
+        )),
+    }
+}
+
+/// Dispatch a predefined function.
+///
+/// Mirrors `evalPredefinedFunction`, including its argument-count and type
+/// error wording. `readInput`/`clearOutput` need the host, so they are handled
+/// by the interpreter and rejected here.
+pub fn call_builtin(
+    node_id: &str,
+    name: &str,
+    args: &[Value],
+    rng: &mut Rng,
+) -> Result<Value, FlowRunError> {
+    use crate::builtins::{self, Builtin};
+
+    let Some(builtin) = builtins::lookup(name) else {
+        return Err(eval_error(node_id, format!("Unknown function '{name}'")));
+    };
+
+    let arity = builtins::arity(builtin);
+    if let Some(expected) = arity {
+        if args.len() != expected {
+            return Err(eval_error(
+                node_id,
+                format!(
+                    "Wrong number of arguments in function {name}, expected {expected} but got {}",
+                    args.len()
+                ),
+            ));
+        }
+    }
+
+    let number_arg = |v: &Value| -> Result<f64, FlowRunError> {
+        match v {
+            Value::Integer(i) => Ok(*i as f64),
+            Value::Real(r) => Ok(*r),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a number argument in function {name}"),
+            )),
+        }
+    };
+
+    match builtin {
+        Builtin::Abs => match &args[0] {
+            Value::Integer(v) => Ok(Value::Integer(v.abs())),
+            Value::Real(v) => Ok(Value::Real(v.abs())),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a number argument in function {name}"),
+            )),
+        },
+        Builtin::Floor | Builtin::Ceil => match &args[0] {
+            Value::Real(v) => Ok(Value::Real(if builtin == Builtin::Floor {
+                v.floor()
+            } else {
+                v.ceil()
+            })),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a Real argument in function {name}"),
+            )),
+        },
+        Builtin::Sqrt => Ok(Value::Real(number_arg(&args[0])?.sqrt())),
+        Builtin::Sin => Ok(Value::Real(number_arg(&args[0])?.sin())),
+        Builtin::Cos => Ok(Value::Real(number_arg(&args[0])?.cos())),
+        Builtin::Tan => Ok(Value::Real(number_arg(&args[0])?.tan())),
+        Builtin::Ln => Ok(Value::Real(number_arg(&args[0])?.ln())),
+        Builtin::Log10 => Ok(Value::Real(number_arg(&args[0])?.log10())),
+        Builtin::Log2 => Ok(Value::Real(number_arg(&args[0])?.log2())),
+        Builtin::RandomInteger => match &args[0] {
+            Value::Integer(bound) => Ok(Value::Integer(rng.next_int(*bound)?)),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a number argument in function {name}"),
+            )),
+        },
+        Builtin::Pow => {
+            let base = number_arg(&args[0])?;
+            let power = number_arg(&args[1])?;
+            let result = base.powf(power);
+            // The original kept an Integer result when both arguments were Integers.
+            if matches!(args[0], Value::Integer(_)) && matches!(args[1], Value::Integer(_)) {
+                Ok(Value::Integer(result as i32))
+            } else {
+                Ok(Value::Real(result))
+            }
+        }
+        Builtin::Length => {
+            let len = args[0].len().ok_or_else(|| {
+                eval_error(
+                    node_id,
+                    format!("Expected String or Array argument in function {name}"),
+                )
+            })?;
+            Ok(Value::Integer(len as i32))
+        }
+        Builtin::CharAt => match (&args[0], &args[1]) {
+            (Value::String(s), Value::Integer(i)) => {
+                let chars: Vec<char> = s.chars().collect();
+                let idx = *i;
+                if idx < 0 || idx as usize >= chars.len() {
+                    return Err(eval_error(
+                        node_id,
+                        format!(
+                            "String index out of bounds: '{}' (0..{})",
+                            idx,
+                            chars.len() as i64 - 1
+                        ),
+                    ));
+                }
+                Ok(Value::String(chars[idx as usize].to_string()))
+            }
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (String, Integer) arguments in function {name}"),
+            )),
+        },
+        Builtin::NumRows => match &args[0] {
+            Value::IntegerMatrix(m) => Ok(Value::Integer(m.len() as i32)),
+            Value::RealMatrix(m) => Ok(Value::Integer(m.len() as i32)),
+            Value::StringMatrix(m) => Ok(Value::Integer(m.len() as i32)),
+            Value::BooleanMatrix(m) => Ok(Value::Integer(m.len() as i32)),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected Matrix argument in function {name}"),
+            )),
+        },
+        Builtin::NumCols => {
+            let cols = match &args[0] {
+                Value::IntegerMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
+                Value::RealMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
+                Value::StringMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
+                Value::BooleanMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
+                _ => None,
+            };
+            cols.map(|c| Value::Integer(c as i32)).ok_or_else(|| {
+                eval_error(
+                    node_id,
+                    format!("Expected Matrix argument in function {name}"),
+                )
+            })
+        }
+        Builtin::RealToInteger => match &args[0] {
+            Value::Integer(v) => Ok(Value::Integer(*v)),
+            Value::Real(v) => Ok(Value::Integer(*v as i32)),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a Real argument in function {name}"),
+            )),
+        },
+        Builtin::StringToInteger => match &args[0] {
+            Value::String(s) => s.parse::<i32>().map(Value::Integer).map_err(|_| {
+                eval_error(
+                    node_id,
+                    format!("Cannot convert '{s}' to Integer in function {name}"),
+                )
+            }),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a String argument in function {name}"),
+            )),
+        },
+        Builtin::ReadInput | Builtin::ClearOutput => Err(eval_error(
+            node_id,
+            format!("{name}() must be called from a statement"),
+        )),
+    }
+}
+
+/// Element type of an array or matrix value, used when declaring from input.
+pub fn element_type(value: &Value) -> ExpressionType {
+    value.tpe().element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::expression::parse_expression;
+
+    fn setup() -> (SymbolTable, Rng) {
+        let mut symbols = SymbolTable::new();
+        symbols
+            .add_var("n", "a", ExpressionType::Integer, Some(Value::Integer(7)))
+            .unwrap();
+        symbols
+            .add_var("n", "b", ExpressionType::Integer, Some(Value::Integer(2)))
+            .unwrap();
+        symbols
+            .add_var("n", "r", ExpressionType::Real, Some(Value::Real(1.5)))
+            .unwrap();
+        symbols
+            .add_var(
+                "n",
+                "s",
+                ExpressionType::String,
+                Some(Value::String("hi".into())),
+            )
+            .unwrap();
+        symbols
+            .add_var(
+                "n",
+                "arr",
+                ExpressionType::IntegerArray,
+                Some(Value::IntegerArray(vec![10, 20, 30])),
+            )
+            .unwrap();
+        (symbols, Rng::new(42))
+    }
+
+    fn eval(src: &str, symbols: &SymbolTable, rng: &mut Rng) -> Result<Value, FlowRunError> {
+        let expr = parse_expression("n1", src)?;
+        eval_expression("n1", &expr, symbols, rng)
+    }
+
+    #[test]
+    fn evaluates_arithmetic_with_integer_semantics() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(
+            eval("a + b * 3", &symbols, &mut rng).unwrap(),
+            Value::Integer(13)
+        );
+        assert_eq!(
+            eval("(a + b) * 3", &symbols, &mut rng).unwrap(),
+            Value::Integer(27)
+        );
+        assert_eq!(
+            eval("a / b", &symbols, &mut rng).unwrap(),
+            Value::Integer(3)
+        );
+        assert_eq!(
+            eval("a % b", &symbols, &mut rng).unwrap(),
+            Value::Integer(1)
+        );
+        assert_eq!(eval("-a", &symbols, &mut rng).unwrap(), Value::Integer(-7));
+    }
+
+    #[test]
+    fn promotes_integer_to_real_in_mixed_arithmetic() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(eval("r + 1", &symbols, &mut rng).unwrap(), Value::Real(2.5));
+        assert_eq!(
+            eval("r * a", &symbols, &mut rng).unwrap(),
+            Value::Real(10.5)
+        );
+        // A comparison always compares as Real.
+        assert_eq!(
+            eval("a > r", &symbols, &mut rng).unwrap(),
+            Value::Boolean(true)
+        );
+    }
+
+    #[test]
+    fn concatenates_strings_with_plus() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(
+            eval(r#"s + "!" + a"#, &symbols, &mut rng).unwrap(),
+            Value::String("hi!7".into())
+        );
+    }
+
+    #[test]
+    fn rejects_string_subtraction() {
+        let (symbols, mut rng) = setup();
+        let err = eval(r#"s - "x""#, &symbols, &mut rng).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Type error: Cannot subtract Strings (node n1)"
+        );
+    }
+
+    #[test]
+    fn rejects_integer_division_by_zero() {
+        let (symbols, mut rng) = setup();
+        let err = eval("a / 0", &symbols, &mut rng).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Type error: Division by zero 7 / 0 (node n1)"
+        );
+        // Real division by zero is IEEE infinity, as in Scala Double.
+        let real = eval("r / 0.0", &symbols, &mut rng).unwrap();
+        assert!(matches!(real, Value::Real(v) if v.is_infinite()));
+    }
+
+    #[test]
+    fn evaluates_boolean_operators() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(
+            eval("a > 5 && b < 3", &symbols, &mut rng).unwrap(),
+            Value::Boolean(true)
+        );
+        assert_eq!(
+            eval("a < 5 || b < 3", &symbols, &mut rng).unwrap(),
+            Value::Boolean(true)
+        );
+        assert_eq!(
+            eval("!(a > 5)", &symbols, &mut rng).unwrap(),
+            Value::Boolean(false)
+        );
+    }
+
+    #[test]
+    fn indexes_arrays_and_reports_bounds() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(
+            eval("arr[1]", &symbols, &mut rng).unwrap(),
+            Value::Integer(20)
+        );
+        let err = eval("arr[3]", &symbols, &mut rng).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Type error: Array index out of bounds: '3' (0..2) (node n1)"
+        );
+    }
+
+    #[test]
+    fn calls_math_builtins() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(
+            eval("abs(-3)", &symbols, &mut rng).unwrap(),
+            Value::Integer(3)
+        );
+        assert_eq!(
+            eval("sqrt(9)", &symbols, &mut rng).unwrap(),
+            Value::Real(3.0)
+        );
+        assert_eq!(
+            eval("pow(2, 10)", &symbols, &mut rng).unwrap(),
+            Value::Integer(1024)
+        );
+        assert_eq!(
+            eval("floor(2.9)", &symbols, &mut rng).unwrap(),
+            Value::Real(2.0)
+        );
+        assert_eq!(
+            eval("ceil(2.1)", &symbols, &mut rng).unwrap(),
+            Value::Real(3.0)
+        );
+        assert_eq!(
+            eval("real2int(2.9)", &symbols, &mut rng).unwrap(),
+            Value::Integer(2)
+        );
+    }
+
+    #[test]
+    fn calls_string_and_array_builtins() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(
+            eval("length(s)", &symbols, &mut rng).unwrap(),
+            Value::Integer(2)
+        );
+        assert_eq!(
+            eval("length(arr)", &symbols, &mut rng).unwrap(),
+            Value::Integer(3)
+        );
+        assert_eq!(
+            eval("charAt(s, 1)", &symbols, &mut rng).unwrap(),
+            Value::String("i".into())
+        );
+        assert_eq!(
+            eval(r#"string2int("123")"#, &symbols, &mut rng).unwrap(),
+            Value::Integer(123)
+        );
+    }
+
+    #[test]
+    fn reports_wrong_argument_counts_like_the_original() {
+        let (symbols, mut rng) = setup();
+        let err = eval("sqrt(1, 2)", &symbols, &mut rng).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Type error: Wrong number of arguments in function sqrt, expected 1 but got 2 (node n1)"
+        );
+    }
+
+    #[test]
+    fn random_int_stays_in_range_and_is_reproducible() {
+        let (symbols, _) = setup();
+        let mut rng1 = Rng::new(7);
+        let mut rng2 = Rng::new(7);
+        for _ in 0..50 {
+            let a = eval("randomInt(10)", &symbols, &mut rng1).unwrap();
+            let b = eval("randomInt(10)", &symbols, &mut rng2).unwrap();
+            assert_eq!(a, b);
+            let Value::Integer(v) = a else {
+                panic!("not an integer")
+            };
+            assert!((0..10).contains(&v));
+        }
+    }
+}

@@ -4,10 +4,22 @@
 //! so files written by the Scala editor load unchanged.
 
 pub mod ast;
+pub mod builtins;
 pub mod errors;
+pub mod evaluator;
+pub mod expression;
+pub mod interpreter;
+pub mod lexer;
+pub mod symbol_table;
+pub mod value;
 
 pub use ast::*;
 pub use errors::FlowRunError;
+pub use expression::{parse_expression, Atom, Expression};
+pub use interpreter::{Interpreter, RunOutcome, StepEvent};
+pub use lexer::{lex, Token, TokenType};
+pub use symbol_table::SymbolTable;
+pub use value::Value;
 
 /// Result type shared by the core crate.
 pub type Result<T> = std::result::Result<T, FlowRunError>;
