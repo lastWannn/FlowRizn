@@ -56,7 +56,8 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     let request_line = lines.next()?;
     let mut parts = request_line.split_whitespace();
     let method = parts.next()?.to_string();
-    let path = parts.next()?.to_string();
+    // strip any query string: routes match on the path only
+    let path = parts.next()?.split('?').next().unwrap_or("").to_string();
     let mut content_length = 0usize;
     for line in lines {
         let Some((name, value)) = line.split_once(':') else { continue };
@@ -109,7 +110,16 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         return Ok(());
     };
     match (req.method.as_str(), req.path.as_str()) {
-        ("GET", "/") | ("GET", "/index.html") => {
+        ("GET", "/") | ("GET", "/index.html") => match demo_html() {
+            Some(html) => respond(&mut stream, "200 OK", "text/html; charset=utf-8", &html),
+            None => respond(
+                &mut stream,
+                "500 Internal Server Error",
+                "application/json",
+                &json_error("editor assets not found; set FLOWRUN_REPO"),
+            ),
+        },
+        ("GET", "/playground") => {
             respond(&mut stream, "200 OK", "text/html; charset=utf-8", page())
         }
         ("GET", "/health") => respond(&mut stream, "200 OK", "application/json", "{\"status\":\"ok\"}"),
@@ -171,8 +181,88 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 }
             }
         }
-        _ => respond(&mut stream, "404 Not Found", "application/json", &json_error("not found")),
+        _ => {
+            // static editor assets: /vendor/*, /scripts/*, /flowrun.css, /main.css, /images/*
+            if req.method == "GET" {
+                if let Some(resp) = serve_static(&req.path) {
+                    return respond_bytes(&mut stream, resp.0, resp.1, resp.2);
+                }
+            }
+            respond(&mut stream, "404 Not Found", "application/json", &json_error("not found"))
+        }
     }
+}
+
+type StaticResponse = (&'static str, &'static str, Vec<u8>);
+
+/// Repo layout: `<repo>/docs/static/<file>`; the editor HTML references site-root paths.
+fn static_roots() -> (std::path::PathBuf, std::path::PathBuf) {
+    let repo = std::env::var("FLOWRUN_REPO")
+        .unwrap_or_else(|_| "/home/ubuntu/projects/flowrun-rust".into());
+    (
+        std::path::Path::new(&repo).join("docs/static"),
+        std::path::Path::new(&repo).join("docs/_layouts/demo.html"),
+    )
+}
+
+fn demo_html() -> Option<String> {
+    let (_, demo) = static_roots();
+    // demo.html is a Jekyll layout: the single `{{page.content}}` slot receives
+    // the page body — here the blank editor instance div.
+    let html = std::fs::read_to_string(demo).ok()?;
+    Some(html.replace("{{page.content}}", "<div class=\"flowrun-instance\"></div>"))
+}
+
+fn content_type_of(path: &str) -> &'static str {
+    match path.rsplit('.').next().unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "json" | "map" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "wasm" => "application/wasm",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+fn serve_static(path: &str) -> Option<StaticResponse> {
+    if path.contains("..") {
+        return None;
+    }
+    let (static_root, _) = static_roots();
+    let rel = path.trim_start_matches('/');
+    let full = static_root.join(rel);
+    let meta = std::fs::metadata(&full).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    if meta.len() > 32 << 20 {
+        return None;
+    }
+    let body = std::fs::read(&full).ok()?;
+    Some((content_type_of(rel), "200 OK", body))
+}
+
+fn respond_bytes(
+    stream: &mut TcpStream,
+    content_type: &str,
+    status: &str,
+    body: Vec<u8>,
+) -> std::io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(&body)?;
+    Ok(())
 }
 
 fn parse_language(name: &str) -> Option<Language> {
