@@ -242,9 +242,12 @@ impl Interpreter {
             Ok(RunOutcome::Finished)
         })();
 
-        // A paused function keeps its scope: resuming re-enters `main`, and the
-        // Scala version kept the scope alive while waiting for input.
-        if !matches!(outcome, Ok(RunOutcome::NeedsInput { .. })) {
+        // A paused function keeps its scope so DebugArea can inspect live
+        // local variables (both when waiting for input and at a debug pause).
+        if !matches!(
+            outcome,
+            Ok(RunOutcome::NeedsInput { .. }) | Err(FlowRunError::Paused(_))
+        ) {
             self.symbols.exit_scope();
             self.events.push(StepEvent::FunctionFinished(fun_id));
         }

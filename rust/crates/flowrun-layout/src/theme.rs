@@ -55,6 +55,11 @@ impl Color {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FlowRunTheme {
     pub font_name: String,
+    pub node_penwidth: String,
+    pub node_fontcolor: String,
+    pub edge_penwidth: String,
+    pub edge_color: String,
+    pub arrow_size: String,
     pub start_end_node: Color,
     pub declare_node: Color,
     pub assign_node: Color,
@@ -64,10 +69,39 @@ pub struct FlowRunTheme {
     pub comment_node: Color,
 }
 
+impl FlowRunTheme {
+    /// Classic FlowRun.io / demo.html node palette + `Courier Prime` font
+    /// (`#8de4ff` ovals, `#015692` declare/io/call, `#002a3a` assign,
+    /// `#ffd166` decisions/loops, `#C0C0C0` comments, 0.5pt node stroke,
+    /// 2pt `#0A1931` edges).
+    pub fn classic() -> Self {
+        FlowRunTheme {
+            font_name: "Courier Prime".to_string(),
+            node_penwidth: "0.5".to_string(),
+            node_fontcolor: "white".to_string(),
+            edge_penwidth: "2".to_string(),
+            edge_color: "#0A1931".to_string(),
+            arrow_size: "0.8".to_string(),
+            start_end_node: Color::new("#8de4ff", "#00799e", "#982b13"),
+            declare_node: Color::new("#015692", "#002a3a", "white"),
+            assign_node: Color::new("#002a3a", "#001117", "white"),
+            io_node: Color::new("#015692", "#002a3a", "white"),
+            loop_node: Color::new("#ffd166", "#8f6400", "black"),
+            call_node: Color::new("#015692", "#002a3a", "white"),
+            comment_node: Color::new("#C0C0C0", "#A9A9A9", "white"),
+        }
+    }
+}
+
 impl Default for FlowRunTheme {
     fn default() -> Self {
         FlowRunTheme {
             font_name: "Courier New".to_string(),
+            node_penwidth: "1.2".to_string(),
+            node_fontcolor: "#1E293B".to_string(),
+            edge_penwidth: "1.35".to_string(),
+            edge_color: "#475569".to_string(),
+            arrow_size: "0.7".to_string(),
             start_end_node: Color::light_blue(),
             declare_node: Color::blue(),
             assign_node: Color::dark_blue(),

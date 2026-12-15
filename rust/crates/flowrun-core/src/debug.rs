@@ -45,6 +45,7 @@ pub struct DebugSession {
     executed: u64,
     output: String,
     current: Option<String>,
+    variables: Vec<(String, String)>,
     finished: bool,
 }
 
@@ -62,6 +63,7 @@ impl DebugSession {
             executed: 0,
             output: String::new(),
             current: None,
+            variables: Vec::new(),
             finished: false,
         }
     }
@@ -92,6 +94,11 @@ impl DebugSession {
     /// Statement the session is paused before, if any.
     pub fn current(&self) -> Option<&str> {
         self.current.as_deref()
+    }
+
+    /// Variables visible at the current pause point (`DebugArea.scala`).
+    pub fn variables(&self) -> &[(String, String)] {
+        &self.variables
     }
 
     pub fn finished(&self) -> bool {
@@ -151,6 +158,17 @@ impl DebugSession {
             Ok(RunOutcome::Paused { node_id }) => {
                 self.executed = boundaries.saturating_sub(1);
                 self.current = Some(node_id.clone());
+                self.variables = interpreter
+                    .symbols()
+                    .visible_variables()
+                    .into_iter()
+                    .map(|s| {
+                        (
+                            s.name,
+                            s.value.map(|v| v.value_string()).unwrap_or_default(),
+                        )
+                    })
+                    .collect();
                 Ok(DebugStatus::Paused { node_id })
             }
             Ok(RunOutcome::NeedsInput {
@@ -160,6 +178,17 @@ impl DebugSession {
             }) => {
                 self.executed = boundaries.saturating_sub(1);
                 self.current = Some(node_id.clone());
+                self.variables = interpreter
+                    .symbols()
+                    .visible_variables()
+                    .into_iter()
+                    .map(|s| {
+                        (
+                            s.name,
+                            s.value.map(|v| v.value_string()).unwrap_or_default(),
+                        )
+                    })
+                    .collect();
                 Ok(DebugStatus::NeedsInput {
                     node_id,
                     name,
@@ -169,6 +198,7 @@ impl DebugSession {
             Ok(RunOutcome::Finished) => {
                 self.executed = boundaries;
                 self.current = None;
+                self.variables.clear();
                 self.finished = true;
                 Ok(DebugStatus::Finished)
             }

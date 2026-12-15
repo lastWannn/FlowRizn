@@ -17,7 +17,12 @@ pub fn generate(function: &Function, theme: &FlowRunTheme) -> String {
     let nodes = gen.nodes_block();
     let edges = gen.edges_block();
     format!(
-        "digraph {{\n  bgcolor=\"transparent\"\n\n  node [penwidth=1.2 fontsize=\"12\" shape=\"box\" style=\"filled\" fontcolor=\"#1E293B\" fontname=\"{font}\"]\n  edge [penwidth=1.35 fontsize=\"10\" color=\"#475569\" arrowsize=0.7 fontname=\"{font}\"]\n\n#########\n# NODES #\n#########\n{nodes}\n\n#########\n# EDGES #\n#########\n{edges}\n\n}}\n",
+        "digraph {{\n  bgcolor=\"transparent\"\n\n  node [penwidth={npw} fontsize=\"12\" shape=\"box\" style=\"filled\" fontcolor=\"{nfc}\" fontname=\"{font}\"]\n  edge [penwidth={epw} fontsize=\"10\" color=\"{ec}\" arrowsize={asize} fontname=\"{font}\"]\n\n#########\n# NODES #\n#########\n{nodes}\n\n#########\n# EDGES #\n#########\n{edges}\n\n}}\n",
+        npw = theme.node_penwidth,
+        nfc = theme.node_fontcolor,
+        epw = theme.edge_penwidth,
+        ec = theme.edge_color,
+        asize = theme.arrow_size,
         font = theme.font_name,
         nodes = indent(&nodes, 2),
         edges = indent(&edges, 2),

@@ -1,37 +1,72 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FlowRun — mesin Rust</title>
-<link href="../vendor/material-icons.css" rel="stylesheet">
-<link href="../vendor/prism.css" rel="stylesheet">
-<link href="../vendor/toastify.min.css" rel="stylesheet" type="text/css">
-<link href="../flowrun.css" rel="stylesheet" type="text/css">
-<link href="../main.css" rel="stylesheet" type="text/css">
-<style>
-  html,body{margin:0;padding:0;background:#fff}
-  .flowrun-instance{padding:0.5rem;min-height:96vh}
-  /* fallback clipboard dialog only — invisible unless the clipboard API fails */
-  #stmtmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:80}
-  #stmtmodal.open{display:flex}
-  #stmtmodal .card{background:#fff;border:1px solid #dbe7ea;border-radius:8px;padding:16px 20px;width:430px;font-family:var(--flowrun-font-monospace,monospace)}
-  #stmtmodal textarea{width:100%;min-height:140px;font-family:var(--flowrun-font-monospace,monospace);font-size:12px}
-  #stmtmodal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
-  #stmtmodal button{border:1px solid #cddde2;background:#f6fbfb;border-radius:4px;padding:5px 12px;cursor:pointer}
-  /* statement inputs sit in the output panel's statement slot, like upstream */
-  .flowrun-stmt-inputs input,.flowrun-stmt-inputs select{border:1px solid #cddde2;border-radius:3px;padding:2px 4px;font-family:var(--flowrun-font-monospace,monospace);font-size:13px}
-  .flowrun-stmt-inputs span{color:#333}
-  .flowrun-param-inputs{margin:2px 0}
-  #passtext{width:100%;min-height:140px;font-family:var(--flowrun-font-monospace,monospace);font-size:12px}
-</style>
-</head>
-<body>
-<div class="flowrun-instance flowrun-layout-d-o"></div>
-<div id="stmtmodal"><div class="card" id="mcard"></div></div>
-<input type="file" id="fileinp" accept=".flowrun,.json" style="display:none">
+<html lang="en">
 
-<template id="flowrun-template">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FlowRun</title>
+
+    <link href="../vendor/prism.css" rel="stylesheet" />
+    <link href="../vendor/material-icons.css" rel="stylesheet">
+    <link href="../vendor/toastify.min.css" rel="stylesheet" type="text/css">
+
+    <link href="../flowrun.css" rel="stylesheet" type="text/css">
+    <link href="../main.css" rel="stylesheet" type="text/css">
+    <style>
+        /* Official FlowRun.io breakpoint node styling (from flowrun.io/styles/vendor/flowrun.css) */
+        .flowrun--breakpoint polygon,
+        .flowrun--breakpoint ellipse,
+        .flowrun--breakpoint path {
+            stroke: #d32f2f !important;
+            stroke-width: 3px;
+            stroke-dasharray: 5 2;
+        }
+
+        .flowrun--breakpoint.flowrun--to-execute polygon,
+        .flowrun--breakpoint.flowrun--to-execute ellipse,
+        .flowrun--breakpoint.flowrun--to-execute path {
+            fill: var(--flowrun-green);
+        }
+
+        .flowrun-diagram-info {
+            min-width: 0;
+        }
+
+        .flowrun-program-name {
+            min-width: 8ch;
+            max-width: 14ch;
+        }
+
+        /* Fallback dialog only when navigator.clipboard is unavailable on HTTP */
+        dialog.flowrun-clip-fallback {
+            border: 1px solid var(--flowrun-grey-darker);
+            border-radius: 0.25rem;
+            padding: 1rem;
+            max-width: 90vw;
+            width: 440px;
+        }
+
+        dialog.flowrun-clip-fallback textarea {
+            width: 100%;
+            min-height: 140px;
+            font-family: var(--flowrun-font-monospace), monospace;
+            font-size: 12px;
+        }
+
+        dialog.flowrun-clip-fallback .actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <template id="flowrun-template">
         <div class="flowrun-functions-list flowrun--panel">
             <div class="flowrun-fun-chooser"></div>
             <button class="flowrun-btn-fun-add" title="Add new function"> <span class="material-icons">add</span> </button>
@@ -142,882 +177,1591 @@
                 </label>
             </div>
         </dialog>
-    
-</template>
-<script src="../vendor/d3.min.js"></script>
-<script src="../vendor/graphviz.umd.js"></script>
-<script src="../vendor/d3-graphviz.min.js"></script>
-<script src="../vendor/toastify-js.js"></script>
+    </template>
 
-<script type="module">
-import initWasm, { WasmRunner, WasmDebugger, render_dot, generate_code, normalise, languages, check_expr } from './flowrun_wasm.js';
+    <div class="flowrun-instance"></div>
 
-/* ================= state ================= */
-const $ = s => document.querySelector(s);
-let program = null;
-let wasmReady = false;
-let runner = null, dbg = null;
-let dbgCurrent = null;
-let bpSet = new Set();
-let copiedStmt = null;
-let selectedStmtId = null;
-let viewFun = 'main';
-let history = [], future = [];
-const HISTORY_LIMIT = 100;
-let pendingSnapshot = null;      // one undo entry per editing session
-let startedAt = null;
+    <dialog class="flowrun-clip-fallback"></dialog>
 
-const uid = () => 'id_' + [...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
-function reid(x){
-  if (Array.isArray(x)) return x.forEach(reid);
-  if (x && typeof x === 'object'){
-    if (typeof x.id === 'string' && x.id.startsWith('id_')) x.id = uid();
-    for (const v of Object.values(x)) reid(v);
-  }
-}
-const FUNS = () => [program.main, ...program.functions];
-const FUN = rawId => FUNS().find(f => f.rawId === rawId) || program.main;
+    <!-- graphviz -->
+    <script src="../vendor/graphviz.umd.js"></script>
+    <script src="../vendor/d3.min.js"></script>
+    <script src="../vendor/d3-graphviz.min.js"></script>
+    <!-- highlight code -->
+    <script src="../vendor/prism.js"></script>
+    <!-- popups -->
+    <script src="../vendor/toastify-js.js"></script>
 
-function defaultProgram(){
-  return JSON.parse(`{"id":"id_default","functions":[],"name":"Fibonacci 10","version":"0.3","revision":1,
-   "main":{"rawId":"main","tpe":"Void","name":"main","parameters":[],"statements":[
-     {"@type":"Begin","id":"id_begin"},
-     {"@type":"Declare","id":"id_n","name":"n","tpe":"Integer","initValue":"10","lengthValue":-1,"lengthValue1":"","lengthValue2":""},
-     {"@type":"Declare","id":"id_a","name":"a","tpe":"Integer","initValue":"0","lengthValue":-1,"lengthValue1":"","lengthValue2":""},
-     {"@type":"Declare","id":"id_b2","name":"b","tpe":"Integer","initValue":"1","lengthValue":-1,"lengthValue1":"","lengthValue2":""},
-     {"@type":"Declare","id":"id_next","name":"next","tpe":"Integer","initValue":"0","lengthValue":-1,"lengthValue1":"","lengthValue2":""},
-     {"@type":"Output","id":"id_header","value":"\\"Fibonacci 10 angka:\\"","newline":true},
-     {"@type":"ForLoop","id":"id_for","varName":"i","start":"1","incr":"1","end":"n","body":{"id":"id_forbody","statements":[
-        {"@type":"Output","id":"id_val","value":"a","newline":true},
-        {"@type":"Assign","id":"id_nextv","name":"next","value":"a + b"},
-        {"@type":"Assign","id":"id_av","name":"a","value":"b"},
-        {"@type":"Assign","id":"id_bv","name":"b","value":"next"}]}},
-     {"@type":"Return","id":"id_ret","maybeValue":null}]},
-   "config":{"lang":"java","showFunctions":false,"showGenCode":false,"showDebugVars":false,"showIoBtns":true,"useInputPrompt":false,"echoEnteredValue":false}}`);
-}
-function loadProgram(){
-  try { const raw = localStorage.getItem('flowrun-wasm-program'); if (raw){ program = JSON.parse(raw); return; } } catch(e){}
-  program = defaultProgram();
-}
-function persist(){ try { localStorage.setItem('flowrun-wasm-program', JSON.stringify(program)); } catch(e){} }
+    <script type="module">
+        import initWasm, {
+            WasmRunner,
+            WasmDebugger,
+            render_dot,
+            generate_code,
+            generate_code_with_lines,
+            normalise,
+            languages,
+            check_expr,
+        } from './flowrun_wasm.js?v=20261216b';
 
-const S = {
-  Begin:()=>({['@type']:'Begin',id:uid()}),
-  Declare:()=>({['@type']:'Declare',id:uid(),name:'x',tpe:'Integer',initValue:'0',lengthValue:-1,lengthValue1:'',lengthValue2:''}),
-  Assign:()=>({['@type']:'Assign',id:uid(),name:'x',value:'0'}),
-  Input:()=>({['@type']:'Input',id:uid(),name:'x',prompt:null}),
-  Output:()=>({['@type']:'Output',id:uid(),value:'"halo"',newline:true}),
-  If:()=>({['@type']:'If',id:uid(),condition:'x > 0',trueBlock:{id:uid(),statements:[]},falseBlock:{id:uid(),statements:[]}}),
-  While:()=>({['@type']:'While',id:uid(),condition:'x > 0',body:{id:uid(),statements:[]}}),
-  DoWhile:()=>({['@type']:'DoWhile',id:uid(),condition:'x > 0',body:{id:uid(),statements:[]}}),
-  ForLoop:()=>({['@type']:'ForLoop',id:uid(),varName:'i',start:'0',incr:'1',end:'5',body:{id:uid(),statements:[]}}),
-  Call:()=>({['@type']:'Call',id:uid(),value:'f()'}),
-  Comment:()=>({['@type']:'Comment',id:uid(),text:'catatan'}),
-  Return:()=>({['@type']:'Return',id:uid(),maybeValue:null}),
-};
+        /* ================= constants & id helpers ================= */
+        const STORAGE_KEY = 'flowrun-wasm-program-v2';
+        const HISTORY_LIMIT = 100;
+        const VAR_TYPES = [
+            'Integer', 'Real', 'String', 'Boolean',
+            'IntegerArray', 'RealArray', 'StringArray', 'BooleanArray',
+            'IntegerMatrix', 'RealMatrix', 'StringMatrix', 'BooleanMatrix',
+        ];
+        const ALL_TYPES = ['Void', ...VAR_TYPES];
+        const RESERVED = new Set(['true', 'false']);
+        const DELETEABLE_TYPES = new Set([
+            'Declare', 'Assign', 'Input', 'Output', 'Call',
+            'If', 'While', 'DoWhile', 'ForLoop', 'Comment',
+        ]);
+        const TYPE_PRETTY = {
+            Void: 'Void',
+            Integer: 'Integer',
+            Real: 'Real',
+            String: 'String',
+            Boolean: 'Boolean',
+            IntegerArray: 'Integer[]',
+            RealArray: 'Real[]',
+            StringArray: 'String[]',
+            BooleanArray: 'Boolean[]',
+            IntegerMatrix: 'Integer[][]',
+            RealMatrix: 'Real[][]',
+            StringMatrix: 'String[][]',
+            BooleanMatrix: 'Boolean[][]',
+        };
 
-/* ================= model helpers ================= */
-function eachStmt(fn, list){
-  for (const s of (list || [])){
-    fn(s);
-    for (const k of ['trueBlock','falseBlock','body']) if (s[k]) eachStmt(fn, s[k].statements);
-  }
-}
-function findStmt(id){
-  let out = null;
-  for (const f of FUNS()) eachStmt(s => { if (s.id === id) out = s; }, f.statements);
-  return out;
-}
-function findLocation(id, rawFunId){
-  let out = null;
-  const walk = (list) => list.forEach((s, i) => {
-    if (s.id === id) out = {list, index: i};
-    for (const k of ['trueBlock','falseBlock','body']) if (s[k]) walk(s[k].statements);
-  });
-  walk(FUN(rawFunId).statements);
-  return out;
-}
-function ownerFun(id){
-  for (const f of FUNS()) if (findLocation(id, f.rawId)) return f.rawId;
-  return viewFun;
-}
-function stmtText(s){
-  switch(s['@type']){
-    case 'Begin': return '(mulai)';
-    case 'Comment': return s.text || '';
-    case 'Declare': return `${s.name} : ${s.tpe}${s.tpe.endsWith('Array')||s.tpe.endsWith('Matrix') ? '' : ' = ' + (s.initValue ?? '')}`;
-    case 'Assign': return `${s.name} ← ${s.value}`;
-    case 'Call': return s.value;
-    case 'Input': return `${s.name} ← baca(${s.prompt ? `'${s.prompt}'` : ''})`;
-    case 'Output': return `tulis(${s.value})${s.newline ? ' ⏎' : ''}`;
-    case 'Return': return `kembalikan ${s.maybeValue ?? ''}`;
-    case 'If': return `jika ${s.condition}`;
-    case 'While': return `selama ${s.condition}`;
-    case 'DoWhile': return `ulangi… selama ${s.condition}`;
-    case 'ForLoop': return `untuk ${s.varName} = ${s.start}; ${s.varName} ${Number(s.incr) >= 0 ? '<' : '>'} ${s.end}; ${s.varName} += ${s.incr}`;
-  }
-  return '';
-}
-function toast(msg){
-  try { Toastify({text: msg, duration: 2500, gravity: 'bottom', position: 'right', stopOnFocus: false}).showToast(); }
-  catch(e){ console.log(msg); }
-}
+        const uid = () =>
+            'id_' + [...crypto.getRandomValues(new Uint8Array(16))]
+                .map(b => b.toString(16).padStart(2, '0'))
+                .join('');
 
-/* ================= history ================= */
-function pushHistory(snapshot){
-  history.unshift(snapshot ?? JSON.stringify(program));
-  if (history.length > HISTORY_LIMIT) history.pop();
-  future = [];
-}
-function beginEditGroup(){
-  if (pendingSnapshot === null) pendingSnapshot = JSON.stringify(program);
-}
-function commitEditGroup(){
-  if (pendingSnapshot !== null && pendingSnapshot !== JSON.stringify(program)){
-    pushHistory(pendingSnapshot);
-  }
-  pendingSnapshot = null;
-}
-function undo(){
-  commitEditGroup();
-  if (!history.length) return;
-  future.unshift(JSON.stringify(program));
-  program = JSON.parse(history.shift());
-  invalidateRun(); persist(); refreshAll();
-}
-function redo(){
-  commitEditGroup();
-  if (!future.length) return;
-  history.unshift(JSON.stringify(program));
-  program = JSON.parse(future.shift());
-  invalidateRun(); persist(); refreshAll();
-}
+        function reid(x) {
+            if (Array.isArray(x)) return x.forEach(reid);
+            if (x && typeof x === 'object') {
+                if (typeof x.id === 'string' && x.id.startsWith('id_')) x.id = uid();
+                for (const v of Object.values(x)) reid(v);
+            }
+        }
 
-/* ================= rendering ================= */
-function resolveLayout(){
-  const c = program.config;
-  if (c.showFunctions && c.showGenCode) return '';
-  if (c.showFunctions && !c.showGenCode) return 'flowrun-layout-f-d-o';
-  if (!c.showFunctions && c.showGenCode) return 'flowrun-layout-d-o_c';
-  return 'flowrun-layout-d_o';
-}
-function renderFunctions(){
-  const chooser = document.querySelector('.flowrun-fun-chooser');
-  chooser.innerHTML = '';
-  FUNS().forEach(f => {
-    const row = document.createElement('div');
-    const label = document.createElement('label');
-    label.textContent = f.name + '()';
-    if (f.rawId === viewFun) label.style.fontWeight = 'bold';
-    label.onclick = () => { commitEditGroup(); viewFun = f.rawId; selectedStmtId = null; clearStmt(); refreshAll(); };
-    row.append(label);
-    if (f.rawId !== 'main'){
-      for (const [icon, title, fn] of [
-        ['content_copy', 'Duplikat fungsi', () => dupFunction(f.rawId)],
-        ['edit', 'Ubah nama fungsi', () => renameFunction(f.rawId)],
-        ['delete', 'Hapus fungsi', () => { program.functions = program.functions.filter(x => x.rawId !== f.rawId); if (viewFun === f.rawId) viewFun = 'main'; commitEditGroup(); persist(); refreshAll(); }],
-      ]){
-        const b = document.createElement('button');
-        b.title = title;
-        b.innerHTML = `<span class="material-icons">${icon}</span>`;
-        b.onclick = e => { e.stopPropagation(); fn(); };
-        row.append(b);
-      }
-    }
-    chooser.append(row);
-  });
-}
-let renderTimer = null;
-function scheduleRender(){
-  clearTimeout(renderTimer);
-  renderTimer = setTimeout(() => { renderDiagram(); renderGencode(); }, 120);
-}
-let gv = null;
-function graphvizView(){
-  if (!gv){
-    const draw = document.querySelector('.flowrun-draw');
-    gv = d3.select(draw).graphviz({zoom: true, fit: true});
-    gv.on('end', function(){ this.zoomSelection().on('dblclick.zoom', null); });
-  }
-  return gv;
-}
-function renderDiagram(){
-  const draw = document.querySelector('.flowrun-draw');
-  if (!wasmReady) return;
-  let dot;
-  try { dot = render_dot(JSON.stringify(program), viewFun === 'main' ? 'main' : viewFun); }
-  catch(e){ draw.innerHTML = `<pre style="color:#b91c1c">${e}</pre>`; return; }
-  // our DOT carries explicit `pos=` attributes: it must be rendered by neato
-  // with fit enabled, exactly like FlowchartPresenter.scala, or graphviz lays
-  // the graph out itself and pushes it out of the panel
-  graphvizView().engine('neato').renderDot(dot, () => {
-    const byStmt = id => [...draw.querySelectorAll('g.node')].find(g => g.id.split('#')[0] === id);
-    for (const id of bpSet){ const g = byStmt(id); if (g) g.classList.add('flowrun--breakpoint'); }
-    if (dbgCurrent){ const g = byStmt(dbgCurrent); if (g){ g.classList.add('flowrun--to-execute'); g.scrollIntoView({block: 'nearest'}); } }
-    if (selectedStmtId){ const g = byStmt(selectedStmtId); if (g) g.classList.add('flowrun--selected'); }
-    attachDiagramHandlers();
-  });
-}
-function attachDiagramHandlers(){
-  const draw = document.querySelector('.flowrun-draw');
-  draw.querySelectorAll('g.node').forEach(g => {
-    const id = g.id.split('#')[0];
-    const notSelectable = g.classList.contains('flowrun-not-selectable');
-    g.onclick = e => { e.stopPropagation(); if (notSelectable) return; selectStmt(id); };
-    g.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); if (!notSelectable) nodeContextMenu(e, id); };
-  });
-  draw.querySelectorAll('g.edge').forEach(g => {
-    const id = g.id || '';
-    if (!id.includes('@')) return;
-    g.onclick = e => { e.stopPropagation(); edgeContextMenu(e, id); };
-    g.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); edgeContextMenu(e, id); };
-  });
-  draw.onclick = () => deselect();
-}
-function renderGencode(){
-  const pre = document.querySelector('.flowrun-code');
-  if (!pre || !wasmReady) return;
-  try { pre.textContent = generate_code(JSON.stringify(program), program.config.lang); }
-  catch(e){ pre.textContent = '/* ' + e + ' */'; }
-}
-function renderConfig(){
-  const c = program.config;
-  for (const [cls, key] of [
-    ['flowrun-cb-show-functions','showFunctions'], ['flowrun-cb-show-gen-code','showGenCode'],
-    ['flowrun-cb-show-debug-vars','showDebugVars'], ['flowrun-cb-show-io-btns','showIoBtns'],
-    ['flowrun-cb-use-input-prompt','useInputPrompt'], ['flowrun-cb-echo-entered-value','echoEnteredValue'],
-  ]){
-    const el = document.querySelector('.' + cls);
-    if (el) el.checked = !!c[key];
-  }
-  document.querySelector('.flowrun-draw-io-btns').classList.toggle('flowrun--hidden', !c.showIoBtns);
-  document.querySelector('.flowrun-debug-vars').classList.toggle('flowrun--hidden', !c.showDebugVars);
-}
-function updateButtons(){
-  const tog = (sel, off) => { const b = document.querySelector('.' + sel); if (b) b.classList.toggle('flowrun--disabled', off); };
-  tog('flowrun-btn-undo', history.length === 0 && pendingSnapshot === null);
-  tog('flowrun-btn-redo', future.length === 0);
-  tog('flowrun-btn-stop', !(runner || dbg));
-  const validIds = new Set();
-  for (const f of FUNS()) eachStmt(s => { if (!['Comment','Begin'].includes(s['@type'])) validIds.add(s.id); }, f.statements);
-  const bpBtn = document.querySelector('.flowrun-btn-breakpoint');
-  if (bpBtn){
-    bpBtn.disabled = !!(runner || dbg) || !selectedStmtId || !validIds.has(selectedStmtId);
-    bpBtn.setAttribute('aria-pressed', String(!!selectedStmtId && bpSet.has(selectedStmtId)));
-  }
-  const runBtn = document.querySelector('.flowrun-btn-run');
-  if (runBtn) runBtn.title = dbg ? 'Continue to next breakpoint' : 'Run';
-}
-function refreshAll(){
-  const inst = document.querySelector('.flowrun-instance');
-  const layout = resolveLayout();
-  inst.className = 'flowrun-instance' + (layout ? ' ' + layout : '');
-  const nameInput = document.querySelector('.flowrun-program-name');
-  nameInput.value = program.name;
-  nameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
-  renderFunctions();
-  renderConfig();
-  updateButtons();
-  renderGencode();
-  scheduleRender();
-  if (selectedStmtId && findStmt(selectedStmtId)) statementEditorEdit(selectedStmtId);
-}
+        function defaultProgram() {
+            return {
+                id: uid(),
+                name: 'New Program',
+                config: {
+                    lang: 'java',
+                    showFunctions: false,
+                    showGenCode: false,
+                    showDebugVars: true,
+                    showIoBtns: true,
+                    useInputPrompt: false,
+                    echoEnteredValue: false,
+                },
+                main: {
+                    rawId: 'main',
+                    name: 'main',
+                    parameters: [],
+                    tpe: 'Void',
+                    statements: [
+                        { '@type': 'Begin', id: uid() },
+                        { '@type': 'Return', id: uid(), maybeValue: null },
+                    ],
+                },
+                functions: [],
+                version: '0.3',
+                revision: 1,
+            };
+        }
 
-/* ================= output area (mirrors OutputArea.scala) ================= */
-const stmtSlot = () => document.querySelector('.flowrun-output-statement');
-const syntaxSlot = () => document.querySelector('.flowrun-output-syntax');
-const runtimeSlot = () => document.querySelector('.flowrun-output-runtime');
-function clearStmt(){ const el = stmtSlot(); el.innerText = ''; el.classList.remove('flowrun--error'); }
-function clearSyntax(){ const el = syntaxSlot(); el.innerText = ''; el.classList.remove('flowrun--error'); }
-function clearRuntime(){ const el = runtimeSlot(); el.innerText = ''; el.classList.remove('flowrun--error'); }
-function runtimeOutput(txt, newline){
-  const el = runtimeSlot();
-  el.append(document.createTextNode(txt));
-  if (newline) el.append(document.createElement('br'));
-}
-function syntaxError(msg){
-  const el = syntaxSlot();
-  el.innerText = '';
-  const samp = document.createElement('samp');
-  samp.textContent = 'Syntax Error: ' + msg;
-  el.append(samp);
-  el.classList.add('flowrun--error');
-}
-function runtimeError(msg){
-  clearStmt(); clearSyntax();
-  const el = runtimeSlot();
-  const box = document.createElement('div');
-  box.className = 'flowrun-output-help';
-  const a = document.createElement('samp'); a.textContent = '[Error: ' + msg + ']';
-  const b = document.createElement('samp'); b.textContent = '[Finished (failed) at: ' + fmtTime(new Date()) + ']';
-  box.append(a, document.createElement('br'), b);
-  el.append(box);
-  el.classList.add('flowrun--error');
-}
-function fmtTime(d){ return d.toISOString().replace('T',' ').slice(0,19); }
+        const S = {
+            Begin: () => ({ '@type': 'Begin', id: uid() }),
+            Declare: () => ({
+                '@type': 'Declare', id: uid(), name: 'x', tpe: 'Integer',
+                initValue: null, lengthValue: -1, lengthValue1: '', lengthValue2: '',
+            }),
+            Assign: () => ({ '@type': 'Assign', id: uid(), name: 'x', value: '0' }),
+            Input: () => ({ '@type': 'Input', id: uid(), name: 'x', prompt: null }),
+            Output: () => ({ '@type': 'Output', id: uid(), value: '"Hello!"', newline: true }),
+            If: () => ({
+                '@type': 'If', id: uid(), condition: 'true',
+                trueBlock: { id: uid(), statements: [] },
+                falseBlock: { id: uid(), statements: [] },
+            }),
+            While: () => ({
+                '@type': 'While', id: uid(), condition: 'true',
+                body: { id: uid(), statements: [] },
+            }),
+            DoWhile: () => ({
+                '@type': 'DoWhile', id: uid(), condition: 'true',
+                body: { id: uid(), statements: [] },
+            }),
+            ForLoop: () => ({
+                '@type': 'ForLoop', id: uid(), varName: 'i', start: '0', incr: '1', end: '10',
+                body: { id: uid(), statements: [] },
+            }),
+            Call: () => ({ '@type': 'Call', id: uid(), value: 'fun1()' }),
+            Comment: () => ({ '@type': 'Comment', id: uid(), text: 'a comment' }),
+            Return: () => ({ '@type': 'Return', id: uid(), maybeValue: null }),
+        };
 
-/* ================= statement editor (mirrors StatementEditor.scala) ================= */
-const VAR_TYPES = ['Integer','Real','String','Boolean','IntegerArray','RealArray','StringArray','BooleanArray','IntegerMatrix','RealMatrix','StringMatrix','BooleanMatrix'];
-const ALL_TYPES = ['Void', ...VAR_TYPES];
-const RESERVED = new Set(['true','false']);
-function validateIdentifier(name){
-  const id = name.trim();
-  if (!id) return 'Name must not be empty';
-  if (id.length > 30) return 'Name can be longer than 30 characters';
-  if (!/^[A-Za-z]/.test(id)) return 'Name must start with a letter';
-  if (/\s/.test(id)) return 'Name must not contain spaces';
-  if (!/^[A-Za-z0-9_]+$/.test(id)) return 'Name must contain only letters, numbers or underscore.';
-  if (RESERVED.has(id)) return 'Name must not be a reserved word';
-  return null;
-}
-function newTextInput(size, value, placeholder){
-  const i = document.createElement('input');
-  i.type = 'text';
-  i.size = size;
-  i.style.width = Math.max(size, 3) + 'ch';
-  i.value = value ?? '';
-  i.placeholder = placeholder ?? '';
-  return i;
-}
-function nameInput(size, value, placeholder, validate, cb){
-  const i = newTextInput(size, value, placeholder);
-  i.oninput = () => {
-    const v = i.value.trim();
-    cb(v);
-    if (validate){
-      const err = validateIdentifier(v);
-      if (err) syntaxError(err); else clearSyntax();
-    }
-    afterLiveEdit();
-  };
-  return i;
-}
-function exprInput(size, value, placeholder, cb){
-  const i = newTextInput(size, value, placeholder);
-  i.oninput = () => {
-    const v = i.value.trim();
-    cb(v);
-    if (wasmReady){
-      try { check_expr(v); clearSyntax(); }
-      catch(e){ syntaxError(String(e).replace(/^.*?: /, '')); }
-    }
-    afterLiveEdit();
-  };
-  return i;
-}
-function typeSelect(types, selected, cb){
-  const s = document.createElement('select');
-  for (const t of types){
-    const o = document.createElement('option');
-    o.value = t; o.textContent = t;
-    if (t === selected) o.selected = true;
-    s.append(o);
-  }
-  s.onchange = () => { cb(s.value); afterLiveEdit(); };
-  return s;
-}
-function newCheckbox(init, label, cb){
-  const wrap = document.createElement('span');
-  const id = 'cb_' + uid();
-  const i = document.createElement('input');
-  i.type = 'checkbox'; i.id = id; i.checked = !!init;
-  i.onchange = () => { cb(i.checked); afterLiveEdit(); };
-  const l = document.createElement('label');
-  l.textContent = ' ' + label; l.htmlFor = id;
-  wrap.append(i, l);
-  return wrap;
-}
-function stmtInputs(...children){
-  const d = document.createElement('div');
-  d.className = 'flowrun-stmt-inputs';
-  for (const c of children){
-    if (c === null || c === undefined) continue;
-    if (typeof c === 'string'){ const sp = document.createElement('span'); sp.textContent = c; d.append(sp); }
-    else d.append(c);
-  }
-  return d;
-}
-function afterLiveEdit(){
-  program.revision = (program.revision || 0) + 1;
-  persist();
-  updateButtons();
-  scheduleRender();
-  renderGencode();
-}
-function renderInto(node, focusEl){
-  const slot = stmtSlot();
-  slot.innerText = '';
-  slot.append(node);
-  if (focusEl) focusEl.focus();
-}
-function statementEditorEdit(stmtId){
-  const s = findStmt(stmtId);
-  if (!s) return;
-  const fun = FUN(ownerFun(stmtId));
-  const funIsMain = fun.rawId === 'main';
-  clearSyntax();
+        /* ================= state ================= */
+        let program = defaultProgram();
+        let wasmReady = false;
+        let viewFun = 'main';
+        let selectedStmtId = null;
+        let breakpoints = new Set();
+        let copiedStmt = null;
+        let past = [];
+        let future = [];
+        let textEditPending = false;
+        let textGroupRecorded = false;
+        let dbg = null;
+        let isRunning = false;
+        let dbgCurrent = null;
+        let startedAt = null;
+        let lastCodeText = '';
+        let gv = null;
 
-  if (s['@type'] === 'Begin'){
-    if (funIsMain) return;
-    const nameI = nameInput(10, fun.name, 'myFun', true, v => { fun.name = v; });
-    nameI.oninput = () => { fun.name = nameI.value.trim(); const err = validateIdentifier(fun.name); if (err) syntaxError(err); else clearSyntax(); afterLiveEdit(); if (selectedStmtId === stmtId) statementEditorEdit(stmtId); };
-    const tpeI = typeSelect(ALL_TYPES, fun.tpe, v => { fun.tpe = v; statementEditorEdit(stmtId); });
-    const params = document.createElement('div');
-    const addParam = document.querySelector('.flowrun-btn-fun-add-param').cloneNode(true);
-    addParam.style.cursor = 'pointer';
-    addParam.onclick = () => {
-      fun.parameters.push({id: uid(), name: 'p' + (fun.parameters.length + 1), tpe: 'Integer'});
-      afterLiveEdit();
-      statementEditorEdit(stmtId);
-    };
-    fun.parameters.forEach(p => {
-      const row = document.createElement('div');
-      row.className = 'flowrun-param-inputs';
-      const pn = nameInput(8, p.name, 'param', true, v => { p.name = v; });
-      const pt = typeSelect(VAR_TYPES, p.tpe, v => { p.tpe = v; });
-      const del = document.querySelector('.flowrun-btn-fun-delete-param').cloneNode(true);
-      del.style.cursor = 'pointer';
-      del.onclick = () => { fun.parameters = fun.parameters.filter(x => x.id !== p.id); afterLiveEdit(); statementEditorEdit(stmtId); };
-      row.append(pn, pt, del);
-      params.append(row);
-    });
-    renderInto(stmtInputs(nameI, tpeI, document.createElement('br'), Object.assign(document.createElement('small'), {textContent: 'Parameters:'}), document.createElement('br'), params, addParam), nameI);
-    return;
-  }
+        // DOM references & cloned templates (mirrors FlowRunElements.scala)
+        let mountElem, el = {}, tpl = {};
+        let edgeContextMenu, nodeContextMenu;
+        let ctxTargetNodeId = '';
+        let ctxEdgeBlockId = '', ctxEdgeAfterId = '';
 
-  switch (s['@type']){
-    case 'Declare': {
-      const nameI = nameInput(10, s.name, 'x', true, v => { s.name = v; });
-      const tpeI = typeSelect(VAR_TYPES, s.tpe, v => { s.tpe = v; statementEditorEdit(stmtId); });
-      const initI = exprInput(10, s.initValue ?? '', '123', v => { s.initValue = v === '' ? null : v; });
-      const len1 = exprInput(8, s.lengthValue1 || (s.lengthValue && s.lengthValue > 0 ? String(s.lengthValue) : ''), '5', v => { s.lengthValue1 = v; });
-      const len2 = exprInput(8, s.lengthValue2 ?? '', '5', v => { s.lengthValue2 = v; });
-      let tail;
-      if (s.tpe.endsWith('Array')) tail = stmtInputs(' of length ', len1);
-      else if (s.tpe.endsWith('Matrix')) tail = stmtInputs(' of rows ', len1, ' and cols ', len2);
-      else tail = stmtInputs(' = ', initI);
-      const form = stmtInputs(nameI, tpeI);
-      form.append(...tail.childNodes);
-      renderInto(form, nameI);
-      break;
-    }
-    case 'Assign': {
-      const nameI = nameInput(10, s.name, 'x', false, v => { s.name = v; });
-      const valI = exprInput(10, s.value, 'x + 1', v => { s.value = v; });
-      renderInto(stmtInputs(nameI, ' = ', valI), valI);
-      break;
-    }
-    case 'Call': {
-      const valI = exprInput(10, s.value, 'fun1()', v => { s.value = v; });
-      renderInto(stmtInputs(valI), valI);
-      break;
-    }
-    case 'Input': {
-      const nameI = nameInput(10, s.name, 'x', false, v => { s.name = v; });
-      const promptI = newTextInput(20, s.prompt ?? '', 'Please enter x');
-      promptI.oninput = () => { const t = promptI.value; s.prompt = t.trim() === '' ? null : t; afterLiveEdit(); };
-      const form = stmtInputs(nameI);
-      if (program.config.useInputPrompt) form.append(...stmtInputs(' Prompt:', promptI).childNodes);
-      renderInto(form, nameI);
-      break;
-    }
-    case 'Output': {
-      const valI = exprInput(30, s.value, '"Hello!"', v => { s.value = v; });
-      const nl = newCheckbox(s.newline, 'New line', v => { s.newline = v; });
-      renderInto(stmtInputs(valI, ' ', nl), valI);
-      break;
-    }
-    case 'If': case 'While': case 'DoWhile': {
-      const valI = exprInput(10, s.condition, 'true', v => { s.condition = v; });
-      renderInto(stmtInputs(valI), valI);
-      break;
-    }
-    case 'ForLoop': {
-      const nameI = nameInput(3, s.varName, 'x', true, v => { s.varName = v; });
-      const startI = exprInput(3, s.start, '0', v => { s.start = v; });
-      const toI = exprInput(3, s.end, '10', v => { s.end = v; });
-      const byI = exprInput(3, s.incr, '1', v => { s.incr = v; });
-      renderInto(stmtInputs(nameI, ' = ', startI, ' to ', toI, ' by ', byI), nameI);
-      break;
-    }
-    case 'Comment': {
-      const nameI = nameInput(20, s.text, 'a comment', false, v => { s.text = v; });
-      renderInto(stmtInputs(nameI), nameI);
-      break;
-    }
-    case 'Return': {
-      if (funIsMain) return;
-      if (fun.tpe === 'Void'){ toast('Void function does not return any value.'); return; }
-      const valI = exprInput(10, s.maybeValue ?? '', 'x + 1', v => { s.maybeValue = v === '' ? null : v; });
-      renderInto(stmtInputs(valI), valI);
-      break;
-    }
-  }
-}
-function selectStmt(id){
-  beginEditGroup();
-  selectedStmtId = id;
-  clearSyntax();
-  renderDiagram();
-  statementEditorEdit(id);
-  updateButtons();
-}
-function deselect(){
-  commitEditGroup();
-  selectedStmtId = null;
-  clearStmt(); clearSyntax();
-  renderDiagram();
-  updateButtons();
-}
+        /* ================= helpers ================= */
+        const FUNS = () => [program.main, ...program.functions];
+        const FUN = rawId => FUNS().find(f => f.rawId === rawId) || program.main;
+        const currFun = () => FUN(viewFun);
 
-/* ================= context menus (mirrors CtxMenu.scala) ================= */
-function hideMenus(){ document.querySelectorAll('.flowrun-context-menu').forEach(m => m.classList.remove('active')); }
-function menuButton(icon, label, fn){
-  const b = document.createElement('button');
-  b.innerHTML = `<span class="material-icons" style="font-size:16px">${icon}</span> ${label}`;
-  b.onclick = e => { e.stopPropagation(); hideMenus(); fn(); };
-  return b;
-}
-function showMenu(sel, e, items){
-  hideMenus();
-  const m = document.querySelector(sel);
-  m.innerHTML = '';
-  items.forEach(b => m.append(b));
-  m.style.left = Math.min(e.clientX, innerWidth - 220) + 'px';
-  m.style.top = Math.min(e.clientY, innerHeight - 320) + 'px';
-  m.classList.add('active');
-}
-function nodeContextMenu(e, id){
-  const s = findStmt(id);
-  if (!s) return;
-  if (!['Declare','Assign','Input','Output','Call','If','While','DoWhile','ForLoop','Comment'].includes(s['@type'])) return;
-  showMenu('.flowrun-node-context-menu', e, [
-    menuButton('content_copy', 'Copy', () => { copiedStmt = JSON.parse(JSON.stringify(s)); toast('Statement copied'); }),
-    menuButton('delete', 'Delete', () => { commitEditGroup(); const loc = findLocation(id, ownerFun(id)); if (loc) loc.list.splice(loc.index, 1); deselect(); persist(); refreshAll(); }),
-  ]);
-}
-function decodeEdgeId(edgeId){
-  const parts = edgeId.split('@');
-  if (parts.length !== 2) return null;
-  let afterId = parts[0];
-  for (const p of ['end_','true_dummy_up_','true_dummy_down_','false_dummy_up_','false_dummy_down_','choice_dummy_up_','choice_dummy_down_']){
-    if (afterId.startsWith(p)){ afterId = afterId.slice(p.length); break; }
-  }
-  return {afterId, blockId: parts[1]};
-}
-function insertLocFor(dec, funId){
-  if (dec.blockId === 'fun-main'){
-    const f = FUN(funId);
-    const idx = f.statements.findIndex(s => s.id === dec.afterId);
-    return idx >= 0 ? {list: f.statements, index: idx + 1} : null;
-  }
-  let block = null;
-  const walk = stmts => stmts.forEach(s => {
-    for (const k of ['trueBlock','falseBlock','body']) if (s[k]){ if (s[k].id === dec.blockId) block = s[k]; walk(s[k].statements); }
-  });
-  walk(FUN(funId).statements);
-  if (!block){
-    const anchor = findLocation(dec.afterId, funId);
-    return anchor ? {list: anchor.list, index: anchor.index + 1} : null;
-  }
-  const idx = block.statements.findIndex(s => s.id === dec.afterId);
-  return {list: block.statements, index: idx >= 0 ? idx + 1 : 0};
-}
-function edgeContextMenu(e, edgeId){
-  const dec = decodeEdgeId(edgeId);
-  if (!dec) return;
-  const funId = ownerFun(dec.afterId);
-  const items = [];
-  if (copiedStmt){
-    items.push(menuButton('content_paste', 'Paste', () => {
-      const loc = insertLocFor(dec, funId);
-      if (!loc) return;
-      const copy = JSON.parse(JSON.stringify(copiedStmt));
-      reid(copy);
-      commitEditGroup();
-      loc.list.splice(loc.index, 0, copy);
-      persist(); refreshAll();
-    }));
-  }
-  for (const t of ['Declare','Assign','Input','Output','If','While','DoWhile','ForLoop','Call','Comment']){
-    items.push(menuButton('add', t, () => {
-      const loc = insertLocFor(dec, funId);
-      if (!loc) return;
-      commitEditGroup();
-      loc.list.splice(loc.index, 0, S[t]());
-      persist(); refreshAll();
-    }));
-  }
-  showMenu('.flowrun-edge-context-menu', e, items);
-}
-document.addEventListener('click', hideMenus);
+        function eachStmt(fn, list) {
+            for (const s of (list || [])) {
+                fn(s);
+                for (const k of ['trueBlock', 'falseBlock', 'body']) {
+                    if (s[k]) eachStmt(fn, s[k].statements);
+                }
+            }
+        }
 
-/* ================= functions ================= */
-function addFunction(){
-  const used = new Set(FUNS().map(f => f.name));
-  let n = 1;
-  while (used.has('fun' + n)) n++;
-  commitEditGroup();
-  program.functions.push({rawId: uid(), name: 'fun' + n, tpe: 'Void', parameters: [], statements: [S.Begin(), S.Return()]});
-  viewFun = program.functions[program.functions.length - 1].rawId;
-  persist(); refreshAll();
-}
-function dupFunction(rawId){
-  const src = FUN(rawId);
-  if (src.rawId === 'main'){ toast('main cannot be duplicated'); return; }
-  commitEditGroup();
-  const copy = JSON.parse(JSON.stringify(src));
-  reid(copy);
-  copy.rawId = uid();
-  copy.parameters.forEach(p => { p.id = uid(); });
-  const names = new Set(FUNS().map(f => f.name));
-  let n = 1, name = src.name + 'Copy';
-  while (names.has(name)){ n++; name = src.name + 'Copy' + n; }
-  copy.name = name;
-  program.functions.push(copy);
-  viewFun = copy.rawId;
-  persist(); refreshAll();
-}
-function renameFunction(rawId){
-  const f = FUN(rawId);
-  const card = $('#mcard');
-  card.innerHTML = `<h4>Ubah nama fungsi</h4><label>nama</label><input type="text" id="fnname">
-    <div class="actions"><button id="mcancel">Batal</button><button id="mok" class="primary">Simpan</button></div>`;
-  card.querySelector('#fnname').value = f.name;
-  $('#stmtmodal').classList.add('open');
-  $('#fnname').focus();
-  $('#mcancel').onclick = () => $('#stmtmodal').classList.remove('open');
-  $('#mok').onclick = () => {
-    const v = $('#fnname').value.trim();
-    if (v && v !== f.name){ f.name = v; }
-    $('#stmtmodal').classList.remove('open');
-    persist(); refreshAll();
-  };
-}
+        function findStmt(id) {
+            let out = null;
+            for (const f of FUNS()) eachStmt(s => { if (s.id === id) out = s; }, f.statements);
+            return out;
+        }
 
-/* ================= run / debug ================= */
-function invalidateRun(){ runner = null; dbg = null; dbgCurrent = null; }
-function setControlsRunning(on){
-  for (const sel of ['flowrun-btn-run','flowrun-btn-run-step','flowrun-btn-breakpoint','flowrun-btn-fun-add']){
-    const b = document.querySelector('.' + sel);
-    if (b) b.classList.toggle('flowrun--disabled', on);
-  }
-  const stop = document.querySelector('.flowrun-btn-stop');
-  if (stop) stop.classList.toggle('flowrun--disabled', !on);
-}
-function startRun(){
-  if (!wasmReady) return;
-  clearRuntime(); clearSyntax();
-  setControlsRunning(true);
-  startedAt = new Date();
-  try {
-    runner = new WasmRunner(JSON.stringify(program));
-  } catch(e){ runtimeError(String(e)); setControlsRunning(false); return; }
-  pumpRun(JSON.parse(runner.start()));
-}
-function pumpRun(status){
-  if (status.output) status.output.split('\n').forEach((line, i, arr) => {
-    if (i === arr.length - 1 && line === '') return;
-    runtimeOutput(line, true);
-  });
-  if (status.status === 'finished'){
-    finishRun();
-    return;
-  }
-  if (status.status === 'error'){
-    runtimeError(status.prompt ?? 'unknown error');
-    invalidateRun(); setControlsRunning(false);
-    return;
-  }
-  if (status.status === 'needs_input') askInput(status, v => pumpRun(JSON.parse(runner.resume(v))));
-}
-function finishRun(){
-  const end = new Date();
-  const elapsed = ((end - startedAt) / 1000).toFixed(3);
-  const box = document.createElement('div');
-  box.className = 'flowrun-output-help';
-  const a = document.createElement('samp'); a.textContent = '[Finished at: ' + fmtTime(end) + ']';
-  const b = document.createElement('samp'); b.textContent = '[Execution time: ' + elapsed + 's]';
-  box.append(a, document.createElement('br'), b);
-  runtimeSlot().append(box);
-  invalidateRun(); setControlsRunning(false);
-  renderDiagram(); updateButtons();
-}
-function askInput(status, cb){
-  const name = status.name || 'x';
-  const row = document.createElement('label');
-  row.className = 'flowrun-user-inputs';
-  if (program.config.useInputPrompt){
-    const p = document.createElement('samp');
-    p.textContent = status.prompt || `Please enter '${name}': `;
-    row.append(p);
-  }
-  const input = newTextInput(10, '', '');
-  const enter = document.querySelector('.flowrun-btn-enter').cloneNode(true);
-  enter.style.cursor = 'pointer';
-  row.append(input, enter);
-  runtimeSlot().append(row);
-  input.focus();
-  const submit = () => {
-    const v = input.value.trim();
-    row.remove();
-    if (program.config.echoEnteredValue){
-      const echo = document.createElement('div');
-      const samp = document.createElement('samp');
-      samp.textContent = `You entered ${name} = ${v}`;
-      echo.append(samp);
-      runtimeSlot().append(echo);
-    }
-    cb(v);
-  };
-  enter.onclick = submit;
-  input.onkeydown = e => { if (e.key === 'Enter') submit(); };
-}
-function startDebug(continueMode){
-  if (!wasmReady) return;
-  clearRuntime(); clearSyntax();
-  setControlsRunning(true);
-  startedAt = new Date();
-  try { dbg = new WasmDebugger(JSON.stringify(program)); }
-  catch(e){ runtimeError(String(e)); setControlsRunning(false); return; }
-  for (const id of bpSet) dbg.toggle_breakpoint(id);
-  dbgCurrent = null;
-  if (continueMode) handleDebug(JSON.parse(dbg.continue_run()));
-}
-function handleDebug(status){
-  dbgCurrent = status.nodeId || null;
-  if (status.output) status.output.split('\n').forEach((line, i, arr) => {
-    if (i === arr.length - 1 && line === '') return;
-    runtimeOutput(line, true);
-  });
-  if (status.status === 'paused'){ renderDiagram(); return; }
-  if (status.status === 'needs_input'){ askInput(status, v => handleDebug(JSON.parse(dbg.answer(v)))); return; }
-  if (status.status === 'finished'){ finishRun(); return; }
-  if (status.status === 'error'){ runtimeError(status.prompt || 'error'); invalidateRun(); setControlsRunning(false); }
-}
-function stopAll(){
-  invalidateRun();
-  setControlsRunning(false);
-  renderDiagram(); updateButtons();
-}
+        function findLocation(id, rawFunId) {
+            let out = null;
+            const walk = list => list.forEach((s, i) => {
+                if (s.id === id) out = { list, index: i };
+                for (const k of ['trueBlock', 'falseBlock', 'body']) {
+                    if (s[k]) walk(s[k].statements);
+                }
+            });
+            walk(FUN(rawFunId).statements);
+            return out;
+        }
 
-/* ================= io ================= */
-function download(){
-  const blob = new Blob([JSON.stringify(program, null, 2)], {type: 'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (program.name || 'program').replace(/\s+/g, '_') + '.flowrun';
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-async function copyText(text){
-  try { await navigator.clipboard.writeText(text); toast('Copied'); }
-  catch(e){
-    const card = $('#mcard');
-    card.innerHTML = `<h4>Salin manual</h4><textarea id="passtext" readonly></textarea>
-      <div class="actions"><button id="mcancel">Tutup</button></div>`;
-    card.querySelector('#passtext').value = text;
-    card.querySelector('#passtext').select();
-    $('#stmtmodal').classList.add('open');
-    $('#mcancel').onclick = () => $('#stmtmodal').classList.remove('open');
-  }
-}
-function pasteSource(){
-  const card = $('#mcard');
-  card.innerHTML = `<h4>Tempel sumber program (.flowrun JSON)</h4><textarea id="passtext"></textarea>
-    <div class="actions"><button id="mcancel">Batal</button><button id="mok" class="primary">Muat</button></div>`;
-  $('#stmtmodal').classList.add('open');
-  $('#mcancel').onclick = () => $('#stmtmodal').classList.remove('open');
-  $('#mok').onclick = () => {
-    try {
-      program = JSON.parse($('#passtext').value);
-      invalidateRun(); bpSet = new Set(); history = []; future = []; selectedStmtId = null;
-      persist(); $('#stmtmodal').classList.remove('open'); refreshAll();
-    } catch(e){ toast('JSON tidak valid'); }
-  };
-}
+        function ownerFun(id) {
+            for (const f of FUNS()) if (findLocation(id, f.rawId)) return f.rawId;
+            return viewFun;
+        }
 
-/* ================= wiring ================= */
-function wire(){
-  const q = s => document.querySelector(s);
-  q('.flowrun-btn-fun-add').onclick = addFunction;
-  q('.flowrun-btn-download').onclick = download;
-  q('.flowrun-btn-load').onclick = () => q('#fileinp').click();
-  q('#fileinp').onchange = e => {
-    const f = e.target.files[0];
-    if (!f) return;
-    f.text().then(txt => {
-      try {
-        program = JSON.parse(txt);
-        invalidateRun(); bpSet = new Set(); history = []; future = []; selectedStmtId = null;
-        persist(); refreshAll(); toast('Program dimuat');
-      } catch(err){ toast('Bukan .flowrun yang valid'); }
-    });
-    e.target.value = '';
-  };
-  q('.flowrun-btn-copy-source').onclick = () => copyText(JSON.stringify(program, null, 2));
-  q('.flowrun-btn-paste-source').onclick = pasteSource;
-  q('.flowrun-btn-copy-dot').onclick = () => copyText(render_dot(JSON.stringify(program), viewFun === 'main' ? 'main' : viewFun));
-  q('.flowrun-btn-copy-gencode').onclick = () => copyText(q('.flowrun-code').textContent);
-  const nameInput = q('.flowrun-program-name');
-  nameInput.classList.remove('flowrun--disabled');
-  nameInput.maxLength = 30;
-  nameInput.oninput = () => {
-    program.name = nameInput.value.trim();
-    nameInput.style.width = Math.max(nameInput.value.length + 3, 10) + 'ch';
-    afterLiveEdit();
-  };
-  q('.flowrun-btn-config').onclick = () => { renderConfig(); document.querySelector('dialog.flowrun-config').showModal(); };
-  q('.flowrun-btn-config-close').onclick = () => {
-    const c = program.config;
-    for (const [cls, key] of [
-      ['flowrun-cb-show-functions','showFunctions'], ['flowrun-cb-show-gen-code','showGenCode'],
-      ['flowrun-cb-show-debug-vars','showDebugVars'], ['flowrun-cb-show-io-btns','showIoBtns'],
-      ['flowrun-cb-use-input-prompt','useInputPrompt'], ['flowrun-cb-echo-entered-value','echoEnteredValue'],
-    ]){
-      const el = document.querySelector('.' + cls);
-      if (el) c[key] = el.checked;
-    }
-    afterLiveEdit(); refreshAll();
-  };
-  q('.flowrun-btn-zoom-reset').onclick = () => { if (gv) gv.resetZoom(); else renderDiagram(); };
-  q('.flowrun-btn-undo').onclick = undo;
-  q('.flowrun-btn-redo').onclick = redo;
-  q('.flowrun-btn-run').onclick = () => { if (dbg) handleDebug(JSON.parse(dbg.continue_run())); else startRun(); };
-  q('.flowrun-btn-run-step').onclick = () => { if (!dbg) startDebug(false); handleDebug(JSON.parse(dbg.step())); };
-  q('.flowrun-btn-breakpoint').onclick = () => {
-    if (!selectedStmtId) return;
-    if (bpSet.has(selectedStmtId)) bpSet.delete(selectedStmtId); else bpSet.add(selectedStmtId);
-    renderDiagram(); updateButtons();
-  };
-  q('.flowrun-btn-stop').onclick = stopAll;
-  q('.flowrun-btn-clear-output').onclick = () => { clearRuntime(); clearSyntax(); };
-  const sel = q('.flowrun-gencode-lang');
-  sel.innerHTML = '';
-  if (wasmReady){
-    for (const l of languages().split(',')){
-      const o = document.createElement('option');
-      o.value = l; o.textContent = l;
-      sel.append(o);
-    }
-  }
-  sel.value = program.config.lang;
-  sel.onchange = () => { program.config.lang = sel.value; afterLiveEdit(); };
-  // drag on the diagram keeps pan/zoom; a click on empty space deselects (handled above)
-}
+        function funLabel(f) {
+            if (f.rawId === 'main') return 'main';
+            const ps = f.parameters.map(p => p.name).join(', ');
+            return `${f.name}(${ps})`;
+        }
 
-/* ================= boot ================= */
-async function boot(){
-  loadProgram();
-  document.querySelector('.flowrun-instance').append(document.getElementById('flowrun-template').content.cloneNode(true));
-  wire();
-  try { await initWasm(); wasmReady = true; }
-  catch(e){ document.title = 'BOOTERR ' + e; return; }
-  wire();                     // language list needs the wasm module
-  refreshAll();
-  renderDiagram();
-}
-boot();
-</script>
+        function funVerboseLabel(f) {
+            if (f.rawId === 'main') return 'main(): Void';
+            const ps = f.parameters.map(p => `${p.name}: ${TYPE_PRETTY[p.tpe] || p.tpe}`).join(', ');
+            return `${f.name}(${ps}): ${TYPE_PRETTY[f.tpe] || f.tpe}`;
+        }
+
+        function toast(text, bg) {
+            try {
+                Toastify({
+                    text,
+                    duration: 3000,
+                    gravity: 'top',
+                    position: 'right',
+                    style: bg ? { background: bg, color: bg === '#ffd166' ? '#000' : '#fff' } : undefined,
+                }).showToast();
+            } catch (_) {
+                console.log(text);
+            }
+        }
+
+        function fmtTime(d) {
+            const p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+        }
+
+        function persist() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(program)); } catch (_) {}
+        }
+
+        function loadInitialProgram() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.main && Array.isArray(parsed.main.statements)) {
+                        program = parsed;
+                        return;
+                    }
+                }
+            } catch (_) {}
+            program = defaultProgram();
+        }
+
+        /* ================= history (mirrors ProgramModel.scala) ================= */
+        function snapshot() {
+            return {
+                program: JSON.stringify(program),
+                viewFun,
+                selectedStmtId,
+            };
+        }
+
+        function recordTextEdit() {
+            textEditPending = true;
+        }
+
+        function endEditGroup() {
+            textEditPending = false;
+            textGroupRecorded = false;
+        }
+
+        function commitChange(beforeSnap, selectFun, selectStmt) {
+            const typing = textEditPending;
+            textEditPending = false;
+            const nowJson = JSON.stringify(program);
+            if (nowJson !== beforeSnap.program) {
+                if (!typing || !textGroupRecorded) {
+                    past.unshift(beforeSnap);
+                    if (past.length > HISTORY_LIMIT) past.pop();
+                }
+                future = [];
+                textGroupRecorded = typing;
+                program.revision = (program.revision || 0) + 1;
+                if (selectFun !== undefined) viewFun = selectFun;
+                if (selectStmt !== undefined) selectedStmtId = selectStmt;
+                persist();
+            }
+            updateHistoryButtons();
+        }
+
+        function restoreHistory(isRedo) {
+            const src = isRedo ? future : past;
+            const dst = isRedo ? past : future;
+            if (!src.length) return;
+            const saved = src.shift();
+            dst.unshift(snapshot());
+            if (dst.length > HISTORY_LIMIT) dst.pop();
+            endEditGroup();
+            const nextRev = (program.revision || 0) + 1;
+            program = JSON.parse(saved.program);
+            program.revision = nextRev;
+            viewFun = FUNS().some(f => f.rawId === saved.viewFun) ? saved.viewFun : 'main';
+            selectedStmtId = saved.selectedStmtId && findStmt(saved.selectedStmtId) ? saved.selectedStmtId : null;
+            persist();
+            onProgramReplaced();
+        }
+
+        function updateHistoryButtons() {
+            el.undoButton.disabled = isRunning || past.length === 0;
+            el.redoButton.disabled = isRunning || future.length === 0;
+        }
+
+        /* ================= layout & config (mirrors FlowRunEditor.scala) ================= */
+        function resolveLayout(showFunctions, showCode) {
+            if (showFunctions && showCode) return '';
+            if (showFunctions && !showCode) return 'flowrun-layout-f-d-o';
+            if (!showFunctions && showCode) return 'flowrun-layout-d-o_c';
+            return 'flowrun-layout-d_o';
+        }
+
+        function updateLayout() {
+            mountElem.classList.remove(
+                'flowrun-layout-f-d-o',
+                'flowrun-layout-d-o_c',
+                'flowrun-layout-d-o',
+                'flowrun-layout-d_o'
+            );
+            const cls = resolveLayout(!!program.config.showFunctions, !!program.config.showGenCode);
+            if (cls) mountElem.classList.add(cls);
+            el.debugVariables.classList.toggle('flowrun--hidden', !program.config.showDebugVars);
+            el.flowrunDrawIoBtns.classList.toggle('flowrun--hidden', !program.config.showIoBtns);
+        }
+
+        function syncConfigControls() {
+            const c = program.config;
+            el.showFunctionsCheckbox.checked = !!c.showFunctions;
+            el.showCodeCheckbox.checked = !!c.showGenCode;
+            el.showDebugVarsCheckbox.checked = !!c.showDebugVars;
+            el.showIoBtnsCheckbox.checked = !!c.showIoBtns;
+            el.useInputPromptCheckbox.checked = !!c.useInputPrompt;
+            el.echoEnteredValueCheckbox.checked = !!c.echoEnteredValue;
+            el.codeLang.value = c.lang || 'java';
+            updateLayout();
+        }
+
+        /* ================= functions selector (mirrors FunctionsSelector.scala) ================= */
+        function loadFunctions() {
+            el.functionsChooser.innerText = '';
+            for (const f of FUNS()) {
+                const fId = 'fun-' + f.rawId;
+                const radio = tpl.inputRadio.cloneNode(true);
+                radio.id = fId;
+                radio.value = f.rawId;
+                radio.name = `${program.id}-currentFunction`;
+                radio.checked = f.rawId === viewFun;
+                radio.onchange = () => {
+                    endEditGroup();
+                    viewFun = f.rawId;
+                    selectedStmtId = null;
+                    clearStmt();
+                    clearSyntax();
+                    loadFunctions();
+                    loadCurrentFunction();
+                    renderCode();
+                    updateBreakpointMarkers();
+                };
+
+                const lbl = document.createElement('label');
+                lbl.title = funVerboseLabel(f);
+                const span = document.createElement('span');
+                span.textContent = funLabel(f);
+                lbl.append(radio, span);
+
+                const row = document.createElement('div');
+                row.append(lbl);
+
+                if (f.rawId !== 'main') {
+                    const dupBtn = tpl.duplicateFunButton.cloneNode(true);
+                    dupBtn.onclick = () => duplicateFunction(f.rawId);
+                    const delBtn = tpl.deleteFunButton.cloneNode(true);
+                    delBtn.onclick = () => deleteFunction(f.rawId);
+                    row.append(dupBtn, delBtn);
+                }
+
+                el.functionsChooser.append(row);
+            }
+        }
+
+        function addFunction() {
+            const snap = snapshot();
+            const last = program.functions
+                .map(f => /^fun(\d+)$/.exec(f.name))
+                .filter(Boolean)
+                .map(m => Number(m[1]))
+                .reduce((a, b) => Math.max(a, b), 0);
+            const rawId = uid();
+            program.functions.push({
+                rawId,
+                name: 'fun' + (last + 1),
+                parameters: [],
+                tpe: 'Void',
+                statements: [S.Begin(), S.Return()],
+            });
+            commitChange(snap, rawId, null);
+            clearStmt();
+            clearSyntax();
+            loadFunctions();
+            loadCurrentFunction();
+            renderCode();
+            updateBreakpointMarkers();
+        }
+
+        function duplicateFunction(rawId) {
+            const src = FUN(rawId);
+            if (!src || src.rawId === 'main') return;
+            const snap = snapshot();
+            const copy = JSON.parse(JSON.stringify(src));
+            reid(copy);
+            copy.rawId = uid();
+            copy.parameters.forEach(p => { p.id = uid(); });
+            const names = new Set(FUNS().map(f => f.name));
+            let n = 1;
+            let name = src.name + 'Copy';
+            while (names.has(name)) { n++; name = src.name + 'Copy' + n; }
+            copy.name = name;
+            program.functions.push(copy);
+            commitChange(snap, copy.rawId, null);
+            clearStmt();
+            clearSyntax();
+            loadFunctions();
+            loadCurrentFunction();
+            renderCode();
+            updateBreakpointMarkers();
+        }
+
+        function deleteFunction(rawId) {
+            const snap = snapshot();
+            program.functions = program.functions.filter(f => f.rawId !== rawId);
+            commitChange(snap, 'main', null);
+            clearStmt();
+            clearSyntax();
+            loadFunctions();
+            loadCurrentFunction();
+            renderCode();
+            updateBreakpointMarkers();
+        }
+
+        /* ================= flowchart presenter (mirrors FlowchartPresenter.scala) ================= */
+        function getGraphviz() {
+            if (!gv) {
+                gv = d3.select(el.drawArea).graphviz({ zoom: true, fit: true });
+                gv.on('end', function () {
+                    this.zoomSelection().on('dblclick.zoom', null);
+                });
+            }
+            return gv;
+        }
+
+        let diagramTimer = null;
+        function scheduleDiagram() {
+            clearTimeout(diagramTimer);
+            diagramTimer = setTimeout(loadCurrentFunction, 40);
+        }
+
+        function currentDOT() {
+            return render_dot(JSON.stringify(program), viewFun);
+        }
+
+        function loadCurrentFunction() {
+            if (!wasmReady) return;
+            let dot;
+            try {
+                dot = currentDOT();
+            } catch (e) {
+                el.drawArea.innerHTML = `<pre style="color:#d43627;padding:1rem">${String(e)}</pre>`;
+                return;
+            }
+            getGraphviz()
+                .engine('neato')
+                .renderDot(dot, () => {
+                    clearSelected();
+                    clearErrorNodes();
+                    if (selectedStmtId) {
+                        el.drawArea.querySelectorAll('.node').forEach(n => {
+                            if (n.id.split('#')[0] === selectedStmtId) n.classList.add('flowrun--selected');
+                        });
+                    }
+                    highlightExecuting(dbgCurrent);
+                    updateBreakpointMarkers();
+                });
+        }
+
+        function clearSelected() {
+            el.drawArea.querySelectorAll('.flowrun--selected').forEach(n => n.classList.remove('flowrun--selected'));
+        }
+
+        function clearErrorNodes() {
+            el.drawArea.querySelectorAll('.node.flowrun--error').forEach(n => n.classList.remove('flowrun--error'));
+        }
+
+        function highlightError(nodeId) {
+            if (!nodeId) return;
+            el.drawArea.querySelectorAll('.node').forEach(n => {
+                if (n.id.split('#')[0] === nodeId) n.classList.add('flowrun--error');
+            });
+        }
+
+        function highlightExecuting(nodeId) {
+            el.drawArea.querySelectorAll('.node.flowrun--to-execute').forEach(n => n.classList.remove('flowrun--to-execute'));
+            if (!nodeId) return;
+            el.drawArea.querySelectorAll('.node').forEach(n => {
+                if (n.id.split('#')[0] === nodeId) n.classList.add('flowrun--to-execute');
+            });
+        }
+
+        function validBreakpointIds() {
+            const ids = new Set();
+            for (const f of FUNS()) {
+                eachStmt(s => {
+                    if (s['@type'] !== 'Comment' && s['@type'] !== 'Block') ids.add(s.id);
+                }, f.statements);
+            }
+            return ids;
+        }
+
+        function updateBreakpointMarkers() {
+            const valid = validBreakpointIds();
+            for (const id of [...breakpoints]) {
+                if (!valid.has(id)) breakpoints.delete(id);
+            }
+            el.runButton.title = isRunning ? 'Continue to next breakpoint' : 'Run';
+            el.breakpointButton.disabled = isRunning || !(selectedStmtId && valid.has(selectedStmtId));
+            el.breakpointButton.setAttribute('aria-pressed', String(Boolean(selectedStmtId && breakpoints.has(selectedStmtId))));
+            el.drawArea.querySelectorAll('.node').forEach(n => {
+                const id = n.id.split('#')[0];
+                n.classList.toggle('flowrun--breakpoint', breakpoints.has(id));
+            });
+        }
+
+        function getNearestSvgNode(event) {
+            let cur = event.target;
+            while (cur && cur !== el.drawArea) {
+                if (cur.classList) {
+                    if (cur.classList.contains('node')) return ['NODE', cur];
+                    if (cur.classList.contains('edge')) return ['EDGE', cur];
+                }
+                cur = cur.parentNode;
+            }
+            return ['NONE', null];
+        }
+
+        /* ================= code area (mirrors CodeArea.scala) ================= */
+        function renderCode() {
+            if (!wasmReady) return;
+            try {
+                const res = JSON.parse(generate_code_with_lines(JSON.stringify(program), program.config.lang || 'java'));
+                lastCodeText = res.code;
+                const lh = (selectedStmtId && res.lines && res.lines[selectedStmtId]) ? res.lines[selectedStmtId] : '';
+                el.codeArea.dataset.line = lh;
+                el.codeArea.innerText = '';
+                const codeElem = document.createElement('code');
+                codeElem.className = 'language-' + res.prism;
+                codeElem.textContent = res.code;
+                el.codeArea.append(codeElem);
+                if (window.Prism && typeof window.Prism.highlightElement === 'function') {
+                    window.Prism.highlightElement(codeElem);
+                }
+            } catch (e) {
+                lastCodeText = 'Error while generating code:\n' + String(e);
+                el.codeArea.dataset.line = '';
+                el.codeArea.innerText = '';
+                const codeElem = document.createElement('code');
+                codeElem.textContent = lastCodeText;
+                el.codeArea.append(codeElem);
+            }
+        }
+
+        /* ================= output & debug vars (mirrors OutputArea & DebugArea) ================= */
+        function clearAllOutput() { clearStmt(); clearSyntax(); clearRuntime(); }
+        function clearStmt() {
+            el.stmtOutput.innerText = '';
+            el.stmtOutput.classList.remove('flowrun--error');
+        }
+        function clearSyntax() {
+            el.syntaxOutput.innerText = '';
+            el.syntaxOutput.classList.remove('flowrun--error');
+        }
+        function clearRuntime() {
+            el.runtimeOutput.innerText = '';
+            el.runtimeOutput.classList.remove('flowrun--error');
+        }
+
+        function appendHelpLine(text) {
+            const d = document.createElement('div');
+            d.className = 'flowrun-output-help';
+            const s = document.createElement('samp');
+            s.textContent = text;
+            d.append(s);
+            el.runtimeOutput.append(d);
+        }
+
+        function showSyntaxError(msg) {
+            el.syntaxOutput.innerText = '';
+            const s = document.createElement('samp');
+            s.textContent = 'Syntax Error: ' + msg;
+            el.syntaxOutput.append(s);
+            el.syntaxOutput.classList.add('flowrun--error');
+        }
+
+        function showRuntimeOutput(text) {
+            // Render accumulated text cleanly after the [Started at: ...] header
+            el.runtimeOutput.querySelectorAll('.flowrun-run-chunk').forEach(n => n.remove());
+            if (!text) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'flowrun-run-chunk';
+            const lines = text.split('\n');
+            lines.forEach((line, idx) => {
+                const isLastEmpty = idx === lines.length - 1 && line === '';
+                if (isLastEmpty) return;
+                if (line.length > 0) {
+                    const samp = document.createElement('samp');
+                    samp.textContent = line;
+                    wrap.append(samp);
+                }
+                if (idx < lines.length - 1) wrap.append(document.createElement('br'));
+            });
+            el.runtimeOutput.append(wrap);
+        }
+
+        function showRuntimeError(msg, stopped) {
+            clearStmt();
+            clearSyntax();
+            const d = document.createElement('div');
+            d.className = 'flowrun-output-help';
+            const a = document.createElement('samp');
+            a.textContent = '[Error: ' + msg + ']';
+            const b = document.createElement('samp');
+            b.textContent = `[Finished (${stopped ? 'stopped' : 'failed'}) at: ${fmtTime(new Date())}]`;
+            d.append(a, document.createElement('br'), b);
+            el.runtimeOutput.append(d);
+            el.runtimeOutput.classList.add('flowrun--error');
+        }
+
+        function clearDebugVars() {
+            el.debugVariables.innerText = '';
+        }
+
+        function showDebugVars(vars) {
+            el.debugVariables.innerText = '';
+            if (!vars || !vars.length) return;
+            const table = document.createElement('table');
+            const hdr = document.createElement('tr');
+            const th1 = document.createElement('th'); th1.textContent = 'Name';
+            const th2 = document.createElement('th'); th2.textContent = 'Value';
+            hdr.append(th1, th2);
+            table.append(hdr);
+            for (const v of vars) {
+                const tr = document.createElement('tr');
+                const td1 = document.createElement('td'); td1.textContent = v.name;
+                const td2 = document.createElement('td'); td2.textContent = v.value;
+                tr.append(td1, td2);
+                table.append(tr);
+            }
+            el.debugVariables.append(table);
+        }
+
+        /* ================= statement editor (mirrors StatementEditor.scala) ================= */
+        function validateIdentifier(ident) {
+            const s = ident.trim();
+            if (!s) return 'Name must not be empty';
+            if (s.length > 30) return 'Name can be longer than 30 characters';
+            if (!/^[A-Za-z]/.test(s)) return 'Name must start with a letter';
+            if (/\s/.test(s)) return 'Name must not contain spaces';
+            if (!/^[A-Za-z0-9_]+$/.test(s)) return 'Name must contain only letters, numbers or underscore.';
+            if (RESERVED.has(s)) return 'Name must not be a reserved word';
+            return null;
+        }
+
+        function makeInputText(size, value, placeholder) {
+            const inp = tpl.inputText.cloneNode(true);
+            inp.size = size;
+            inp.value = value ?? '';
+            inp.placeholder = placeholder ?? '';
+            return inp;
+        }
+
+        function makeNameInput(size, value, placeholder, validate, onChange) {
+            const inp = makeInputText(size, value, placeholder);
+            inp.oninput = () => {
+                recordTextEdit();
+                const snap = snapshot();
+                const v = inp.value.trim();
+                onChange(v);
+                commitChange(snap);
+                if (validate) {
+                    const err = validateIdentifier(v);
+                    if (err) showSyntaxError(err); else clearSyntax();
+                } else {
+                    clearSyntax();
+                }
+                scheduleDiagram();
+                renderCode();
+            };
+            return inp;
+        }
+
+        function makeExprInput(size, value, placeholder, onChange) {
+            const inp = makeInputText(size, value, placeholder);
+            inp.oninput = () => {
+                recordTextEdit();
+                const snap = snapshot();
+                const v = inp.value.trim();
+                onChange(v);
+                commitChange(snap);
+                if (wasmReady) {
+                    try { check_expr(v); clearSyntax(); }
+                    catch (e) { showSyntaxError(String(e).replace(/^Invalid expression:\s*/i, '')); }
+                }
+                scheduleDiagram();
+                renderCode();
+            };
+            return inp;
+        }
+
+        function makeTypeSelect(types, selected, onChange) {
+            const sel = tpl.inputSelect.cloneNode(true);
+            sel.innerHTML = '';
+            for (const t of types) {
+                const o = document.createElement('option');
+                o.value = t;
+                o.textContent = TYPE_PRETTY[t] || t;
+                sel.append(o);
+            }
+            sel.value = selected;
+            sel.onchange = () => {
+                const snap = snapshot();
+                onChange(sel.value);
+                commitChange(snap);
+                loadCurrentFunction();
+                renderCode();
+            };
+            return sel;
+        }
+
+        function makeCheckbox(init, labelText, onChange) {
+            const id = uid();
+            const frag = document.createDocumentFragment();
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.id = id;
+            cb.checked = !!init;
+            cb.onchange = () => {
+                const snap = snapshot();
+                onChange(cb.checked);
+                commitChange(snap);
+                loadCurrentFunction();
+                renderCode();
+            };
+            const lbl = document.createElement('label');
+            lbl.textContent = labelText;
+            lbl.htmlFor = id;
+            frag.append(cb, lbl);
+            return frag;
+        }
+
+        function stmtWrap(...items) {
+            const div = document.createElement('div');
+            div.className = 'flowrun-stmt-inputs';
+            for (const it of items) {
+                if (it === null || it === undefined) continue;
+                if (typeof it === 'string') {
+                    const sp = document.createElement('span');
+                    sp.textContent = it;
+                    div.append(sp);
+                } else {
+                    div.append(it);
+                }
+            }
+            return div;
+        }
+
+        function editStatement(stmtId) {
+            const s = findStmt(stmtId);
+            if (!s) return;
+            const fun = currFun();
+            clearSyntax();
+
+            if (s['@type'] === 'Begin') {
+                if (fun.rawId === 'main') { clearStmt(); return; }
+                const nameInp = makeNameInput(10, fun.name, 'myFun', true, v => {
+                    fun.name = v;
+                    loadFunctions();
+                });
+                const tpeSel = makeTypeSelect(ALL_TYPES, fun.tpe, v => {
+                    fun.tpe = v;
+                    loadFunctions();
+                });
+                const paramsDiv = document.createElement('div');
+                const renderParams = () => {
+                    paramsDiv.innerText = '';
+                    for (const param of fun.parameters) {
+                        const row = document.createElement('div');
+                        row.id = param.id;
+                        row.className = 'flowrun-param-inputs';
+                        const pn = makeNameInput(10, param.name, 'x', true, v => { param.name = v; loadFunctions(); });
+                        const pt = makeTypeSelect(VAR_TYPES, param.tpe, v => { param.tpe = v; loadFunctions(); });
+                        const del = tpl.deleteParamButton.cloneNode(true);
+                        del.onclick = () => {
+                            const snap = snapshot();
+                            fun.parameters = fun.parameters.filter(p => p.id !== param.id);
+                            commitChange(snap);
+                            renderParams();
+                            loadFunctions();
+                            loadCurrentFunction();
+                            renderCode();
+                        };
+                        row.append(pn, pt, del);
+                        paramsDiv.append(row);
+                    }
+                };
+                renderParams();
+
+                const addParam = tpl.addParamButton.cloneNode(true);
+                addParam.onclick = () => {
+                    const snap = snapshot();
+                    fun.parameters.push({
+                        id: uid(),
+                        name: 'p' + (fun.parameters.length + 1),
+                        tpe: 'Integer',
+                    });
+                    commitChange(snap);
+                    renderParams();
+                    loadFunctions();
+                    loadCurrentFunction();
+                    renderCode();
+                    const lastInput = paramsDiv.querySelector('.flowrun-param-inputs:last-child input');
+                    if (lastInput) lastInput.focus();
+                };
+
+                el.stmtOutput.innerText = '';
+                const hdr = document.createElement('div');
+                hdr.append(document.createElement('br'), Object.assign(document.createElement('small'), { textContent: 'Parameters:' }));
+                const addWrap = document.createElement('div');
+                addWrap.append(addParam);
+                el.stmtOutput.append(stmtWrap(nameInp, tpeSel), hdr, paramsDiv, addWrap);
+                nameInp.focus();
+                return;
+            }
+
+            switch (s['@type']) {
+                case 'Return': {
+                    if (fun.rawId === 'main') { clearStmt(); return; }
+                    if (fun.tpe === 'Void') {
+                        toast('Void function does not return any value.', '#ffd166');
+                        clearStmt();
+                        return;
+                    }
+                    const inp = makeExprInput(10, s.maybeValue ?? '', 'x + 1', v => { s.maybeValue = v ? v : null; });
+                    el.stmtOutput.innerText = '';
+                    el.stmtOutput.append(inp);
+                    inp.focus();
+                    break;
+                }
+                case 'Declare': {
+                    const nameInp = makeNameInput(10, s.name, 'x', true, v => { s.name = v; });
+                    const tpeSel = makeTypeSelect(VAR_TYPES, s.tpe, v => {
+                        s.tpe = v;
+                        if (v.endsWith('Array') || v.endsWith('Matrix')) s.initValue = null;
+                        editStatement(stmtId);
+                    });
+                    const initInp = makeExprInput(10, s.initValue ?? '', '123', v => { s.initValue = v ? v : null; });
+                    const curLen1 = s.lengthValue1 || (s.lengthValue && s.lengthValue !== -1 ? String(s.lengthValue) : '');
+                    const len1 = makeExprInput(10, curLen1, '5', v => { s.lengthValue1 = v; });
+                    const len2 = makeExprInput(10, s.lengthValue2 ?? '', '5', v => { s.lengthValue2 = v; });
+                    el.stmtOutput.innerText = '';
+                    if (s.tpe.endsWith('Array')) {
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' of length ', len1));
+                    } else if (s.tpe.endsWith('Matrix')) {
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' of rows ', len1, ' and cols ', len2));
+                    } else {
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' = ', initInp));
+                    }
+                    nameInp.focus();
+                    break;
+                }
+                case 'Assign': {
+                    const nameInp = makeNameInput(10, s.name, 'x', false, v => { s.name = v; });
+                    const valInp = makeExprInput(10, s.value, 'x + 1', v => { s.value = v; });
+                    el.stmtOutput.innerText = '';
+                    el.stmtOutput.append(stmtWrap(nameInp, ' = ', valInp));
+                    nameInp.focus();
+                    break;
+                }
+                case 'Input': {
+                    const nameInp = makeNameInput(10, s.name, 'x', false, v => { s.name = v; });
+                    const promptInp = makeInputText(20, s.prompt ?? '', 'Please enter x');
+                    promptInp.oninput = () => {
+                        recordTextEdit();
+                        const snap = snapshot();
+                        const t = promptInp.value;
+                        s.prompt = t.trim() ? t : null;
+                        commitChange(snap);
+                        scheduleDiagram();
+                        renderCode();
+                    };
+                    el.stmtOutput.innerText = '';
+                    if (program.config.useInputPrompt) {
+                        el.stmtOutput.append(stmtWrap(nameInp, ' Prompt:', promptInp));
+                    } else {
+                        el.stmtOutput.append(stmtWrap(nameInp));
+                    }
+                    nameInp.focus();
+                    break;
+                }
+                case 'Output': {
+                    const exprInp = makeExprInput(30, s.value, '"Hello!"', v => { s.value = v; });
+                    const nl = makeCheckbox(s.newline, 'New line', v => { s.newline = v; });
+                    el.stmtOutput.innerText = '';
+                    el.stmtOutput.append(stmtWrap(exprInp, nl));
+                    exprInp.focus();
+                    break;
+                }
+                case 'Call': {
+                    const inp = makeExprInput(10, s.value, 'fun1()', v => { s.value = v; });
+                    el.stmtOutput.innerText = '';
+                    el.stmtOutput.append(inp);
+                    inp.focus();
+                    break;
+                }
+                case 'If':
+                case 'While':
+                case 'DoWhile': {
+                    const inp = makeExprInput(10, s.condition, 'true', v => { s.condition = v; });
+                    el.stmtOutput.innerText = '';
+                    el.stmtOutput.append(inp);
+                    inp.focus();
+                    break;
+                }
+                case 'ForLoop': {
+                    const varInp = makeNameInput(3, s.varName, 'x', true, v => { s.varName = v; });
+                    const startInp = makeExprInput(3, s.start, '0', v => { s.start = v; });
+                    const endInp = makeExprInput(3, s.end, '10', v => { s.end = v; });
+                    const incrInp = makeExprInput(3, s.incr, '1', v => { s.incr = v; });
+                    el.stmtOutput.innerText = '';
+                    el.stmtOutput.append(stmtWrap(varInp, ' = ', startInp, ' to ', endInp, ' by ', incrInp));
+                    varInp.focus();
+                    break;
+                }
+                case 'Comment': {
+                    const inp = makeNameInput(20, s.text, 'a comment', false, v => { s.text = v; });
+                    el.stmtOutput.innerText = '';
+                    el.stmtOutput.append(stmtWrap(inp));
+                    inp.focus();
+                    break;
+                }
+            }
+        }
+
+        function deselect() {
+            endEditGroup();
+            selectedStmtId = null;
+            clearStmt();
+            clearSyntax();
+            clearSelected();
+            updateBreakpointMarkers();
+            renderCode();
+        }
+
+        /* ================= context menus (mirrors CtxMenu.scala) ================= */
+        function hideAllMenus() {
+            document.querySelectorAll('.flowrun-context-menu').forEach(m => m.classList.remove('active'));
+        }
+
+        function setEdgeIds(edgeId) {
+            const parts = edgeId.split('@');
+            if (parts.length !== 2) return false;
+            let afterId = parts[0];
+            for (const p of [
+                'end_', 'true_dummy_up_', 'true_dummy_down_',
+                'false_dummy_up_', 'false_dummy_down_',
+                'choice_dummy_up_', 'choice_dummy_down_',
+            ]) {
+                if (afterId.startsWith(p)) { afterId = afterId.slice(p.length); break; }
+            }
+            ctxEdgeAfterId = afterId;
+            ctxEdgeBlockId = parts[1];
+            return true;
+        }
+
+        function insertLocFor(blockId, afterId) {
+            const f = currFun();
+            if (blockId === 'fun-' + f.rawId) {
+                const idx = f.statements.findIndex(s => s.id === afterId);
+                return { list: f.statements, index: idx >= 0 ? idx + 1 : 0 };
+            }
+            let block = null;
+            const walk = stmts => stmts.forEach(s => {
+                for (const k of ['trueBlock', 'falseBlock', 'body']) {
+                    if (s[k]) {
+                        if (s[k].id === blockId) block = s[k];
+                        walk(s[k].statements);
+                    }
+                }
+            });
+            walk(f.statements);
+            if (!block) return null;
+            const idx = block.statements.findIndex(s => s.id === afterId);
+            return { list: block.statements, index: idx >= 0 ? idx + 1 : 0 };
+        }
+
+        function insertStatementOnEdge(stmt) {
+            const loc = insertLocFor(ctxEdgeBlockId, ctxEdgeAfterId);
+            if (!loc) return;
+            endEditGroup();
+            const snap = snapshot();
+            loc.list.splice(loc.index, 0, stmt);
+            commitChange(snap, undefined, null);
+            clearStmt();
+            clearSyntax();
+            loadCurrentFunction();
+            renderCode();
+            updateBreakpointMarkers();
+        }
+
+        function handleEdgeClick(event, edgeElem) {
+            hideAllMenus();
+            if (!setEdgeIds(edgeElem.id)) return;
+            edgeContextMenu.style.left = event.pageX + 'px';
+            edgeContextMenu.style.top = event.pageY + 'px';
+            edgeContextMenu.classList.add('active');
+            const pasteBtn = edgeContextMenu.querySelector('.flowrun-paste-stmt');
+            pasteBtn.disabled = !copiedStmt;
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                navigator.clipboard.readText().then(txt => {
+                    if (txt && txt.trim()) pasteBtn.disabled = false;
+                }).catch(() => {});
+            }
+        }
+
+        function handleNodeRightClick(event, nodeId, nodeTpe) {
+            hideAllMenus();
+            ctxTargetNodeId = nodeId;
+            if (!DELETEABLE_TYPES.has(nodeTpe)) return;
+            nodeContextMenu.style.left = event.pageX + 'px';
+            nodeContextMenu.style.top = event.pageY + 'px';
+            nodeContextMenu.classList.add('active');
+        }
+
+        /* ================= execution / debugger (mirrors FlowRunEditor + Interpreter) ================= */
+        function setRunningState(running, mode) {
+            isRunning = running;
+            el.output.classList.toggle('flowrun--running', running);
+            el.stopButton.classList.toggle('flowrun--disabled', !running);
+            el.runButton.classList.toggle('flowrun--disabled', running && mode === 'NORMAL');
+            el.functionsList.classList.toggle('flowrun--disabled', running);
+            updateHistoryButtons();
+            updateBreakpointMarkers();
+        }
+
+        function startExecution(stepMode) {
+            if (!wasmReady) return;
+            clearAllOutput();
+            clearErrorNodes();
+            clearSelected();
+            clearDebugVars();
+            selectedStmtId = null;
+            endEditGroup();
+
+            startedAt = new Date();
+            appendHelpLine(`[Started at: ${fmtTime(startedAt)}]`);
+            setRunningState(true, stepMode ? 'STEP' : 'DEBUG');
+
+            try {
+                dbg = new WasmDebugger(JSON.stringify(program));
+                for (const id of breakpoints) dbg.toggle_breakpoint(id);
+            } catch (e) {
+                showRuntimeError(String(e), false);
+                finishCleanup();
+                return;
+            }
+            const status = JSON.parse(stepMode ? dbg.step() : dbg.continue_run());
+            handleExecStatus(status, stepMode);
+        }
+
+        function handleExecStatus(status, stepMode) {
+            showRuntimeOutput(status.output || '');
+
+            if (status.status === 'paused') {
+                dbgCurrent = status.nodeId || null;
+                // Switch to the function containing the paused statement, like upstream
+                if (dbgCurrent) {
+                    const fn = ownerFun(dbgCurrent);
+                    if (fn !== viewFun) {
+                        viewFun = fn;
+                        loadFunctions();
+                        loadCurrentFunction();
+                    } else {
+                        highlightExecuting(dbgCurrent);
+                    }
+                }
+                if (dbg && program.config.showDebugVars) {
+                    try { showDebugVars(JSON.parse(dbg.variables())); } catch (_) {}
+                }
+                updateBreakpointMarkers();
+                return;
+            }
+
+            if (status.status === 'needs_input') {
+                dbgCurrent = status.nodeId || null;
+                highlightExecuting(dbgCurrent);
+                if (dbg && program.config.showDebugVars) {
+                    try { showDebugVars(JSON.parse(dbg.variables())); } catch (_) {}
+                }
+                askUserInput(status, val => {
+                    if (!dbg) return;
+                    const next = JSON.parse(dbg.answer(val));
+                    if (!stepMode && next.status === 'paused' && !breakpoints.has(next.nodeId)) {
+                        handleExecStatus(JSON.parse(dbg.continue_run()), false);
+                    } else {
+                        handleExecStatus(next, stepMode);
+                    }
+                });
+                return;
+            }
+
+            if (status.status === 'finished') {
+                const finishedAt = new Date();
+                const sec = ((finishedAt - startedAt) / 1000).toFixed(3);
+                appendHelpLine(`[Finished at: ${fmtTime(finishedAt)}]`);
+                appendHelpLine(`[Execution time: ${sec}S]`);
+                finishCleanup();
+                return;
+            }
+
+            if (status.status === 'error') {
+                if (status.nodeId) highlightError(status.nodeId);
+                showRuntimeError(status.prompt || status.output || 'Execution error', false);
+                finishCleanup();
+            }
+        }
+
+        function finishCleanup() {
+            dbg = null;
+            dbgCurrent = null;
+            highlightExecuting(null);
+            clearDebugVars();
+            el.output.querySelectorAll('.flowrun-user-inputs').forEach(n => n.remove());
+            setRunningState(false, 'NONE');
+        }
+
+        function askUserInput(status, onSubmit) {
+            const name = status.name || 'x';
+            const valueInputElem = makeInputText(10, '', '');
+            const valueBtnElem = tpl.enterButton.cloneNode(true);
+            const label = document.createElement('label');
+            label.className = 'flowrun-user-inputs';
+            if (program.config.useInputPrompt) {
+                const samp = document.createElement('samp');
+                samp.textContent = status.prompt || `Please enter '${name}': `;
+                label.append(samp);
+            }
+            label.append(valueInputElem, valueBtnElem);
+            const wrap = document.createElement('div');
+            wrap.append(label);
+            el.runtimeOutput.append(wrap);
+            valueInputElem.focus();
+
+            const submit = () => {
+                const raw = valueInputElem.value.trim();
+                wrap.remove();
+                if (program.config.echoEnteredValue) {
+                    const d = document.createElement('div');
+                    const s = document.createElement('samp');
+                    s.textContent = `You entered ${name} = ${raw}`;
+                    d.append(s);
+                    el.runtimeOutput.append(d);
+                }
+                onSubmit(raw);
+            };
+            valueBtnElem.onclick = submit;
+            valueInputElem.onkeydown = e => { if (e.key === 'Enter') submit(); };
+        }
+
+        /* ================= clipboard & file IO ================= */
+        function showClipFallback(title, initialText, onConfirm) {
+            const dlg = document.querySelector('dialog.flowrun-clip-fallback');
+            dlg.innerHTML = '';
+            const h = document.createElement('div');
+            h.style.marginBottom = '0.5rem';
+            h.style.fontWeight = 'bold';
+            h.textContent = title;
+            const ta = document.createElement('textarea');
+            ta.value = initialText || '';
+            if (!onConfirm) ta.readOnly = true;
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            const cancel = document.createElement('button');
+            cancel.textContent = onConfirm ? 'Cancel' : 'Close';
+            cancel.onclick = () => dlg.close();
+            actions.append(cancel);
+            if (onConfirm) {
+                const ok = document.createElement('button');
+                ok.textContent = 'Load';
+                ok.onclick = () => { dlg.close(); onConfirm(ta.value); };
+                actions.append(ok);
+            }
+            dlg.append(h, ta, actions);
+            dlg.showModal();
+            ta.focus();
+            if (!onConfirm) ta.select();
+        }
+
+        async function copyToClipboard(text, message) {
+            try {
+                await navigator.clipboard.writeText(text);
+                toast(message, '#258139');
+            } catch (_) {
+                showClipFallback(message, text, null);
+            }
+        }
+
+        function replaceProgramFromJson(text) {
+            try {
+                const norm = JSON.parse(normalise(text));
+                norm.id = uid();
+                const snap = snapshot();
+                program = norm;
+                breakpoints.clear();
+                commitChange(snap, 'main', null);
+                onProgramReplaced();
+            } catch (_) {
+                toast('Not a valid program', '#ffd166');
+            }
+        }
+
+        function onProgramReplaced() {
+            clearAllOutput();
+            clearDebugVars();
+            syncConfigControls();
+            el.programNameInput.value = program.name;
+            el.programNameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
+            loadFunctions();
+            if (selectedStmtId) editStatement(selectedStmtId);
+            loadCurrentFunction();
+            renderCode();
+            updateHistoryButtons();
+            updateBreakpointMarkers();
+        }
+
+        /* ================= boot & wiring (mirrors FlowRunEditor.scala) ================= */
+        function initElements() {
+            mountElem = document.querySelector('.flowrun-instance');
+            const templateContent = document.getElementById('flowrun-template').content.cloneNode(true);
+            mountElem.innerText = '';
+            mountElem.append(templateContent);
+
+            const q = s => mountElem.querySelector(s);
+            el = {
+                programNameInput: q('.flowrun-program-name'),
+                functionsList: q('.flowrun-functions-list'),
+                functionsChooser: q('.flowrun-fun-chooser'),
+                drawArea: q('.flowrun-draw'),
+                debugVariables: q('.flowrun-debug-vars'),
+                codeArea: q('.flowrun-code'),
+                codeLang: q('.flowrun-gencode-lang'),
+                output: q('.flowrun-output'),
+                stmtOutput: q('.flowrun-output-statement'),
+                syntaxOutput: q('.flowrun-output-syntax'),
+                runtimeOutput: q('.flowrun-output-runtime'),
+                runButton: q('.flowrun-btn-run'),
+                runStepButton: q('.flowrun-btn-run-step'),
+                stopButton: q('.flowrun-btn-stop'),
+                breakpointButton: q('.flowrun-btn-breakpoint'),
+                undoButton: q('.flowrun-btn-undo'),
+                redoButton: q('.flowrun-btn-redo'),
+                flowrunDrawIoBtns: q('.flowrun-draw-io-btns'),
+                downloadButton: q('.flowrun-btn-download'),
+                loadButton: q('.flowrun-btn-load'),
+                copySourceButton: q('.flowrun-btn-copy-source'),
+                pasteSourceButton: q('.flowrun-btn-paste-source'),
+                copyDotButton: q('.flowrun-btn-copy-dot'),
+                copyGencodeButton: q('.flowrun-btn-copy-gencode'),
+                addFunButton: q('.flowrun-btn-fun-add'),
+                showFunctionsCheckbox: q('.flowrun-cb-show-functions'),
+                showCodeCheckbox: q('.flowrun-cb-show-gen-code'),
+                showDebugVarsCheckbox: q('.flowrun-cb-show-debug-vars'),
+                showIoBtnsCheckbox: q('.flowrun-cb-show-io-btns'),
+                useInputPromptCheckbox: q('.flowrun-cb-use-input-prompt'),
+                echoEnteredValueCheckbox: q('.flowrun-cb-echo-entered-value'),
+                showConfigButton: q('.flowrun-btn-config'),
+                closeConfigButton: q('.flowrun-btn-config-close'),
+                configDialog: q('.flowrun-config'),
+                zoomResetButton: q('.flowrun-btn-zoom-reset'),
+                clearOutputBtn: q('.flowrun-btn-clear-output'),
+            };
+
+            // Clone prototypes from transient container, THEN remove it (exactly like FlowRunElements.scala!)
+            tpl = {
+                deleteFunButton: q('.flowrun-btn-fun-delete').cloneNode(true),
+                duplicateFunButton: q('.flowrun-btn-duplicate-fun').cloneNode(true),
+                addParamButton: q('.flowrun-btn-fun-add-param').cloneNode(true),
+                deleteParamButton: q('.flowrun-btn-fun-delete-param').cloneNode(true),
+                inputSelect: q('.flowrun-input-select').cloneNode(true),
+                inputText: q('.flowrun-input-text').cloneNode(true),
+                inputRadio: q('.flowrun-input-radio').cloneNode(true),
+                inputCheckbox: q('.flowrun-input-checkbox').cloneNode(true),
+                enterButton: q('.flowrun-btn-enter').cloneNode(true),
+            };
+            q('.flowrun-template-transient').remove();
+
+            // Move context menus to <body> (exactly like CtxMenu.scala!)
+            edgeContextMenu = q('.flowrun-edge-context-menu');
+            nodeContextMenu = q('.flowrun-node-context-menu');
+            document.body.appendChild(edgeContextMenu);
+            document.body.appendChild(nodeContextMenu);
+
+            el.programNameInput.value = '';
+            el.functionsChooser.innerText = '';
+            el.drawArea.innerText = '';
+            el.debugVariables.innerText = '';
+        }
+
+        function isTextField(target) {
+            if (!target) return false;
+            const tag = target.tagName;
+            if (tag === 'TEXTAREA') return true;
+            if (tag === 'INPUT') {
+                return !['checkbox', 'radio', 'button', 'submit', 'file'].includes(target.type);
+            }
+            return !!target.isContentEditable;
+        }
+
+        function attachListeners() {
+            // Program name input
+            el.programNameInput.classList.remove('flowrun--disabled');
+            el.programNameInput.maxLength = 30;
+            el.programNameInput.oninput = () => {
+                recordTextEdit();
+                const snap = snapshot();
+                program.name = el.programNameInput.value.trim();
+                el.programNameInput.style.width = Math.max(el.programNameInput.value.length + 3, 10) + 'ch';
+                commitChange(snap);
+                renderCode();
+            };
+
+            // Add function
+            el.addFunButton.onclick = addFunction;
+
+            // Diagram click & contextmenu (mirrors FlowRunEditor.scala)
+            el.drawArea.addEventListener('click', event => {
+                hideAllMenus();
+                if (isRunning) return;
+                const [kind, elem] = getNearestSvgNode(event);
+                if (kind === 'NODE') {
+                    const nodeId = elem.id.split('#')[0];
+                    if (!elem.classList.contains('flowrun-not-selectable')) {
+                        endEditGroup();
+                        selectedStmtId = nodeId;
+                        clearSyntax();
+                        loadCurrentFunction();
+                        editStatement(nodeId);
+                        renderCode();
+                        updateBreakpointMarkers();
+                    }
+                } else if (kind === 'EDGE') {
+                    handleEdgeClick(event, elem);
+                } else {
+                    deselect();
+                }
+            });
+
+            el.drawArea.addEventListener('contextmenu', event => {
+                event.preventDefault();
+                if (isRunning) return;
+                const [kind, elem] = getNearestSvgNode(event);
+                if (kind === 'NODE') {
+                    const parts = elem.id.split('#');
+                    handleNodeRightClick(event, parts[0], parts[1] || '');
+                } else if (kind === 'EDGE') {
+                    handleEdgeClick(event, elem);
+                } else {
+                    deselect();
+                }
+            });
+
+            document.addEventListener('click', e => {
+                if (!e.target.closest('.flowrun-context-menu') && !e.target.closest('.edge')) {
+                    hideAllMenus();
+                }
+            });
+
+            // Wire original context menu buttons
+            const addMap = [
+                ['.flowrun-add-declare', 'Declare'],
+                ['.flowrun-add-assign', 'Assign'],
+                ['.flowrun-add-input', 'Input'],
+                ['.flowrun-add-output', 'Output'],
+                ['.flowrun-add-if', 'If'],
+                ['.flowrun-add-while', 'While'],
+                ['.flowrun-add-do-while', 'DoWhile'],
+                ['.flowrun-add-for', 'ForLoop'],
+                ['.flowrun-add-call', 'Call'],
+                ['.flowrun-add-comment', 'Comment'],
+            ];
+            for (const [sel, tpe] of addMap) {
+                edgeContextMenu.querySelector(sel).onclick = () => {
+                    hideAllMenus();
+                    insertStatementOnEdge(S[tpe]());
+                };
+            }
+            edgeContextMenu.querySelector('.flowrun-paste-stmt').onclick = async () => {
+                hideAllMenus();
+                let stmt = copiedStmt ? JSON.parse(JSON.stringify(copiedStmt)) : null;
+                if (!stmt && navigator.clipboard && navigator.clipboard.readText) {
+                    try {
+                        const txt = await navigator.clipboard.readText();
+                        const parsed = JSON.parse(txt);
+                        if (parsed && parsed['@type']) stmt = parsed;
+                    } catch (_) {}
+                }
+                if (!stmt) { toast('Not a valid statement', '#ffd166'); return; }
+                reid(stmt);
+                insertStatementOnEdge(stmt);
+            };
+            nodeContextMenu.querySelector('.flowrun-copy-stmt').onclick = () => {
+                hideAllMenus();
+                const s = findStmt(ctxTargetNodeId);
+                if (!s) return;
+                copiedStmt = JSON.parse(JSON.stringify(s));
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(JSON.stringify(s)).catch(() => {});
+                }
+                toast('Copied statement to clipboard.', '#258139');
+            };
+            nodeContextMenu.querySelector('.flowrun-delete').onclick = () => {
+                hideAllMenus();
+                const loc = findLocation(ctxTargetNodeId, viewFun);
+                if (!loc) return;
+                endEditGroup();
+                const snap = snapshot();
+                loc.list.splice(loc.index, 1);
+                commitChange(snap, undefined, null);
+                clearStmt();
+                clearSyntax();
+                loadCurrentFunction();
+                renderCode();
+                updateBreakpointMarkers();
+            };
+
+            // Undo / Redo + keyboard shortcuts
+            el.undoButton.onclick = () => restoreHistory(false);
+            el.redoButton.onclick = () => restoreHistory(true);
+            mountElem.tabIndex = 0;
+            el.drawArea.setAttribute('tabindex', '0');
+            mountElem.addEventListener('keydown', event => {
+                if (!isTextField(event.target) && !event.defaultPrevented && !event.altKey && (event.ctrlKey || event.metaKey)) {
+                    const key = event.key.toLowerCase();
+                    if (key === 'z' || (key === 'y' && event.ctrlKey)) {
+                        event.preventDefault();
+                        restoreHistory(event.shiftKey || key === 'y');
+                    }
+                }
+            });
+            mountElem.addEventListener('focusout', () => endEditGroup());
+
+            // Run / Step / Breakpoint / Stop
+            el.runButton.onclick = () => {
+                if (isRunning && dbg) {
+                    handleExecStatus(JSON.parse(dbg.continue_run()), false);
+                } else {
+                    startExecution(false);
+                }
+            };
+            el.runStepButton.onclick = () => {
+                if (isRunning && dbg) {
+                    handleExecStatus(JSON.parse(dbg.step()), true);
+                } else {
+                    startExecution(true);
+                }
+            };
+            el.breakpointButton.onclick = () => {
+                if (el.breakpointButton.disabled || !selectedStmtId) return;
+                if (breakpoints.has(selectedStmtId)) breakpoints.delete(selectedStmtId);
+                else breakpoints.add(selectedStmtId);
+                updateBreakpointMarkers();
+            };
+            el.stopButton.onclick = () => {
+                if (!isRunning) return;
+                showRuntimeError('Program stopped', true);
+                finishCleanup();
+            };
+
+            // IO buttons
+            el.downloadButton.onclick = () => {
+                const blob = new Blob([JSON.stringify(program, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${program.name}.flowrun`;
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 0);
+            };
+            el.loadButton.onclick = () => {
+                const inp = document.createElement('input');
+                inp.type = 'file';
+                inp.accept = '.flowrun,.json';
+                inp.onchange = () => {
+                    const f = inp.files && inp.files[0];
+                    if (!f) return;
+                    f.text().then(txt => { if (!isRunning) replaceProgramFromJson(txt); });
+                };
+                inp.click();
+            };
+            el.copySourceButton.onclick = () => copyToClipboard(JSON.stringify(program, null, 2), 'Copied program source to clipboard.');
+            el.pasteSourceButton.onclick = async () => {
+                if (isRunning) return;
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    try {
+                        const txt = await navigator.clipboard.readText();
+                        if (txt && txt.trim()) { replaceProgramFromJson(txt); return; }
+                    } catch (_) {}
+                }
+                showClipFallback('Paste FlowRun JSON source', '', txt => replaceProgramFromJson(txt));
+            };
+            el.copyDotButton.onclick = () => copyToClipboard(currentDOT(), 'Copied DOT to clipboard.');
+            el.copyGencodeButton.onclick = () => copyToClipboard(lastCodeText, 'Copied generated code to clipboard.');
+
+            // Config dialog + live checkbox updates (exact FlowRunEditor.scala)
+            el.showConfigButton.onclick = () => {
+                syncConfigControls();
+                el.configDialog.showModal();
+            };
+            el.closeConfigButton.onclick = () => el.configDialog.close();
+
+            const wireConfigCheckbox = (checkbox, key, refreshStmt) => {
+                checkbox.oninput = () => {
+                    const snap = snapshot();
+                    program.config[key] = checkbox.checked;
+                    commitChange(snap);
+                    updateLayout();
+                    if (refreshStmt && selectedStmtId) editStatement(selectedStmtId);
+                };
+            };
+            wireConfigCheckbox(el.showFunctionsCheckbox, 'showFunctions', false);
+            wireConfigCheckbox(el.showCodeCheckbox, 'showGenCode', false);
+            wireConfigCheckbox(el.showDebugVarsCheckbox, 'showDebugVars', false);
+            wireConfigCheckbox(el.showIoBtnsCheckbox, 'showIoBtns', false);
+            wireConfigCheckbox(el.useInputPromptCheckbox, 'useInputPrompt', true);
+            wireConfigCheckbox(el.echoEnteredValueCheckbox, 'echoEnteredValue', false);
+
+            // Zoom reset & clear output
+            el.zoomResetButton.onclick = () => { if (gv) gv.resetZoom(); };
+            el.clearOutputBtn.onclick = clearRuntime;
+
+            // Language selector
+            el.codeLang.onchange = () => {
+                const snap = snapshot();
+                program.config.lang = el.codeLang.value;
+                commitChange(snap);
+                renderCode();
+            };
+        }
+
+        async function boot() {
+            loadInitialProgram();
+            initElements();
+            attachListeners();
+            try {
+                await initWasm('./flowrun_wasm_bg.wasm?v=20261216b');
+                wasmReady = true;
+            } catch (e) {
+                window.__boot = 'err:' + e;
+                showRuntimeError('WASM failed to load: ' + e, false);
+                return;
+            }
+
+            el.codeLang.innerHTML = '';
+            for (const lang of languages().split(',')) {
+                const opt = document.createElement('option');
+                opt.value = lang;
+                opt.textContent = lang;
+                el.codeLang.append(opt);
+            }
+
+            el.programNameInput.value = program.name;
+            el.programNameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
+            syncConfigControls();
+            loadFunctions();
+            loadCurrentFunction();
+            renderCode();
+            updateHistoryButtons();
+            updateBreakpointMarkers();
+            window.__boot = 'ok';
+        }
+
+        boot();
+    </script>
 </body>
+
 </html>

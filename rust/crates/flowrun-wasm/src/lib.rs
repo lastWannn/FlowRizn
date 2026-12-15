@@ -44,7 +44,7 @@ pub fn render_dot(json: &str, raw_id: &str) -> Result<String, String> {
     let function = program
         .function(wanted)
         .ok_or_else(|| format!("no function '{wanted}' in this project"))?;
-    Ok(generate(function, &FlowRunTheme::default()))
+    Ok(generate(function, &FlowRunTheme::classic()))
 }
 
 /// Parse a FlowRun expression without running it: the statement editor calls
@@ -83,6 +83,36 @@ pub fn generate_code(json: &str, lang: &str) -> Result<String, String> {
     flowrun_codegen::generate(&program, language)
         .map(|res| res.text())
         .map_err(|e| e.to_string())
+}
+
+/// Generate source code plus Prism grammar name and statement-to-line map,
+/// mirroring `CodeArea.scala` so clicking a node highlights its generated lines.
+pub fn generate_code_with_lines(json: &str, lang: &str) -> Result<String, String> {
+    let program = Program::from_json(json).map_err(|e| e.to_string())?;
+    let language = match CodeLang::from_name(lang) {
+        Some(l) => l,
+        None => match lang {
+            "nodejs" => CodeLang::NodeJs,
+            "golang" => CodeLang::Golang,
+            _ => return Err(format!("unknown language '{lang}'")),
+        },
+    };
+    let res = flowrun_codegen::generate(&program, language).map_err(|e| e.to_string())?;
+    let mut lines_map = serde_json::Map::new();
+    for (stmt_id, nums) in &res.stmt_line_nums {
+        let joined = nums
+            .iter()
+            .map(usize::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        lines_map.insert(stmt_id.clone(), serde_json::Value::String(joined));
+    }
+    Ok(serde_json::json!({
+        "code": res.text(),
+        "prism": language.prism(),
+        "lines": lines_map,
+    })
+    .to_string())
 }
 
 /// Languages the editor offers, comma separated.
@@ -407,6 +437,17 @@ impl DebugState {
     pub fn output(&self) -> String {
         self.session.output().to_string()
     }
+
+    /// Variables visible at the current pause point as JSON `[{"name","value"}]`.
+    pub fn variables(&self) -> String {
+        let rows: Vec<serde_json::Value> = self
+            .session
+            .variables()
+            .iter()
+            .map(|(name, value)| serde_json::json!({ "name": name, "value": value }))
+            .collect();
+        serde_json::Value::Array(rows).to_string()
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -441,6 +482,11 @@ mod bindings {
     #[wasm_bindgen]
     pub fn generate_code(json: &str, lang: &str) -> Result<String, JsValue> {
         super::generate_code(json, lang).map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen]
+    pub fn generate_code_with_lines(json: &str, lang: &str) -> Result<String, JsValue> {
+        super::generate_code_with_lines(json, lang).map_err(|e| JsValue::from_str(&e))
     }
 
     #[wasm_bindgen]
@@ -485,6 +531,10 @@ mod bindings {
 
         pub fn output(&self) -> String {
             self.inner.output()
+        }
+
+        pub fn variables(&self) -> String {
+            self.inner.variables()
         }
     }
 

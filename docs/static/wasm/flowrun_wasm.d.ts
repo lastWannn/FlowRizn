@@ -14,6 +14,7 @@ export class WasmDebugger {
     output(): string;
     step(): string;
     toggle_breakpoint(node_id: string): string;
+    variables(): string;
 }
 
 /**
@@ -34,6 +35,8 @@ export function function_names(json: string): string;
 
 export function generate_code(json: string, lang: string): string;
 
+export function generate_code_with_lines(json: string, lang: string): string;
+
 export function languages(): string;
 
 export function normalise(json: string): string;
@@ -51,6 +54,7 @@ export interface InitOutput {
     readonly check_expr: (a: number, b: number) => [number, number, number, number];
     readonly function_names: (a: number, b: number) => [number, number, number, number];
     readonly generate_code: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly generate_code_with_lines: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly languages: () => [number, number];
     readonly normalise: (a: number, b: number) => [number, number, number, number];
     readonly program_summary: (a: number, b: number) => [number, number, number, number];
@@ -62,6 +66,7 @@ export interface InitOutput {
     readonly wasmdebugger_output: (a: number) => [number, number];
     readonly wasmdebugger_step: (a: number) => [number, number];
     readonly wasmdebugger_toggle_breakpoint: (a: number, b: number, c: number) => [number, number];
+    readonly wasmdebugger_variables: (a: number) => [number, number];
     readonly wasmrunner_new: (a: number, b: number) => [number, number, number];
     readonly wasmrunner_output: (a: number) => [number, number];
     readonly wasmrunner_resume: (a: number, b: number, c: number) => [number, number];
