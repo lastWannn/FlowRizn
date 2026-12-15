@@ -5,6 +5,7 @@ members = [
     "crates/flowrun-layout",
     "crates/flowrun-wasm",
     "crates/flowrun-codegen",
+    "crates/flowrun-model",
 ]
 
 [workspace.package]

@@ -37,6 +37,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "flowrun-model"
+version = "0.1.0"
+dependencies = [
+ "flowrun-core",
+]
+
+[[package]]
 name = "flowrun-wasm"
 version = "0.1.0"
 dependencies = [
