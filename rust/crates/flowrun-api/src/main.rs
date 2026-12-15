@@ -36,6 +36,7 @@ struct Request {
     method: String,
     path: String,
     body: String,
+    accept_gzip: bool,
 }
 
 fn read_request(mut stream: &TcpStream) -> Option<Request> {
@@ -63,10 +64,14 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     // strip any query string: routes match on the path only
     let path = parts.next()?.split('?').next().unwrap_or("").to_string();
     let mut content_length = 0usize;
+    let mut accept_gzip = false;
     for line in lines {
         let Some((name, value)) = line.split_once(':') else { continue };
         if name.trim().eq_ignore_ascii_case("content-length") {
             content_length = value.trim().parse().unwrap_or(0);
+        }
+        if name.trim().eq_ignore_ascii_case("accept-encoding") {
+            accept_gzip = value.split(',').any(|e| e.trim().eq_ignore_ascii_case("gzip"));
         }
     }
     if content_length > 8 << 20 {
@@ -85,6 +90,7 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
         method,
         path,
         body: String::from_utf8_lossy(&body).into_owned(),
+        accept_gzip,
     })
 }
 
@@ -191,8 +197,8 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         _ => {
             // static editor assets: /vendor/*, /scripts/*, /flowrun.css, /main.css, /images/*
             if req.method == "GET" {
-                if let Some(resp) = serve_static(&req.path) {
-                    return respond_bytes(&mut stream, resp.0, resp.1, resp.2);
+                if let Some((gzipped, resp)) = serve_static(&req.path, req.accept_gzip) {
+                    return respond_bytes(&mut stream, resp.0, resp.1, resp.2, gzipped);
                 }
             }
             respond(&mut stream, "404 Not Found", "application/json", &json_error("not found"))
@@ -239,7 +245,7 @@ fn content_type_of(path: &str) -> &'static str {
     }
 }
 
-fn serve_static(path: &str) -> Option<StaticResponse> {
+fn serve_static(path: &str, accept_gzip: bool) -> Option<(bool, StaticResponse)> {
     if path.contains("..") {
         return None;
     }
@@ -253,8 +259,15 @@ fn serve_static(path: &str) -> Option<StaticResponse> {
     if meta.len() > 32 << 20 {
         return None;
     }
+    // Prefer the precompressed sibling (`file.gz`) when the client accepts it:
+    // wasm/graphviz assets halve in size, and tailnet transfers dominate load time.
+    if accept_gzip {
+        if let Ok(gz) = std::fs::read(static_root.join(format!("{rel}.gz"))) {
+            return Some((true, (content_type_of(rel), "200 OK", gz)));
+        }
+    }
     let body = std::fs::read(&full).ok()?;
-    Some((content_type_of(rel), "200 OK", body))
+    Some((false, (content_type_of(rel), "200 OK", body)))
 }
 
 fn respond_bytes(
@@ -262,9 +275,11 @@ fn respond_bytes(
     content_type: &str,
     status: &str,
     body: Vec<u8>,
+    gzipped: bool,
 ) -> std::io::Result<()> {
+    let encoding = if gzipped { "Content-Encoding: gzip\r\n" } else { "" };
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\n{encoding}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes())?;
