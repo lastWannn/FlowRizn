@@ -64,6 +64,13 @@ input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var
 #stmtmodal label{display:block;font-size:12px;color:var(--dim);margin:10px 0 3px}
 #stmtmodal input[type=text],#stmtmodal select,#stmtmodal textarea{width:100%}
 #stmtmodal textarea{font-family:var(--mono);font-size:13px;min-height:60px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical}
+#ctxmenu{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);min-width:190px;display:none;padding:6px}
+#ctxmenu.open{display:block}
+#ctxmenu button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:none;background:transparent;color:var(--txt);padding:7px 10px;border-radius:6px;font-size:13px}
+#ctxmenu button:hover{background:var(--panel2)}
+#ctxmenu button:disabled{color:var(--dim);cursor:not-allowed}
+#ctxmenu .sep{height:1px;background:var(--line);margin:5px 4px}
+#ctxmenu .lbl{font-size:10px;color:var(--dim);padding:4px 10px 2px}
 #stmtmodal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 16px;display:none;z-index:60}
 @media(max-width:1100px){#main{grid-template-columns:160px 1fr 360px}}
@@ -114,6 +121,7 @@ input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var
   </div>
 </div>
 <div id="stmtmodal"><div class="card" id="mcard"></div></div>
+<div id="ctxmenu"></div>
 <div id="toast"></div>
 
 <script type="module">
@@ -150,20 +158,23 @@ const S = {
   ForLoop:()=>({['@type']:'ForLoop',id:uid(),varName:'i',start:'0',incr:'1',end:'10',body:{id:uid(),statements:[]}}),
 };
 const FUNS = () => [program.main, ...program.functions];
-const curFn = () => FUNS().find(f=>f.raw_id===curFun) || program.main;
+const curFn = () => FUNS().find(f=>f.rawId===curFun) || program.main;
 
-/* JSONPath into nested blocks: path = array of {block:'trueBlock'|'falseBlock'|'body', index:n} segments */
+/* JSONPath into nested blocks: segments alternate {index:n} (select a statement
+   in the current list) and {block:'trueBlock'|'falseBlock'|'body'} (descend);
+   the last segment is always an {index}. */
 function locate(path){
-  let list = curFn().statements, lastList = null, lastIndex = -1, parent = curFn();
+  let list = curFn().statements, lastList = null, lastIndex = -1;
   for (const seg of path){
-    const stmt = list[seg.index];
-    lastList = list; lastIndex = seg.index;
-    list = stmt[seg.block].statements;
-    parent = stmt[seg.block];
+    if (seg.block !== undefined){
+      list = list[lastIndex][seg.block].statements;
+    } else {
+      lastList = list; lastIndex = seg.index;
+    }
   }
   return {list, lastList, lastIndex};
 }
-function stmtAt(path){ const l = locate(path); return l.list[path[path.length-1].index]; }
+function stmtAt(path){ const l = locate(path); return l.list[l.lastIndex]; }
 
 /* ---------- rendering ---------- */
 function stmtText(s){
@@ -210,6 +221,7 @@ function renderStmts(list, path = [], depth = 0){
     row.append(ops);
     row.prepend(bp);
     row.onclick = () => { selectedPath = myPath; renderAll(); };
+    row.oncontextmenu = e => { e.preventDefault(); selectedPath = myPath; showStmtCtx(e, myPath); };
     el.append(row);
     if (t==='If') {
       const n1 = document.createElement('div'); n1.className='nested';
@@ -233,15 +245,22 @@ function renderAll(){
   const fl = $('#funlist'); fl.innerHTML = '';
   FUNS().forEach(f=>{
     const d = document.createElement('div');
-    d.className = 'fun' + (f.raw_id===curFun?' active':'');
+    d.className = 'fun' + (f.rawId===curFun?' active':'');
     const label = document.createElement('span'); label.textContent = f.name + '()';
     d.append(label);
-    if (f.raw_id!=='main'){
+    const dup = document.createElement('span'); dup.className='del'; dup.textContent='⧉'; dup.title='Duplikat fungsi';
+    dup.onclick = e=>{e.stopPropagation(); dupFunction(f.rawId);};
+    d.append(dup);
+    d.oncontextmenu = e => { e.preventDefault(); showFunCtx(e, f); };
+    if (f.rawId!=='main'){
+      const ren = document.createElement('span'); ren.className='del'; ren.textContent='✎'; ren.title='Ubah nama fungsi';
+      ren.onclick = e=>{e.stopPropagation(); renameFunction(f.rawId);};
+      d.append(ren);
       const del = document.createElement('span'); del.className='del'; del.textContent='✕'; del.title='Hapus fungsi';
-      del.onclick = e=>{e.stopPropagation(); program.functions = program.functions.filter(x=>x.raw_id!==f.raw_id); if(curFun===f.raw_id)curFun='main'; touch();};
+      del.onclick = e=>{e.stopPropagation(); program.functions = program.functions.filter(x=>x.rawId!==f.rawId); if(curFun===f.rawId)curFun='main'; touch();};
       d.append(del);
     }
-    d.onclick = ()=>{curFun=f.raw_id;selectedPath=null;renderAll();};
+    d.onclick = ()=>{curFun=f.rawId;selectedPath=null;renderAll();};
     fl.append(d);
   });
   $('#fnTitle').textContent = curFn().name + '()';
@@ -425,20 +444,11 @@ $('#addsel').onchange = e=>{
 };
 function delStmt(path){
   const seg = path[path.length-1];
-  const l = locate(path.slice(0,-1).map(s=>s));
-  // locate(path without last seg) gives parent list context
-  const parent = locateParent(path);
+  const parent = locate(path);
   parent.list.splice(seg.index,1);
   selectedPath=null; touch();
 }
-function locateParent(path){
-  let list = curFn().statements;
-  for (let i=0;i<path.length-1;i++){
-    const seg = path[i];
-    list = list[seg.index][seg.block].statements;
-  }
-  return {list};
-}
+const locateParent = locate;
 function moveStmt(path,dir){
   const seg = path[path.length-1];
   const parent = locateParent(path);
@@ -461,6 +471,113 @@ function reid(x){
     if (typeof x.id==='string' && x.id.startsWith('id_')) x.id = uid();
     for (const k of Object.values(x)) reid(k);
   }
+}
+
+/* ---------- context menu (klik kanan), salin/tempel, duplikasi fungsi ---------- */
+let copiedStmt = null;
+function ctxItem(icon, label, fn, disabled){
+  const b = document.createElement('button');
+  b.innerHTML = `<span>${icon}</span><span>${label}</span>`;
+  if (disabled) b.disabled = true;
+  b.onclick = e => { e.stopPropagation(); closeCtx(); fn(); };
+  return b;
+}
+function ctxSep(){ const d = document.createElement('div'); d.className='sep'; return d; }
+function ctxLabel(t){ const d = document.createElement('div'); d.className='lbl'; d.textContent=t; return d; }
+function openCtx(e, html){
+  e.preventDefault();
+  const m = $('#ctxmenu');
+  m.innerHTML = '';
+  html.forEach(x => m.append(x));
+  m.style.left = Math.min(e.clientX, innerWidth-230) + 'px';
+  m.style.top  = Math.min(e.clientY, innerHeight-320) + 'px';
+  m.classList.add('open');
+}
+function closeCtx(){ $('#ctxmenu').classList.remove('open'); }
+document.addEventListener('click', closeCtx);
+document.addEventListener('contextmenu', e => { if (!e.target.closest('.row') && !e.target.closest('.fun')) closeCtx(); });
+
+function insertAfter(type, myPath){
+  const seg = myPath[myPath.length-1];
+  const parent = locate(myPath);
+  parent.list.splice(seg.index+1, 0, S[type]());
+  touch();
+}
+function pasteAfter(myPath){
+  if (!copiedStmt) return;
+  const seg = myPath[myPath.length-1];
+  const parent = locate(myPath);
+  const copy = JSON.parse(JSON.stringify(copiedStmt));
+  reid(copy);
+  parent.list.splice(seg.index+1, 0, copy);
+  touch();
+}
+function showStmtCtx(e, myPath){
+  const s = stmtAt(myPath);
+  const items = [];
+  if (s['@type'] !== 'Begin'){
+    items.push(ctxItem('✎','Edit', ()=>editStmt(myPath)));
+    items.push(ctxItem('⧉','Duplikat', ()=>dupStmt(myPath)));
+    items.push(ctxItem('⧉','Salin', ()=>{
+      copiedStmt = JSON.parse(JSON.stringify(s));
+      toast('Pernyataan disalin');
+    }));
+    items.push(ctxItem('⧉','Tempel di sini', ()=>pasteAfter(myPath), !copiedStmt));
+    items.push(ctxItem('●', bpSet.has(s.id) ? 'Hapus breakpoint' : 'Breakpoint', ()=>toggleBp(s.id)));
+    items.push(ctxItem('✕','Hapus', ()=>delStmt(myPath)));
+    items.push(ctxSep());
+    items.push(ctxLabel('Sisipkan setelah:'));
+    for (const t of ['Declare','Assign','Input','Output','Call','If','While','DoWhile','ForLoop','Return','Comment']){
+      items.push(ctxItem('+', t, ()=>insertAfter(t, myPath)));
+    }
+  }
+  openCtx(e, items.length ? items : [ctxItem('·','(mulai)', ()=>{})]);
+}
+function showFunCtx(e, f){
+  const items = [];
+  if (f.rawId !== 'main'){
+    items.push(ctxItem('✎','Ubah nama', ()=>renameFunction(f.rawId)));
+    items.push(ctxItem('⧉','Duplikat', ()=>dupFunction(f.rawId)));
+    items.push(ctxItem('✕','Hapus', ()=>{
+      program.functions = program.functions.filter(x=>x.rawId!==f.rawId);
+      if(curFun===f.rawId)curFun='main'; touch();
+    }));
+  } else {
+    items.push(ctxItem('·','(utama)', ()=>{}));
+  }
+  openCtx(e, items);
+}
+function dupFunction(rawId){
+  const src = program.functions.find(f=>f.rawId===rawId);
+  if (!src) return;
+  const copy = JSON.parse(JSON.stringify(src));
+  reid(copy);
+  copy.rawId = uid();
+  copy.parameters.forEach(p => { if (!String(p.id).startsWith('id_')) p.id = uid(); });
+  const names = new Set([program.main.name, ...program.functions.map(f=>f.name)]);
+  let n = 1;
+  let name = src.name + 'Copy';
+  while (names.has(name)){ n++; name = src.name + 'Copy' + n; }
+  copy.name = name;
+  program.functions.push(copy);
+  touch();
+}
+function renameFunction(rawId){
+  const f = program.functions.find(x=>x.rawId===rawId);
+  if (!f) return;
+  const card = $('#mcard');
+  card.innerHTML = `<h4>Ubah nama fungsi</h4>
+    <input type="text" id="fnname" value="${f.name.replace(/"/g,'&quot;')}">
+    <div class="actions"><button id="mcancel">Batal</button><button id="mok" class="primary">Simpan</button></div>`;
+  $('#stmtmodal').classList.add('open');
+  $('#fnname').focus();
+  $('#mcancel').onclick = ()=>$('#stmtmodal').classList.remove('open');
+  $('#mok').onclick = ()=>{
+    const v = $('#fnname').value.trim();
+    if (v && v !== f.name){ f.name = v; }
+    $('#stmtmodal').classList.remove('open');
+    touch();
+  };
 }
 
 /* modal */
@@ -503,7 +620,7 @@ function editStmt(path){
 /* functions */
 $('#btn-addfun').onclick = ()=>{
   const name = prompt('Nama fungsi baru:'); if(!name) return;
-  program.functions.push({raw_id:'fun-'+name,name,tpe:'Void',statements:[{...S.Begin()}],parameters:[]});
+  program.functions.push({rawId:uid(),name,tpe:'Void',statements:[{...S.Begin()}],parameters:[]});
   curFun = 'fun-'+name; selectedPath=null; touch();
 };
 
