@@ -5,6 +5,7 @@
 
 use flowrun_codegen::Language as CodeLang;
 use flowrun_core::ast::{ExpressionType, Statement};
+use flowrun_core::debug::{DebugSession, DebugStatus};
 use flowrun_core::evaluator::CollectingHost;
 use flowrun_core::interpreter::{Interpreter, RunOutcome};
 use flowrun_core::value::Value;
@@ -239,6 +240,13 @@ impl RunnerState {
                     prompt.as_deref(),
                 )
             }
+            Ok(RunOutcome::Paused { node_id }) => status_json(
+                "error",
+                &host.text(),
+                Some(&node_id),
+                None,
+                Some("paused unexpectedly"),
+            ),
             Err(e) => status_json("error", &host.text(), None, None, Some(&e.to_string())),
         }
     }
@@ -272,6 +280,13 @@ impl RunnerState {
                     prompt.as_deref(),
                 )
             }
+            Ok(RunOutcome::Paused { node_id }) => status_json(
+                "error",
+                &host.text(),
+                Some(&node_id),
+                None,
+                Some("paused unexpectedly"),
+            ),
             Err(e) => status_json("error", &host.text(), None, None, Some(&e.to_string())),
         }
     }
@@ -279,6 +294,110 @@ impl RunnerState {
     /// Everything printed so far.
     pub fn output(&self) -> String {
         self.host.text()
+    }
+}
+
+/// Step-debugging session for the editor: `Run Step By Step` plus breakpoints.
+///
+/// `step()` executes one statement and pauses before the next; `continue_run()`
+/// runs to the next breakpoint (or the end); `answer()` feeds a pending
+/// `readInput()` and steps over it, like submitting the input row.
+pub struct DebugState {
+    session: DebugSession,
+    program: Program,
+    /// Statement id of an `Input` waiting for its value.
+    pending_input: Option<(String, String)>,
+}
+
+impl DebugState {
+    pub fn new(json: &str) -> Result<Self, String> {
+        let program = Program::from_json(json).map_err(|e| e.to_string())?;
+        Ok(Self {
+            session: DebugSession::new(program.clone()),
+            program,
+            pending_input: None,
+        })
+    }
+
+    fn status(
+        &self,
+        status: &str,
+        node_id: Option<&str>,
+        name: Option<&str>,
+        prompt: Option<&str>,
+    ) -> String {
+        status_json(status, self.session.output(), node_id, name, prompt)
+    }
+
+    fn map(&mut self, result: Result<DebugStatus, String>) -> String {
+        match result {
+            Ok(DebugStatus::Paused { node_id }) => {
+                self.status("paused", Some(&node_id), None, None)
+            }
+            Ok(DebugStatus::NeedsInput {
+                node_id,
+                name,
+                prompt,
+            }) => {
+                self.pending_input = Some((node_id.clone(), name.clone()));
+                self.status(
+                    "needs_input",
+                    Some(&node_id),
+                    Some(&name),
+                    prompt.as_deref(),
+                )
+            }
+            Ok(DebugStatus::Finished) => self.status("finished", None, None, None),
+            Err(e) => self.status("error", None, None, Some(&e.to_string())),
+        }
+    }
+
+    /// Execute the next statement.
+    pub fn step(&mut self) -> String {
+        let result = self.session.step().map_err(|e| e.to_string());
+        self.map(result)
+    }
+
+    /// Run to the next breakpoint or the end.
+    pub fn continue_run(&mut self) -> String {
+        let result = self.session.continue_run().map_err(|e| e.to_string());
+        self.map(result)
+    }
+
+    /// Feed the pending input value, execute it, and pause before the next.
+    pub fn answer(&mut self, raw: &str) -> String {
+        let Some((node_id, name)) = self.pending_input.take() else {
+            return self.status("error", None, None, Some("no input is pending"));
+        };
+        let tpe = declared_type(&self.program, &name).unwrap_or(ExpressionType::String);
+        let value = parse_input_value(tpe, raw);
+        self.session.answer(&node_id, value);
+        self.step()
+    }
+
+    /// Toggle a breakpoint; the reply says whether it is now set.
+    pub fn toggle_breakpoint(&mut self, node_id: &str) -> String {
+        self.session.toggle_breakpoint(node_id);
+        self.status(
+            if self.session.breakpoints().contains(node_id) {
+                "breakpoint_set"
+            } else {
+                "breakpoint_cleared"
+            },
+            Some(node_id),
+            None,
+            None,
+        )
+    }
+
+    /// Statement id the debugger is paused before, or an empty string.
+    pub fn current(&self) -> String {
+        self.session.current().unwrap_or("").to_string()
+    }
+
+    /// Everything printed so far.
+    pub fn output(&self) -> String {
+        self.session.output().to_string()
     }
 }
 
@@ -314,6 +433,46 @@ mod bindings {
     #[wasm_bindgen]
     pub fn languages() -> String {
         super::languages()
+    }
+
+    /// A step-debugging session with breakpoints.
+    #[wasm_bindgen]
+    pub struct WasmDebugger {
+        inner: super::DebugState,
+    }
+
+    #[wasm_bindgen]
+    impl WasmDebugger {
+        #[wasm_bindgen(constructor)]
+        pub fn new(json: &str) -> Result<WasmDebugger, JsValue> {
+            super::DebugState::new(json)
+                .map(|inner| WasmDebugger { inner })
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
+        pub fn step(&mut self) -> String {
+            self.inner.step()
+        }
+
+        pub fn continue_run(&mut self) -> String {
+            self.inner.continue_run()
+        }
+
+        pub fn answer(&mut self, raw: &str) -> String {
+            self.inner.answer(raw)
+        }
+
+        pub fn toggle_breakpoint(&mut self, node_id: &str) -> String {
+            self.inner.toggle_breakpoint(node_id)
+        }
+
+        pub fn current(&self) -> String {
+            self.inner.current()
+        }
+
+        pub fn output(&self) -> String {
+            self.inner.output()
+        }
     }
 
     /// A resumable run session. Lives across JS calls; one per Run press.

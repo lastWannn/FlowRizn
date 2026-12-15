@@ -5,6 +5,7 @@
 
 pub mod ast;
 pub mod builtins;
+pub mod debug;
 pub mod errors;
 pub mod evaluator;
 pub mod expression;

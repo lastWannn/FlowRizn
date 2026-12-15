@@ -28,6 +28,10 @@ pub enum FlowRunError {
     Return(String),
     /// Program asked for input but none is available.
     Input(String),
+    /// Internal to the step debugger: execution paused before this statement.
+    /// Never leaves the interpreter: [`Interpreter::run`] converts it into
+    /// [`crate::interpreter::RunOutcome::Paused`].
+    Paused(String),
 }
 
 impl fmt::Display for FlowRunError {
@@ -51,6 +55,7 @@ impl fmt::Display for FlowRunError {
             }
             FlowRunError::Return(m) => write!(f, "Invalid return: {m}"),
             FlowRunError::Input(m) => write!(f, "Input error: {m}"),
+            FlowRunError::Paused(id) => write!(f, "Paused before statement {id}"),
         }
     }
 }

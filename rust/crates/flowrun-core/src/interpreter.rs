@@ -23,6 +23,9 @@ use crate::value::{eval_error, Value};
 pub enum RunOutcome {
     /// The program ran to completion.
     Finished,
+    /// Execution stopped before the statement with this id: a step-debugger
+    /// boundary (`pause_before`) or a breakpoint was hit.
+    Paused { node_id: String },
     /// Execution stopped because `readInput()` needs a value for `name`.
     NeedsInput {
         node_id: String,
@@ -68,6 +71,15 @@ pub struct Interpreter {
     pub events: Vec<StepEvent>,
     /// `main`'s return statement value, when it returns something.
     pub return_value: Option<Value>,
+    /// Number of statement boundaries reached so far.
+    boundaries: u64,
+    /// Stop before entering this boundary (step debugger).
+    pause_before: Option<u64>,
+    /// Breakpoint statement ids; only consulted when `pause_on_breakpoints`.
+    breakpoints: std::collections::BTreeSet<String>,
+    pause_on_breakpoints: bool,
+    /// Boundaries at or below this do not re-pause (continue from a breakpoint).
+    ignore_breakpoints_until: u64,
 }
 
 impl Interpreter {
@@ -82,6 +94,11 @@ impl Interpreter {
             current_program: None,
             events: Vec::new(),
             return_value: None,
+            boundaries: 0,
+            pause_before: None,
+            breakpoints: std::collections::BTreeSet::new(),
+            pause_on_breakpoints: false,
+            ignore_breakpoints_until: 0,
         }
     }
 
@@ -90,6 +107,34 @@ impl Interpreter {
         let mut interpreter = Self::new();
         interpreter.rng = Rng::new(seed);
         interpreter
+    }
+
+    /// Number of statement boundaries reached so far.
+    pub fn boundaries(&self) -> u64 {
+        self.boundaries
+    }
+
+    /// Stop before entering this statement boundary (step debugger).
+    pub fn set_pause(&mut self, boundary: Option<u64>) {
+        self.pause_before = boundary;
+    }
+
+    /// Enable breakpoint pausing; boundaries at or below `ignore_until` are
+    /// skipped so continuing from a breakpoint does not re-pause there.
+    pub fn set_breakpoints(
+        &mut self,
+        ids: std::collections::BTreeSet<String>,
+        enabled: bool,
+        ignore_until: u64,
+    ) {
+        self.breakpoints = ids;
+        self.pause_on_breakpoints = enabled;
+        self.ignore_breakpoints_until = ignore_until;
+    }
+
+    /// Pre-seed an answer for an `Input` statement id (debug replay).
+    pub fn preset_input(&mut self, node_id: String, value: Value) {
+        self.input_answers.insert(node_id, value);
     }
 
     pub fn symbols(&self) -> &SymbolTable {
@@ -106,10 +151,14 @@ impl Interpreter {
         host: &mut H,
     ) -> Result<RunOutcome, FlowRunError> {
         self.steps = 0;
+        self.boundaries = 0;
         self.current_program = Some(program.clone());
         self.register_functions(program)?;
         // `main` has no parameters: an empty scope argument list.
-        self.exec_function(program, &program.main, Vec::new(), host)
+        match self.exec_function(program, &program.main, Vec::new(), host) {
+            Err(FlowRunError::Paused(node_id)) => Ok(RunOutcome::Paused { node_id }),
+            other => other,
+        }
     }
 
     /// Feed the value for the pending `readInput()` and keep going.
@@ -137,9 +186,13 @@ impl Interpreter {
         self.symbols = SymbolTable::new();
         self.events.clear();
         self.return_value = None;
+        self.boundaries = 0;
         self.current_program = Some(program.clone());
         self.register_functions(program)?;
-        self.exec_function(program, &program.main, Vec::new(), host)
+        match self.exec_function(program, &program.main, Vec::new(), host) {
+            Err(FlowRunError::Paused(node_id)) => Ok(RunOutcome::Paused { node_id }),
+            other => other,
+        }
     }
 
     fn register_functions(&mut self, program: &Program) -> Result<(), FlowRunError> {
@@ -198,6 +251,29 @@ impl Interpreter {
         outcome
     }
 
+    /// Stop at this boundary when the debugger asks for it.
+    fn check_pause(&self, node_id: &str) -> Result<(), FlowRunError> {
+        if self.pause_before == Some(self.boundaries) {
+            return Err(FlowRunError::Paused(node_id.to_string()));
+        }
+        if self.pause_on_breakpoints
+            && self.boundaries > self.ignore_breakpoints_until
+            && self.breakpoints.contains(node_id)
+        {
+            return Err(FlowRunError::Paused(node_id.to_string()));
+        }
+        Ok(())
+    }
+
+    /// Loop headers are boundaries on every iteration, the way the Scala
+    /// interpreter calls `waitForContinue` inside `While`/`DoWhile`/`ForLoop`
+    /// evaluation, so stepping through a loop shows the header each round.
+    fn iteration_boundary(&mut self, node_id: &str) -> Result<(), FlowRunError> {
+        self.tick()?;
+        self.boundaries += 1;
+        self.check_pause(node_id)
+    }
+
     /// Execute one statement. `Ok(Some(outcome))` means execution must stop.
     fn exec_statement<H: Host>(
         &mut self,
@@ -213,6 +289,8 @@ impl Interpreter {
         self.tick()?;
         self.events
             .push(StepEvent::BeforeStatement(node_id.clone()));
+        self.boundaries += 1;
+        self.check_pause(&node_id)?;
         let stop = self.exec_statement_body(program, stmt, host)?;
         if stop.is_none() {
             self.events.push(StepEvent::AfterStatement(node_id));
@@ -322,7 +400,7 @@ impl Interpreter {
                 body,
             } => {
                 while self.eval_condition(id, condition)? {
-                    self.tick()?;
+                    self.iteration_boundary(id)?;
                     if let Some(stop) = self.exec_block(program, &body.statements, host)? {
                         return Ok(Some(stop));
                     }
@@ -339,7 +417,7 @@ impl Interpreter {
                 body,
             } => {
                 loop {
-                    self.tick()?;
+                    self.iteration_boundary(id)?;
                     if let Some(stop) = self.exec_block(program, &body.statements, host)? {
                         return Ok(Some(stop));
                     }
@@ -454,7 +532,7 @@ impl Interpreter {
             if !self.eval_condition(id, &condition)? {
                 break;
             }
-            self.tick()?;
+            self.iteration_boundary(id)?;
             if let Some(stop) = self.exec_block(program, &body.statements, host)? {
                 return Ok(Some(stop));
             }
@@ -1068,5 +1146,6 @@ pub fn run_program(program: &Program) -> Result<(String, SymbolTable), FlowRunEr
         RunOutcome::NeedsInput { name, .. } => Err(FlowRunError::Input(format!(
             "Program needs input for '{name}'"
         ))),
+        RunOutcome::Paused { node_id } => Err(FlowRunError::Paused(node_id)),
     }
 }

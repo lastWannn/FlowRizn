@@ -49,6 +49,12 @@ input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var
 #output,#code{flex:1;font-family:var(--mono);font-size:13px;padding:10px;white-space:pre-wrap;word-break:break-word}
 #output .errline{color:var(--err)}
 #output .infoline{color:var(--dim)}
+#output .pauseline{color:var(--acc)}
+.stmt .row{position:relative}
+.bp{width:11px;height:11px;border-radius:50%;border:2px solid var(--line);cursor:pointer;flex:0 0 auto;align-self:center;margin-right:2px}
+.bp.on{background:#ef4444;border-color:#ef4444}
+.row.paused{outline:2px solid var(--acc);outline-offset:-2px;border-radius:6px}
+.row.paused .tag{box-shadow:0 0 0 2px var(--acc)}
 .inputrow{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel)}
 .inputrow input{flex:1}
 #stmtmodal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
@@ -75,6 +81,8 @@ input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var
   <select id="langsel"></select>
   <button id="btn-gen">Lihat Kode</button>
   <button id="btn-run" class="primary">▶ Jalankan</button>
+  <button id="btn-step" title="Jalankan satu pernyataan">⏭ Langkah</button>
+  <button id="btn-debug" title="Jalankan sampai breakpoint">🐞 Lanjut</button>
 </div>
 <div id="main">
   <div class="col">
@@ -110,7 +118,7 @@ input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var
 
 <script type="module">
 window.__mod = 'started';
-import initWasm, { WasmRunner, render_dot, generate_code, function_names, normalise, languages } from '/wasm/flowrun_wasm.js';
+import initWasm, { WasmRunner, WasmDebugger, render_dot, generate_code, function_names, normalise, languages } from '/wasm/flowrun_wasm.js';
 window.__mod = 'linked';
 
 const $ = s => document.querySelector(s);
@@ -183,6 +191,11 @@ function renderStmts(list, path = [], depth = 0){
     const myPath = [...path, {index:i}];
     if (JSON.stringify(myPath) === JSON.stringify(selectedPath)) el.classList.add('selected');
     const row = document.createElement('div'); row.className = 'row';
+    if (s.id && s.id === dbgCurrent) row.classList.add('paused');
+    if (s.id) row.dataset.sid = s.id;
+    const bp = document.createElement('span'); bp.className = 'bp' + (s.id && bpSet.has(s.id) ? ' on' : '');
+    bp.title = 'Breakpoint';
+    bp.onclick = e => { e.stopPropagation(); toggleBp(s.id); };
     row.innerHTML = `<span class="tag t-${t}">${t.toUpperCase()}</span><span class="body-text"></span>`;
     row.querySelector('.body-text').textContent = stmtText(s);
     const ops = document.createElement('div'); ops.className = 'ops';
@@ -195,6 +208,7 @@ function renderStmts(list, path = [], depth = 0){
       mk('✕','Hapus',()=>delStmt(myPath)),
     );
     row.append(ops);
+    row.prepend(bp);
     row.onclick = () => { selectedPath = myPath; renderAll(); };
     el.append(row);
     if (t==='If') {
@@ -233,6 +247,10 @@ function renderAll(){
   $('#fnTitle').textContent = curFn().name + '()';
   const sc = $('#stmts'); sc.innerHTML = '';
   sc.append(renderStmts(curFn().statements));
+  if (dbgCurrent) {
+    const el = sc.querySelector(`[data-sid="${dbgCurrent}"]`);
+    if (el) el.scrollIntoView({block:'center'});
+  }
   scheduleDiagram();
 }
 
@@ -302,8 +320,92 @@ async function pump(status){
 }
 $('#btn-run').onclick = doRun;
 
+/* ---------- step debugger (Run Step By Step + breakpoints) ---------- */
+let dbg = null;
+let dbgCurrent = null;
+let bpSet = new Set();
+
+function toggleBp(id){
+  if (!id) return;
+  if (bpSet.has(id)) bpSet.delete(id); else bpSet.add(id);
+  if (dbg) dbg.toggle_breakpoint(id);
+  renderAll();
+}
+function findStmtById(id, list){
+  for (const s of (list || curFn().statements)){
+    if (s.id === id) return s;
+    for (const k of ['trueBlock','falseBlock','body']) {
+      if (s[k]) { const r = findStmtById(id, s[k].statements); if (r) return r; }
+    }
+  }
+  return null;
+}
+function stmtLabel(id){
+  const s = findStmtById(id);
+  return s ? stmtText(s) : id;
+}
+function ensureDebugger(){
+  if (!wasmReady){ toast('WASM belum siap'); return null; }
+  if (!dbg){
+    dbg = new WasmDebugger(JSON.stringify(program));
+    for (const id of bpSet) dbg.toggle_breakpoint(id);
+    dbgCurrent = null;
+  }
+  return dbg;
+}
+function showDebugOutput(status){
+  const out = $('#output'); out.innerHTML = '';
+  if (status.output){
+    const pre = document.createElement('div'); pre.textContent = status.output; out.append(pre);
+  }
+  return out;
+}
+async function handleDebugStatus(status){
+  dbgCurrent = status.nodeId || null;
+  switchTab('output');
+  const out = showDebugOutput(status);
+  if (status.status === 'paused'){
+    const line = document.createElement('div'); line.className = 'pauseline';
+    line.textContent = '[berhenti sebelum] ' + stmtLabel(status.nodeId);
+    out.append(line);
+    renderAll();
+    return;
+  }
+  if (status.status === 'needs_input'){
+    const line = document.createElement('div'); line.className = 'infoline';
+    line.textContent = '[menunggu input] ' + status.name;
+    out.append(line);
+    renderAll();
+    $('#inrow').style.display = 'flex';
+    $('#inval').placeholder = status.prompt ? `${status.name}: ${status.prompt}` : status.name;
+    $('#inval').focus();
+    const val = await new Promise(res=>{ $('#inok').onclick=()=>res($('#inval').value); $('#inval').onkeydown=e=>{if(e.key==='Enter')res($('#inval').value);}; });
+    $('#inrow').style.display = 'none'; $('#inval').value = '';
+    await handleDebugStatus(JSON.parse(dbg.answer(val)));
+    return;
+  }
+  if (status.status === 'finished'){
+    const info = document.createElement('div'); info.className='infoline'; info.textContent='[selesai]'; out.append(info);
+    $('#inrow').style.display='none'; dbg = null; dbgCurrent = null; renderAll();
+    return;
+  }
+  if (status.status === 'error'){
+    const err = document.createElement('div'); err.className='errline'; err.textContent='[error] ' + (status.prompt || ''); out.append(err);
+    $('#inrow').style.display='none'; dbg = null; dbgCurrent = null; renderAll();
+  }
+}
+$('#btn-step').onclick = async ()=>{
+  const d = ensureDebugger(); if (!d) return;
+  await handleDebugStatus(JSON.parse(d.step()));
+};
+$('#btn-debug').onclick = async ()=>{
+  const d = ensureDebugger(); if (!d) return;
+  await handleDebugStatus(JSON.parse(d.continue_run()));
+};
+
 /* ---------- editing ---------- */
 function touch(){
+  dbg = null; dbgCurrent = null;   // the session replays a fixed program copy
   program.revision = (program.revision||0) + 1;
   try { program = JSON.parse(normalise(JSON.stringify(program))); } catch(e){ /* validation error shown on run */ }
   localStorage.setItem('flowrun-wasm-program', JSON.stringify(program));

@@ -2,6 +2,21 @@
 /* eslint-disable */
 
 /**
+ * A step-debugging session with breakpoints.
+ */
+export class WasmDebugger {
+    free(): void;
+    [Symbol.dispose](): void;
+    answer(raw: string): string;
+    continue_run(): string;
+    current(): string;
+    constructor(json: string);
+    output(): string;
+    step(): string;
+    toggle_breakpoint(node_id: string): string;
+}
+
+/**
  * A resumable run session. Lives across JS calls; one per Run press.
  */
 export class WasmRunner {
@@ -29,6 +44,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_wasmdebugger_free: (a: number, b: number) => void;
     readonly __wbg_wasmrunner_free: (a: number, b: number) => void;
     readonly function_names: (a: number, b: number) => [number, number, number, number];
     readonly generate_code: (a: number, b: number, c: number, d: number) => [number, number, number, number];
@@ -36,6 +52,13 @@ export interface InitOutput {
     readonly normalise: (a: number, b: number) => [number, number, number, number];
     readonly program_summary: (a: number, b: number) => [number, number, number, number];
     readonly render_dot: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly wasmdebugger_answer: (a: number, b: number, c: number) => [number, number];
+    readonly wasmdebugger_continue_run: (a: number) => [number, number];
+    readonly wasmdebugger_current: (a: number) => [number, number];
+    readonly wasmdebugger_new: (a: number, b: number) => [number, number, number];
+    readonly wasmdebugger_output: (a: number) => [number, number];
+    readonly wasmdebugger_step: (a: number) => [number, number];
+    readonly wasmdebugger_toggle_breakpoint: (a: number, b: number, c: number) => [number, number];
     readonly wasmrunner_new: (a: number, b: number) => [number, number, number];
     readonly wasmrunner_output: (a: number) => [number, number];
     readonly wasmrunner_resume: (a: number, b: number, c: number) => [number, number];
