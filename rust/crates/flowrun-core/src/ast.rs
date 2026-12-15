@@ -44,6 +44,30 @@ impl ExpressionType {
         }
     }
 
+    /// The JSON spelling: the Scala enum case name (`"IntegerArray"`).
+    ///
+    /// The editor writes case names, so this is what serialization must produce;
+    /// [`ExpressionType::as_str`] stays the human/Graphviz spelling (`"Integer[]"`).
+    pub fn json_name(self) -> &'static str {
+        match self {
+            ExpressionType::Void => "Void",
+            ExpressionType::Integer => "Integer",
+            ExpressionType::Real => "Real",
+            ExpressionType::String => "String",
+            ExpressionType::Boolean => "Boolean",
+            ExpressionType::IntegerArray => "IntegerArray",
+            ExpressionType::RealArray => "RealArray",
+            ExpressionType::StringArray => "StringArray",
+            ExpressionType::BooleanArray => "BooleanArray",
+            ExpressionType::IntegerMatrix => "IntegerMatrix",
+            ExpressionType::RealMatrix => "RealMatrix",
+            ExpressionType::StringMatrix => "StringMatrix",
+            ExpressionType::BooleanMatrix => "BooleanMatrix",
+        }
+    }
+
+    /// Accept both spellings: editor exports use the case name, hand-written and
+    /// older files use the bracket form.
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "Void" => ExpressionType::Void,
@@ -51,14 +75,14 @@ impl ExpressionType {
             "Real" => ExpressionType::Real,
             "String" => ExpressionType::String,
             "Boolean" => ExpressionType::Boolean,
-            "Integer[]" => ExpressionType::IntegerArray,
-            "Real[]" => ExpressionType::RealArray,
-            "String[]" => ExpressionType::StringArray,
-            "Boolean[]" => ExpressionType::BooleanArray,
-            "Integer[][]" => ExpressionType::IntegerMatrix,
-            "Real[][]" => ExpressionType::RealMatrix,
-            "String[][]" => ExpressionType::StringMatrix,
-            "Boolean[][]" => ExpressionType::BooleanMatrix,
+            "IntegerArray" | "Integer[]" => ExpressionType::IntegerArray,
+            "RealArray" | "Real[]" => ExpressionType::RealArray,
+            "StringArray" | "String[]" => ExpressionType::StringArray,
+            "BooleanArray" | "Boolean[]" => ExpressionType::BooleanArray,
+            "IntegerMatrix" | "Integer[][]" => ExpressionType::IntegerMatrix,
+            "RealMatrix" | "Real[][]" => ExpressionType::RealMatrix,
+            "StringMatrix" | "String[][]" => ExpressionType::StringMatrix,
+            "BooleanMatrix" | "Boolean[][]" => ExpressionType::BooleanMatrix,
             _ => return None,
         })
     }
@@ -97,7 +121,7 @@ impl ExpressionType {
 
 impl Serialize for ExpressionType {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(self.as_str())
+        s.serialize_str(self.json_name())
     }
 }
 
@@ -419,5 +443,26 @@ impl Statement {
             _ => {}
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod type_names {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn editor_case_names_round_trip() {
+        // The editor exports `"IntegerArray"`; older files may use `"Integer[]"`.
+        for raw in ["IntegerArray", "Integer[]"] {
+            let t: ExpressionType = serde_json::from_value(json!(raw)).expect("parses");
+            assert_eq!(t, ExpressionType::IntegerArray);
+            let back = serde_json::to_value(t).expect("serialises");
+            assert_eq!(back, json!("IntegerArray"));
+        }
+        let matrix: ExpressionType =
+            serde_json::from_value(json!("BooleanMatrix")).expect("parses");
+        assert_eq!(matrix, ExpressionType::BooleanMatrix);
+        assert_eq!(matrix.as_str(), "Boolean[][]");
     }
 }

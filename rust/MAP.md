@@ -19,9 +19,9 @@ Replace the Scala/Scala.js FlowRun runtime and editor incrementally with a Rust/
 | U2: expression lexer/parser | done | Hermes | `rust/crates/flowrun-core/` | 19 parser tests: precedence, strings, arrays, matrices, booleans, builtins, nesting guard |
 | U3: interpreter values and scalar statements | done | Hermes | `rust/crates/flowrun-core/` | value/promotion/error-wording tests + scalar statement suite in `tests/interpreter.rs` |
 | U4: control flow, functions, arrays and matrices | done | Hermes | `rust/crates/flowrun-core/` | 10 `.flowrun` behaviour tests: loops, early return, recursion, arrays/matrices, sequential input, error paths |
-| U5: stable diagram graph model | claimed | Hermes, current session | `rust/crates/flowrun-layout/` | Rust unit tests; fixture graph checks |
+| U5: stable diagram graph model | done | Hermes | `rust/crates/flowrun-layout/` | `diagram()` graph + `dot::generate` port of `formatgen`; 10 geometry/insertion-target tests over the fixture and a 85-node sort project |
 | U6: incremental layout and viewport renderer | open | — | `rust/crates/flowrun-layout/`, future web UI | interaction benchmark versus Graphviz |
-| U7: WASM browser API | claimed | Hermes, current session | `rust/crates/flowrun-wasm/` | native tests + `wasm32` build |
+| U7: WASM browser API | claimed | Hermes | `rust/crates/flowrun-wasm/` | native tests + `wasm32` build; `render_dot` exported, browser smoke test still missing |
 | U8: Rust editor UI and project import/export | open | — | future `rust/web/` | load/edit/save existing fixture |
 
 ## Open questions

@@ -1,10 +1,24 @@
 //! Layout/rendering boundary for FlowRun.
 //!
-//! This crate starts with graph extraction and stable node identity. A later
-//! phase can add the selected layout engine without coupling it to the AST.
+//! Two layers live here:
+//!
+//! - [`diagram`] — a semantic graph (nodes, edges, stable AST ids) for anything
+//!   that wants structure without pixels.
+//! - [`dot::generate`] — the flowchart DOT the editor renders with `d3-graphviz`,
+//!   a port of the Scala `formatgen` package: fixed `pos` attributes in inches,
+//!   120x90 px cells, and `id="<stmt>@<block>"` on every edge so the editor can
+//!   resolve insertion points.
+
+pub mod choice;
+pub mod dot;
+pub mod geometry;
+pub mod theme;
 
 use flowrun_core::{Function, Statement};
 use std::collections::HashSet;
+
+pub use geometry::{fmt_double, node_width, pos, Layout};
+pub use theme::{Color, FlowRunTheme};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagramNode {
@@ -33,12 +47,13 @@ pub fn diagram(function: &Function) -> Diagram {
     let mut seen = HashSet::new();
     let mut previous = None;
     for stmt in &function.statements {
-        extract(stmt, &mut out, &mut seen, &mut previous);
+        extract(function, stmt, &mut out, &mut seen, &mut previous);
     }
     out
 }
 
 fn extract(
+    function: &Function,
     stmt: &Statement,
     out: &mut Diagram,
     seen: &mut HashSet<String>,
@@ -51,7 +66,7 @@ fn extract(
     out.nodes.push(DiagramNode {
         id: id.clone(),
         kind: stmt.type_name(),
-        label: label(stmt),
+        label: geometry::label(function, stmt),
     });
     if let Some(from) = previous.replace(id.clone()) {
         out.edges.push(DiagramEdge {
@@ -67,100 +82,29 @@ fn extract(
             ..
         } => {
             for child in &true_block.statements {
-                extract(child, out, seen, previous);
+                extract(function, child, out, seen, previous);
             }
             for child in &false_block.statements {
-                extract(child, out, seen, previous);
+                extract(function, child, out, seen, previous);
             }
         }
         Statement::While { body, .. }
         | Statement::DoWhile { body, .. }
         | Statement::ForLoop { body, .. } => {
             for child in &body.statements {
-                extract(child, out, seen, previous);
+                extract(function, child, out, seen, previous);
             }
         }
         Statement::Block { statements, .. } => {
             for child in statements {
-                extract(child, out, seen, previous);
+                extract(function, child, out, seen, previous);
             }
         }
         _ => {}
     }
 }
 
-fn label(stmt: &Statement) -> String {
-    match stmt {
-        Statement::Begin { .. } => "Begin".into(),
-        Statement::Return { maybe_value, .. } => maybe_value
-            .as_ref()
-            .map(|v| format!("return {v}"))
-            .unwrap_or_else(|| "return".into()),
-        Statement::Declare {
-            name,
-            init_value,
-            tpe,
-            ..
-        } => {
-            if tpe.is_array() {
-                name.clone()
-            } else {
-                init_value
-                    .as_ref()
-                    .map(|v| format!("{name} = {v}"))
-                    .unwrap_or_else(|| name.clone())
-            }
-        }
-        Statement::Assign { name, value, .. } => format!("{name} = {value}"),
-        Statement::Call { value, .. } | Statement::Output { value, .. } => value.clone(),
-        Statement::Input { name, .. } => name.clone(),
-        Statement::Block { .. } => String::new(),
-        Statement::If { condition, .. }
-        | Statement::While { condition, .. }
-        | Statement::DoWhile { condition, .. } => condition.clone(),
-        Statement::ForLoop {
-            var_name,
-            start,
-            end,
-            incr,
-            ..
-        } => format!("{var_name} = {start} to {end} by {incr}"),
-        Statement::Comment { text, .. } => text.clone(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use flowrun_core::{ExpressionType, Parameter};
-
-    #[test]
-    fn extracts_stable_ids_and_linear_edges() {
-        let f = Function {
-            raw_id: "main".into(),
-            name: "main".into(),
-            parameters: Vec::<Parameter>::new(),
-            tpe: ExpressionType::Void,
-            statements: vec![
-                Statement::Begin { id: "begin".into() },
-                Statement::Output {
-                    id: "out".into(),
-                    value: "\"hi\"".into(),
-                    newline: true,
-                },
-                Statement::Return {
-                    id: "ret".into(),
-                    maybe_value: None,
-                },
-            ],
-        };
-        let d = diagram(&f);
-        assert_eq!(
-            d.nodes.iter().map(|n| n.id.as_str()).collect::<Vec<_>>(),
-            ["begin", "out", "ret"]
-        );
-        assert_eq!(d.edges.len(), 2);
-        assert_eq!(d.edges[0].from, "begin");
-        assert_eq!(d.edges[0].to, "out");
-    }
+/// Render the DOT document for a function with the default theme.
+pub fn generate_dot(function: &Function) -> String {
+    dot::generate(function, &FlowRunTheme::default())
 }

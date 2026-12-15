@@ -1,8 +1,11 @@
 # Handoff
 
-Current wave: foundation, U1–U4 landed.
+Current wave: foundation, U1–U5 landed; U7 exports the renderer.
 
-Claimed units: U1 `.flowrun` AST/JSON compatibility, U5 stable diagram graph model, U7 WASM API.
+Claimed units: U1 `.flowrun` AST/JSON compatibility, U5 stable diagram graph model,
+U7 WASM API. U5 is now done: `flowrun-layout` emits the same DOT the Scala editor
+renders, so the geometry (and therefore every edge's edit target) is testable
+without a browser.
 
 ## Last verified state (this session)
 
@@ -33,7 +36,10 @@ wave, then the U4 behaviour suite that hardened it.
   `RunOutcome::NeedsInput` + `Interpreter::resume_with_input`, which replays
   `main` from the top with answers memoised (the Scala editor's `readInput()`
   semantics).
-- `flowrun-layout` — topology extraction with stable AST ids (U5).
+- `flowrun-layout` — topology extraction with stable AST ids, plus the DOT
+  generator ported from `formatgen` (`geometry`, `choice`, `theme`, `dot`):
+  fixed `pos` cells, compact choice lanes/forks, `id="<stmt>@<block>"` on every
+  edge. `dot::generate` is what the editor will feed to `d3-graphviz`.
 - `flowrun-wasm` — `program_summary`/`normalise` over plain `String` APIs with a
   `#[cfg(target_arch = "wasm32")]` wrapper (U7).
 
@@ -56,13 +62,35 @@ wave, then the U4 behaviour suite that hardened it.
   already printed. `Interpreter` now suppresses Output until the resumed Input
   statement is reached.
 
+## U5 acceptance evidence (this wave)
+
+```
+cargo test --workspace     # 49 + 10 + 10 + 10 + 4 passed, 0 failed
+cargo clippy --workspace --all-targets -- -D warnings   # clean
+neato -n2 -Tplain <fixture dot>   # 13 nodes, main column centred,
+                                  # loop body offset +1.25in, no overlaps
+neato -n2 -Tplain <sort project>  # 85 nodes, 9 columns, 0 overlaps
+```
+
+`rust/crates/flowrun-layout/examples/dump_dot.rs` renders any `.flowrun` file to
+DOT (`cargo run -p flowrun-layout --example dump_dot -- file.flowrun`), which is
+how the two renders above were produced.
+
+## Bugs this wave caught (keep these fixed)
+
+- `.flowrun` files exported by the editor spell array types as the Scala enum case
+  (`"IntegerArray"`), not `"Integer[]"`. `ExpressionType` now parses both and
+  serialises the case name, so a real project (Bubble/Selection sort) loads.
+- Graphviz reads `pos` in inches in the browser but the `neato` CLI treats it as
+  points; a CLI preview needs `x*72` or it renders as an unreadable sliver. Never
+  "fix" the emitted DOT to make the CLI happy.
+
 ## Next unit
 
-U5 is claimed but only topology extraction exists: add diagram graph tests over
-the fixture (node ids, edge order, nested blocks) to make it provable. U6
-(incremental layout and viewport rendering) stays blocked until a renderer
-decision in `MAP.md` open questions is made. U7 needs a browser smoke test of
-the wasm exports (native tests already cover the same functions).
+U7 needs a browser smoke test of the wasm exports (`render_dot`,
+`program_summary`, `normalise`, `function_names`; native tests already cover the
+same functions). U6 (incremental layout and viewport rendering) stays blocked
+until a renderer decision in `MAP.md` open questions is made.
 
 Do not begin UI replacement before U6 and U7 have their own acceptance evidence.
 
