@@ -36,7 +36,109 @@
 
         .flowrun-program-name {
             min-width: 8ch;
-            max-width: 14ch;
+            max-width: 22ch;
+        }
+
+        /* Full-bleed viewport workspace: eliminate wasted outer margins & expand cards */
+        html,
+        body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            height: 100%;
+            box-sizing: border-box;
+        }
+
+        body {
+            padding: 6px !important;
+            background-color: #8de4ff3b;
+        }
+
+        .flowrun-instance .flowrun--panel {
+            padding: 0.5rem;
+            margin-bottom: 6px;
+        }
+
+        .flowrun-instance .flowrun-gen-code {
+            padding: 1.9rem 0.4rem 0.4rem 0.4rem;
+        }
+
+        .flowrun-btn-clear-output {
+            top: 0.5rem;
+            right: 0.5rem;
+        }
+
+        .flowrun-gen-code-btns {
+            top: 4px;
+            right: 0.5rem;
+        }
+
+        .flowrun-diagram {
+            max-height: none;
+            gap: 0.35rem;
+            grid-template-rows: 1.9rem 1.9rem minmax(0, 1fr);
+        }
+
+        .flowrun-debug-vars {
+            right: 0.65rem;
+            bottom: 0.65rem;
+        }
+
+        @media screen and (min-width: 600px) {
+            body {
+                height: 100dvh !important;
+                overflow: hidden;
+            }
+
+            .flowrun-instance {
+                width: 100% !important;
+                height: 100% !important;
+                min-height: 0;
+                gap: 6px;
+                grid-template-columns: minmax(150px, 13%) minmax(0, 1fr) minmax(270px, 29%);
+                grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+            }
+
+            .flowrun-instance > .flowrun--panel {
+                margin-bottom: 0;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            .flowrun-instance.flowrun-layout-f-d-o {
+                grid-template-columns: minmax(150px, 13%) minmax(0, 1fr) minmax(250px, 27%);
+                grid-template-rows: minmax(0, 1fr);
+            }
+
+            .flowrun-instance.flowrun-layout-f-d_o {
+                grid-template-columns: minmax(150px, 15%) minmax(0, 1fr);
+                grid-template-rows: minmax(0, 3.2fr) minmax(110px, 1fr);
+            }
+
+            .flowrun-instance.flowrun-layout-d-o_c {
+                grid-template-columns: minmax(0, 1fr) minmax(270px, 31%);
+                grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+                grid-template-areas:
+                    "flowrun-diagram  flowrun-output"
+                    "flowrun-diagram  flowrun-gen-code";
+            }
+
+            .flowrun-instance.flowrun-layout-d-o {
+                grid-template-columns: minmax(0, 1fr) minmax(250px, 28%);
+                grid-template-rows: minmax(0, 1fr);
+            }
+
+            .flowrun-instance.flowrun-layout-d_o {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 3.3fr) minmax(120px, 1fr);
+            }
+        }
+
+        @media screen and (min-width: 1000px) {
+            .flowrun-diagram {
+                grid-template-rows: 1.9rem minmax(0, 1fr);
+            }
         }
 
         /* Fallback dialog only when navigator.clipboard is unavailable on HTTP */
@@ -641,7 +743,11 @@
                 el.drawArea.innerHTML = `<pre style="color:#d43627;padding:1rem">${String(e)}</pre>`;
                 return;
             }
-            getGraphviz()
+            const g = getGraphviz();
+            const w = el.drawArea.clientWidth;
+            const h = el.drawArea.clientHeight;
+            if (w > 0 && h > 0) g.width(w).height(h);
+            g.fit(true)
                 .engine('neato')
                 .renderDot(dot, () => {
                     clearSelected();
@@ -1699,21 +1805,28 @@
             };
             el.closeConfigButton.onclick = () => el.configDialog.close();
 
-            const wireConfigCheckbox = (checkbox, key, refreshStmt) => {
+            const wireConfigCheckbox = (checkbox, key, refreshStmt, refitDiagram) => {
                 checkbox.oninput = () => {
                     const snap = snapshot();
                     program.config[key] = checkbox.checked;
                     commitChange(snap);
                     updateLayout();
+                    if (refitDiagram) scheduleDiagram();
                     if (refreshStmt && selectedStmtId) editStatement(selectedStmtId);
                 };
             };
-            wireConfigCheckbox(el.showFunctionsCheckbox, 'showFunctions', false);
-            wireConfigCheckbox(el.showCodeCheckbox, 'showGenCode', false);
-            wireConfigCheckbox(el.showDebugVarsCheckbox, 'showDebugVars', false);
-            wireConfigCheckbox(el.showIoBtnsCheckbox, 'showIoBtns', false);
-            wireConfigCheckbox(el.useInputPromptCheckbox, 'useInputPrompt', true);
-            wireConfigCheckbox(el.echoEnteredValueCheckbox, 'echoEnteredValue', false);
+            wireConfigCheckbox(el.showFunctionsCheckbox, 'showFunctions', false, true);
+            wireConfigCheckbox(el.showCodeCheckbox, 'showGenCode', false, true);
+            wireConfigCheckbox(el.showDebugVarsCheckbox, 'showDebugVars', false, false);
+            wireConfigCheckbox(el.showIoBtnsCheckbox, 'showIoBtns', false, false);
+            wireConfigCheckbox(el.useInputPromptCheckbox, 'useInputPrompt', true, false);
+            wireConfigCheckbox(el.echoEnteredValueCheckbox, 'echoEnteredValue', false, false);
+
+            let resizeTimer = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(loadCurrentFunction, 120);
+            });
 
             // Zoom reset & clear output
             el.zoomResetButton.onclick = () => { if (gv) gv.resetZoom(); };
