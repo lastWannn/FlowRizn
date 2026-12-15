@@ -3,6 +3,7 @@
 export const memory: WebAssembly.Memory;
 export const __wbg_wasmdebugger_free: (a: number, b: number) => void;
 export const __wbg_wasmrunner_free: (a: number, b: number) => void;
+export const check_expr: (a: number, b: number) => [number, number, number, number];
 export const function_names: (a: number, b: number) => [number, number, number, number];
 export const generate_code: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const languages: () => [number, number];

@@ -10,35 +10,27 @@
 <link href="../flowrun.css" rel="stylesheet" type="text/css">
 <link href="../main.css" rel="stylesheet" type="text/css">
 <style>
-  /* halaman */
   html,body{margin:0;padding:0;background:#fff}
   .flowrun-instance{padding:0.5rem;min-height:96vh}
-  /* modal edit statement & fungsi */
+  /* fallback clipboard dialog only — invisible unless the clipboard API fails */
   #stmtmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:80}
   #stmtmodal.open{display:flex}
-  #stmtmodal .card{background:var(--flowrun-bg-color,#fff);border:1px solid #dbe7ea;border-radius:8px;padding:16px 20px;width:430px;max-height:85vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.25);font-family:var(--flowrun-font-monospace,monospace)}
-  #stmtmodal h4{margin:0 0 10px;font-size:15px;color:var(--flowrun-font-color,#111)}
-  #stmtmodal label{display:block;font-size:12px;color:#667;margin:8px 0 3px}
-  #stmtmodal input[type=text],#stmtmodal select,#stmtmodal textarea{width:100%;font-family:var(--flowrun-font-monospace,monospace);border:1px solid #cddde2;border-radius:4px;padding:4px 6px;font-size:13px;background:#fff;color:#111}
-  #stmtmodal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
-  #stmtmodal button{border:1px solid #cddde2;background:#f6fbfb;border-radius:4px;padding:5px 12px;cursor:pointer;font-size:13px}
-  #stmtmodal button.primary{background:var(--flowrun-green,#258139);border-color:var(--flowrun-green,#258139);color:#fff}
-  /* breakpoint visual di node */
-  .node.flowrun--breakpoint polygon,.node.flowrun--breakpoint ellipse,.node.flowrun--breakpoint path{stroke:#b91c1c !important;stroke-width:2.5 !important}
-  .node.flowrun--breakpoint text{fill:#b91c1c !important;font-weight:bold}
-  /* baris input runtime */
-  .flowrun-user-inputs{display:flex;gap:6px;padding:6px 0}
-  .flowrun-user-inputs input{flex:1;border:1px solid #cddde2;border-radius:4px;padding:4px 6px;font-family:var(--flowrun-font-monospace,monospace)}
-  .flowrun-user-inputs button{border:none;background:none;cursor:pointer;color:var(--flowrun-green,#258139);display:flex;align-items:center}
-  /* textarea sementara untuk copy/paste source */
+  #stmtmodal .card{background:#fff;border:1px solid #dbe7ea;border-radius:8px;padding:16px 20px;width:430px;font-family:var(--flowrun-font-monospace,monospace)}
+  #stmtmodal textarea{width:100%;min-height:140px;font-family:var(--flowrun-font-monospace,monospace);font-size:12px}
+  #stmtmodal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+  #stmtmodal button{border:1px solid #cddde2;background:#f6fbfb;border-radius:4px;padding:5px 12px;cursor:pointer}
+  /* statement inputs sit in the output panel's statement slot, like upstream */
+  .flowrun-stmt-inputs input,.flowrun-stmt-inputs select{border:1px solid #cddde2;border-radius:3px;padding:2px 4px;font-family:var(--flowrun-font-monospace,monospace);font-size:13px}
+  .flowrun-stmt-inputs span{color:#333}
+  .flowrun-param-inputs{margin:2px 0}
   #passtext{width:100%;min-height:140px;font-family:var(--flowrun-font-monospace,monospace);font-size:12px}
 </style>
 </head>
 <body>
 <div class="flowrun-instance flowrun-layout-d-o"></div>
 <div id="stmtmodal"><div class="card" id="mcard"></div></div>
+<input type="file" id="fileinp" accept=".flowrun,.json" style="display:none">
 
-<!-- markup editor asli FlowRun (dari docs/_layouts/demo.html) -->
 <template id="flowrun-template">
         <div class="flowrun-functions-list flowrun--panel">
             <div class="flowrun-fun-chooser"></div>
@@ -151,50 +143,44 @@
             </div>
         </dialog>
     
-<div id="toastroot"></div>
-<input type="file" id="fileinp" accept=".flowrun,.json" style="display:none">
 </template>
-
 <script src="../vendor/d3.min.js"></script>
 <script src="../vendor/graphviz.umd.js"></script>
 <script src="../vendor/d3-graphviz.min.js"></script>
 <script src="../vendor/toastify-js.js"></script>
 
 <script type="module">
-import initWasm, { WasmRunner, WasmDebugger, render_dot, generate_code, function_names, normalise, languages } from './flowrun_wasm.js';
+import initWasm, { WasmRunner, WasmDebugger, render_dot, generate_code, normalise, languages, check_expr } from './flowrun_wasm.js';
 
-/* ---------- state ---------- */
+/* ================= state ================= */
 const $ = s => document.querySelector(s);
 let program = null;
 let wasmReady = false;
-let runner = null;        // WasmRunner (run normal)
-let dbg = null;           // WasmDebugger
-let dbgCurrent = null;    // node id where the debugger paused
+let runner = null, dbg = null;
+let dbgCurrent = null;
 let bpSet = new Set();
-let bpArmed = false;      // "breakpoint" toolbar mode: next node click toggles
 let copiedStmt = null;
 let selectedStmtId = null;
-let history = [];         // undo snapshots (JSON strings), newest at [0]
-let future = [];
+let viewFun = 'main';
+let history = [], future = [];
 const HISTORY_LIMIT = 100;
+let pendingSnapshot = null;      // one undo entry per editing session
+let startedAt = null;
 
 const uid = () => 'id_' + [...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
 function reid(x){
   if (Array.isArray(x)) return x.forEach(reid);
-  if (x && typeof x==='object'){
-    if (typeof x.id==='string' && x.id.startsWith('id_')) x.id = uid();
-    for (const k of Object.values(x)) reid(k);
+  if (x && typeof x === 'object'){
+    if (typeof x.id === 'string' && x.id.startsWith('id_')) x.id = uid();
+    for (const v of Object.values(x)) reid(v);
   }
 }
 const FUNS = () => [program.main, ...program.functions];
-const FUN = rawId => FUNS().find(f=>f.rawId===rawId) || program.main;
-let viewFun = 'main';
+const FUN = rawId => FUNS().find(f => f.rawId === rawId) || program.main;
 
-/* default: sample fibonacci, like flowrun.org's first load */
 function defaultProgram(){
-  return JSON.parse(`{
-   "id": "id_default", "functions": [], "name": "Fibonacci 10", "version": "0.3", "revision": 1,
-   "main": {"rawId": "main", "tpe": "Void", "name": "main", "parameters": [], "statements": [
+  return JSON.parse(`{"id":"id_default","functions":[],"name":"Fibonacci 10","version":"0.3","revision":1,
+   "main":{"rawId":"main","tpe":"Void","name":"main","parameters":[],"statements":[
      {"@type":"Begin","id":"id_begin"},
      {"@type":"Declare","id":"id_n","name":"n","tpe":"Integer","initValue":"10","lengthValue":-1,"lengthValue1":"","lengthValue2":""},
      {"@type":"Declare","id":"id_a","name":"a","tpe":"Integer","initValue":"0","lengthValue":-1,"lengthValue1":"","lengthValue2":""},
@@ -207,19 +193,14 @@ function defaultProgram(){
         {"@type":"Assign","id":"id_av","name":"a","value":"b"},
         {"@type":"Assign","id":"id_bv","name":"b","value":"next"}]}},
      {"@type":"Return","id":"id_ret","maybeValue":null}]},
-   "config": {"lang":"java","showFunctions":false,"showGenCode":false,"showDebugVars":false,"showIoBtns":true,"useInputPrompt":false,"echoEnteredValue":false}
- }`);
+   "config":{"lang":"java","showFunctions":false,"showGenCode":false,"showDebugVars":false,"showIoBtns":true,"useInputPrompt":false,"echoEnteredValue":false}}`);
 }
 function loadProgram(){
-  try {
-    const raw = localStorage.getItem('flowrun-wasm-program');
-    if (raw) { program = JSON.parse(raw); return; }
-  } catch(e){}
+  try { const raw = localStorage.getItem('flowrun-wasm-program'); if (raw){ program = JSON.parse(raw); return; } } catch(e){}
   program = defaultProgram();
 }
 function persist(){ try { localStorage.setItem('flowrun-wasm-program', JSON.stringify(program)); } catch(e){} }
 
-/* statement factories */
 const S = {
   Begin:()=>({['@type']:'Begin',id:uid()}),
   Declare:()=>({['@type']:'Declare',id:uid(),name:'x',tpe:'Integer',initValue:'0',lengthValue:-1,lengthValue1:'',lengthValue2:''}),
@@ -235,7 +216,7 @@ const S = {
   Return:()=>({['@type']:'Return',id:uid(),maybeValue:null}),
 };
 
-/* find a statement anywhere in the program by id */
+/* ================= model helpers ================= */
 function eachStmt(fn, list){
   for (const s of (list || [])){
     fn(s);
@@ -248,40 +229,71 @@ function findStmt(id){
   return out;
 }
 function findLocation(id, rawFunId){
-  const f = FUN(rawFunId);
   let out = null;
-  const walk = (list) => {
-    list.forEach((s, i) => {
-      if (s.id === id) out = {list, index:i};
-      for (const k of ['trueBlock','falseBlock','body']) if (s[k]) walk(s[k].statements);
-    });
-  };
-  walk(f.statements);
+  const walk = (list) => list.forEach((s, i) => {
+    if (s.id === id) out = {list, index: i};
+    for (const k of ['trueBlock','falseBlock','body']) if (s[k]) walk(s[k].statements);
+  });
+  walk(FUN(rawFunId).statements);
   return out;
+}
+function ownerFun(id){
+  for (const f of FUNS()) if (findLocation(id, f.rawId)) return f.rawId;
+  return viewFun;
 }
 function stmtText(s){
   switch(s['@type']){
     case 'Begin': return '(mulai)';
     case 'Comment': return s.text || '';
-    case 'Declare': return `${s.name} : ${s.tpe} = ${s.initValue ?? ''}`;
+    case 'Declare': return `${s.name} : ${s.tpe}${s.tpe.endsWith('Array')||s.tpe.endsWith('Matrix') ? '' : ' = ' + (s.initValue ?? '')}`;
     case 'Assign': return `${s.name} ← ${s.value}`;
     case 'Call': return s.value;
     case 'Input': return `${s.name} ← baca(${s.prompt ? `'${s.prompt}'` : ''})`;
-    case 'Output': return `tulis(${s.value})${s.newline?' ⏎':''}`;
+    case 'Output': return `tulis(${s.value})${s.newline ? ' ⏎' : ''}`;
     case 'Return': return `kembalikan ${s.maybeValue ?? ''}`;
     case 'If': return `jika ${s.condition}`;
     case 'While': return `selama ${s.condition}`;
     case 'DoWhile': return `ulangi… selama ${s.condition}`;
-    case 'ForLoop': return `untuk ${s.varName} = ${s.start}; ${s.varName} ${Number(s.incr)>=0?'<':'>'} ${s.end}; ${s.varName} += ${s.incr}`;
+    case 'ForLoop': return `untuk ${s.varName} = ${s.start}; ${s.varName} ${Number(s.incr) >= 0 ? '<' : '>'} ${s.end}; ${s.varName} += ${s.incr}`;
   }
   return '';
 }
 function toast(msg){
-  try { Toastify({text:msg, duration:2500, gravity:'bottom', position:'right', stopOnFocus:false}).showToast(); }
+  try { Toastify({text: msg, duration: 2500, gravity: 'bottom', position: 'right', stopOnFocus: false}).showToast(); }
   catch(e){ console.log(msg); }
 }
 
-/* ---------- rendering ---------- */
+/* ================= history ================= */
+function pushHistory(snapshot){
+  history.unshift(snapshot ?? JSON.stringify(program));
+  if (history.length > HISTORY_LIMIT) history.pop();
+  future = [];
+}
+function beginEditGroup(){
+  if (pendingSnapshot === null) pendingSnapshot = JSON.stringify(program);
+}
+function commitEditGroup(){
+  if (pendingSnapshot !== null && pendingSnapshot !== JSON.stringify(program)){
+    pushHistory(pendingSnapshot);
+  }
+  pendingSnapshot = null;
+}
+function undo(){
+  commitEditGroup();
+  if (!history.length) return;
+  future.unshift(JSON.stringify(program));
+  program = JSON.parse(history.shift());
+  invalidateRun(); persist(); refreshAll();
+}
+function redo(){
+  commitEditGroup();
+  if (!future.length) return;
+  history.unshift(JSON.stringify(program));
+  program = JSON.parse(future.shift());
+  invalidateRun(); persist(); refreshAll();
+}
+
+/* ================= rendering ================= */
 function resolveLayout(){
   const c = program.config;
   if (c.showFunctions && c.showGenCode) return '';
@@ -293,496 +305,601 @@ function renderFunctions(){
   const chooser = document.querySelector('.flowrun-fun-chooser');
   chooser.innerHTML = '';
   FUNS().forEach(f => {
-    const isMain = f.rawId === 'main';
     const row = document.createElement('div');
     const label = document.createElement('label');
     label.textContent = f.name + '()';
-    label.onclick = () => { viewFun = f.rawId; renderAll(); };
     if (f.rawId === viewFun) label.style.fontWeight = 'bold';
+    label.onclick = () => { commitEditGroup(); viewFun = f.rawId; selectedStmtId = null; clearStmt(); refreshAll(); };
     row.append(label);
-    if (!isMain){
-      const dup = document.createElement('button');
-      dup.className = 'flowrun-btn-duplicate-fun'; dup.title = 'Duplikat fungsi';
-      dup.innerHTML = '<span class="material-icons">content_copy</span>';
-      dup.onclick = e => { e.stopPropagation(); dupFunction(f.rawId); };
-      const ren = document.createElement('button');
-      ren.className = 'flowrun-btn-fun-rename'; ren.title = 'Ubah nama';
-      ren.innerHTML = '<span class="material-icons">edit</span>';
-      ren.onclick = e => { e.stopPropagation(); editFunctionName(f.rawId); };
-      const del = document.createElement('button');
-      del.className = 'flowrun-btn-fun-delete'; del.title = 'Hapus fungsi';
-      del.innerHTML = '<span class="material-icons">delete</span>';
-      del.onclick = e => {
-        e.stopPropagation();
-        program.functions = program.functions.filter(x=>x.rawId!==f.rawId);
-        if (viewFun === f.rawId) viewFun = 'main';
-        touch();
-      };
-      row.append(dup, ren, del);
+    if (f.rawId !== 'main'){
+      for (const [icon, title, fn] of [
+        ['content_copy', 'Duplikat fungsi', () => dupFunction(f.rawId)],
+        ['edit', 'Ubah nama fungsi', () => renameFunction(f.rawId)],
+        ['delete', 'Hapus fungsi', () => { program.functions = program.functions.filter(x => x.rawId !== f.rawId); if (viewFun === f.rawId) viewFun = 'main'; commitEditGroup(); persist(); refreshAll(); }],
+      ]){
+        const b = document.createElement('button');
+        b.title = title;
+        b.innerHTML = `<span class="material-icons">${icon}</span>`;
+        b.onclick = e => { e.stopPropagation(); fn(); };
+        row.append(b);
+      }
     }
     chooser.append(row);
   });
 }
-let graphvizTimer = null;
-function scheduleDiagram(){
-  clearTimeout(graphvizTimer);
-  graphvizTimer = setTimeout(renderDiagram, 60);
+let renderTimer = null;
+function scheduleRender(){
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => { renderDiagram(); renderGencode(); }, 120);
 }
 function renderDiagram(){
   const draw = document.querySelector('.flowrun-draw');
-  if (!wasmReady){ return; }
+  if (!wasmReady) return;
   let dot;
   try { dot = render_dot(JSON.stringify(program), viewFun === 'main' ? 'main' : viewFun); }
-  catch(e){ draw.innerHTML = '<pre style="color:#b91c1c">'+e+'</pre>'; return; }
-  const gv = d3.select(draw).graphviz({zoom:true, useWorker:false});
-  gv.renderDot(dot, () => {
-    // graphviz names node groups `<stmtId>#<Type>`; markers match on the id prefix
-    const byStmt = stmtId => [...draw.querySelectorAll('g.node')].find(g => g.id.split('#')[0] === stmtId);
-    for (const id of bpSet){
-      const g = byStmt(id);
-      if (g) g.classList.add('flowrun--breakpoint');
-    }
-    if (dbgCurrent){
-      const g = byStmt(dbgCurrent);
-      if (g){ g.classList.add('flowrun--to-execute'); g.scrollIntoView({block:'nearest'}); }
-    }
-    if (selectedStmtId){
-      const g = byStmt(selectedStmtId);
-      if (g) g.classList.add('flowrun--selected');
-    }
+  catch(e){ draw.innerHTML = `<pre style="color:#b91c1c">${e}</pre>`; return; }
+  d3.select(draw).graphviz({zoom: true, useWorker: false}).renderDot(dot, () => {
+    const byStmt = id => [...draw.querySelectorAll('g.node')].find(g => g.id.split('#')[0] === id);
+    for (const id of bpSet){ const g = byStmt(id); if (g) g.classList.add('flowrun--breakpoint'); }
+    if (dbgCurrent){ const g = byStmt(dbgCurrent); if (g){ g.classList.add('flowrun--to-execute'); g.scrollIntoView({block: 'nearest'}); } }
+    if (selectedStmtId){ const g = byStmt(selectedStmtId); if (g) g.classList.add('flowrun--selected'); }
     attachDiagramHandlers();
   });
 }
 function attachDiagramHandlers(){
   const draw = document.querySelector('.flowrun-draw');
   draw.querySelectorAll('g.node').forEach(g => {
-    const stmtId = g.id.split('#')[0];
-    g.onclick = () => onNodeClick(stmtId);
-    g.oncontextmenu = e => { e.preventDefault(); onNodeContext(e, stmtId); };
+    const id = g.id.split('#')[0];
+    const notSelectable = g.classList.contains('flowrun-not-selectable');
+    g.onclick = e => { e.stopPropagation(); if (notSelectable) return; selectStmt(id); };
+    g.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); if (!notSelectable) nodeContextMenu(e, id); };
   });
   draw.querySelectorAll('g.edge').forEach(g => {
     const id = g.id || '';
     if (!id.includes('@')) return;
-    g.oncontextmenu = e => { e.preventDefault(); onEdgeContext(e, id); };
+    g.onclick = e => { e.stopPropagation(); edgeContextMenu(e, id); };
+    g.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); edgeContextMenu(e, id); };
   });
+  draw.onclick = () => deselect();
 }
 function renderGencode(){
   const pre = document.querySelector('.flowrun-code');
   if (!pre || !wasmReady) return;
-  try {
-    const res = generate_code(JSON.stringify(program), program.config.lang);
-    pre.textContent = res;
-  } catch(e){ pre.textContent = '/* ' + e + ' */'; }
+  try { pre.textContent = generate_code(JSON.stringify(program), program.config.lang); }
+  catch(e){ pre.textContent = '/* ' + e + ' */'; }
 }
 function renderConfig(){
   const c = program.config;
-  const map = [
-    ['flowrun-cb-show-functions','showFunctions'],
-    ['flowrun-cb-show-gen-code','showGenCode'],
-    ['flowrun-cb-show-debug-vars','showDebugVars'],
-    ['flowrun-cb-show-io-btns','showIoBtns'],
-    ['flowrun-cb-use-input-prompt','useInputPrompt'],
-    ['flowrun-cb-echo-entered-value','echoEnteredValue'],
-  ];
-  for (const [cls, key] of map){
-    const el = document.querySelector('.'+cls);
+  for (const [cls, key] of [
+    ['flowrun-cb-show-functions','showFunctions'], ['flowrun-cb-show-gen-code','showGenCode'],
+    ['flowrun-cb-show-debug-vars','showDebugVars'], ['flowrun-cb-show-io-btns','showIoBtns'],
+    ['flowrun-cb-use-input-prompt','useInputPrompt'], ['flowrun-cb-echo-entered-value','echoEnteredValue'],
+  ]){
+    const el = document.querySelector('.' + cls);
     if (el) el.checked = !!c[key];
   }
   document.querySelector('.flowrun-draw-io-btns').classList.toggle('flowrun--hidden', !c.showIoBtns);
-  const dv = document.querySelector('.flowrun-debug-vars');
-  dv.classList.toggle('flowrun--hidden', !c.showDebugVars);
+  document.querySelector('.flowrun-debug-vars').classList.toggle('flowrun--hidden', !c.showDebugVars);
 }
-function renderButtons(){
-  const disabled = (sel, on) => {
-    const b = document.querySelector('.'+sel);
-    if (b) b.classList.toggle('flowrun--disabled', on);
-  };
-  disabled('flowrun-btn-undo', history.length === 0);
-  disabled('flowrun-btn-redo', future.length === 0);
-  disabled('flowrun-btn-stop', !(runner || dbg));
-  document.querySelector('.flowrun-btn-breakpoint').style.color = bpArmed ? '#b91c1c' : '';
+function updateButtons(){
+  const tog = (sel, off) => { const b = document.querySelector('.' + sel); if (b) b.classList.toggle('flowrun--disabled', off); };
+  tog('flowrun-btn-undo', history.length === 0 && pendingSnapshot === null);
+  tog('flowrun-btn-redo', future.length === 0);
+  tog('flowrun-btn-stop', !(runner || dbg));
+  const validIds = new Set();
+  for (const f of FUNS()) eachStmt(s => { if (!['Comment','Begin'].includes(s['@type'])) validIds.add(s.id); }, f.statements);
+  const bpBtn = document.querySelector('.flowrun-btn-breakpoint');
+  if (bpBtn){
+    bpBtn.disabled = !!(runner || dbg) || !selectedStmtId || !validIds.has(selectedStmtId);
+    bpBtn.setAttribute('aria-pressed', String(!!selectedStmtId && bpSet.has(selectedStmtId)));
+  }
+  const runBtn = document.querySelector('.flowrun-btn-run');
+  if (runBtn) runBtn.title = dbg ? 'Continue to next breakpoint' : 'Run';
 }
-function renderAll(){
+function refreshAll(){
   const inst = document.querySelector('.flowrun-instance');
   const layout = resolveLayout();
   inst.className = 'flowrun-instance' + (layout ? ' ' + layout : '');
-  document.querySelector('.flowrun-program-name').value = program.name;
+  const nameInput = document.querySelector('.flowrun-program-name');
+  nameInput.value = program.name;
+  nameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
   renderFunctions();
   renderConfig();
-  renderButtons();
+  updateButtons();
   renderGencode();
-  scheduleDiagram();
+  scheduleRender();
+  if (selectedStmtId && findStmt(selectedStmtId)) statementEditorEdit(selectedStmtId);
 }
 
-/* ---------- editing ---------- */
-function pushHistory(){
-  history.unshift(JSON.stringify(program));
-  if (history.length > HISTORY_LIMIT) history.pop();
-  future = [];
+/* ================= output area (mirrors OutputArea.scala) ================= */
+const stmtSlot = () => document.querySelector('.flowrun-output-statement');
+const syntaxSlot = () => document.querySelector('.flowrun-output-syntax');
+const runtimeSlot = () => document.querySelector('.flowrun-output-runtime');
+function clearStmt(){ const el = stmtSlot(); el.innerText = ''; el.classList.remove('flowrun--error'); }
+function clearSyntax(){ const el = syntaxSlot(); el.innerText = ''; el.classList.remove('flowrun--error'); }
+function clearRuntime(){ const el = runtimeSlot(); el.innerText = ''; el.classList.remove('flowrun--error'); }
+function runtimeOutput(txt, newline){
+  const el = runtimeSlot();
+  el.append(document.createTextNode(txt));
+  if (newline) el.append(document.createElement('br'));
 }
-function undo(){
-  if (!history.length) return;
-  future.unshift(JSON.stringify(program));
-  program = JSON.parse(history.shift());
-  invalidateDebug();
-  persist(); renderAll();
+function syntaxError(msg){
+  const el = syntaxSlot();
+  el.innerText = '';
+  const samp = document.createElement('samp');
+  samp.textContent = 'Syntax Error: ' + msg;
+  el.append(samp);
+  el.classList.add('flowrun--error');
 }
-function redo(){
-  if (!future.length) return;
-  history.unshift(JSON.stringify(program));
-  program = JSON.parse(future.shift());
-  invalidateDebug();
-  persist(); renderAll();
+function runtimeError(msg){
+  clearStmt(); clearSyntax();
+  const el = runtimeSlot();
+  const box = document.createElement('div');
+  box.className = 'flowrun-output-help';
+  const a = document.createElement('samp'); a.textContent = '[Error: ' + msg + ']';
+  const b = document.createElement('samp'); b.textContent = '[Finished (failed) at: ' + fmtTime(new Date()) + ']';
+  box.append(a, document.createElement('br'), b);
+  el.append(box);
+  el.classList.add('flowrun--error');
 }
-function invalidateDebug(){
-  dbg = null; dbgCurrent = null;
-  runner = null;
+function fmtTime(d){ return d.toISOString().replace('T',' ').slice(0,19); }
+
+/* ================= statement editor (mirrors StatementEditor.scala) ================= */
+const VAR_TYPES = ['Integer','Real','String','Boolean','IntegerArray','RealArray','StringArray','BooleanArray','IntegerMatrix','RealMatrix','StringMatrix','BooleanMatrix'];
+const ALL_TYPES = ['Void', ...VAR_TYPES];
+const RESERVED = new Set(['true','false']);
+function validateIdentifier(name){
+  const id = name.trim();
+  if (!id) return 'Name must not be empty';
+  if (id.length > 30) return 'Name can be longer than 30 characters';
+  if (!/^[A-Za-z]/.test(id)) return 'Name must start with a letter';
+  if (/\s/.test(id)) return 'Name must not contain spaces';
+  if (!/^[A-Za-z0-9_]+$/.test(id)) return 'Name must contain only letters, numbers or underscore.';
+  if (RESERVED.has(id)) return 'Name must not be a reserved word';
+  return null;
 }
-function touch(){
-  pushHistory();
-  program.revision = (program.revision||0) + 1;
-  try { program = JSON.parse(normalise(JSON.stringify(program))); } catch(e){ toast('Program tidak valid: ' + e); }
-  persist(); renderAll();
+function newTextInput(size, value, placeholder){
+  const i = document.createElement('input');
+  i.type = 'text';
+  i.size = size;
+  i.style.width = Math.max(size, 3) + 'ch';
+  i.value = value ?? '';
+  i.placeholder = placeholder ?? '';
+  return i;
 }
-function viewFunIdFor(id){
-  for (const f of FUNS()){
-    if (findLocation(id, f.rawId)) return f.rawId;
+function nameInput(size, value, placeholder, validate, cb){
+  const i = newTextInput(size, value, placeholder);
+  i.oninput = () => {
+    const v = i.value.trim();
+    cb(v);
+    if (validate){
+      const err = validateIdentifier(v);
+      if (err) syntaxError(err); else clearSyntax();
+    }
+    afterLiveEdit();
+  };
+  return i;
+}
+function exprInput(size, value, placeholder, cb){
+  const i = newTextInput(size, value, placeholder);
+  i.oninput = () => {
+    const v = i.value.trim();
+    cb(v);
+    if (wasmReady){
+      try { check_expr(v); clearSyntax(); }
+      catch(e){ syntaxError(String(e).replace(/^.*?: /, '')); }
+    }
+    afterLiveEdit();
+  };
+  return i;
+}
+function typeSelect(types, selected, cb){
+  const s = document.createElement('select');
+  for (const t of types){
+    const o = document.createElement('option');
+    o.value = t; o.textContent = t;
+    if (t === selected) o.selected = true;
+    s.append(o);
   }
-  return viewFun;
+  s.onchange = () => { cb(s.value); afterLiveEdit(); };
+  return s;
 }
-function delStmt(id){
-  const loc = findLocation(id, viewFunIdFor(id));
-  if (!loc) return;
-  loc.list.splice(loc.index, 1);
-  touch();
+function newCheckbox(init, label, cb){
+  const wrap = document.createElement('span');
+  const id = 'cb_' + uid();
+  const i = document.createElement('input');
+  i.type = 'checkbox'; i.id = id; i.checked = !!init;
+  i.onchange = () => { cb(i.checked); afterLiveEdit(); };
+  const l = document.createElement('label');
+  l.textContent = ' ' + label; l.htmlFor = id;
+  wrap.append(i, l);
+  return wrap;
 }
-function insertAfter(type, afterId){
-  const funId = viewFunIdFor(afterId);
-  const loc = findLocation(afterId, funId);
-  if (!loc) return;
-  loc.list.splice(loc.index+1, 0, S[type]());
-  touch();
+function stmtInputs(...children){
+  const d = document.createElement('div');
+  d.className = 'flowrun-stmt-inputs';
+  for (const c of children){
+    if (c === null || c === undefined) continue;
+    if (typeof c === 'string'){ const sp = document.createElement('span'); sp.textContent = c; d.append(sp); }
+    else d.append(c);
+  }
+  return d;
 }
-function pasteAfter(afterId){
-  if (!copiedStmt) return;
-  const funId = viewFunIdFor(afterId);
-  const loc = findLocation(afterId, funId);
-  if (!loc) return;
-  const copy = JSON.parse(JSON.stringify(copiedStmt));
-  reid(copy);
-  loc.list.splice(loc.index+1, 0, copy);
-  touch();
+function afterLiveEdit(){
+  program.revision = (program.revision || 0) + 1;
+  persist();
+  updateButtons();
+  scheduleRender();
+  renderGencode();
 }
-function dupStmt(id){
-  const funId = viewFunIdFor(id);
-  const loc = findLocation(id, funId);
-  if (!loc) return;
-  const copy = JSON.parse(JSON.stringify(loc.list[loc.index]));
-  reid(copy);
-  loc.list.splice(loc.index+1, 0, copy);
-  touch();
+function renderInto(node, focusEl){
+  const slot = stmtSlot();
+  slot.innerText = '';
+  slot.append(node);
+  if (focusEl) focusEl.focus();
 }
-function addFunction(){
-  const used = new Set(FUNS().map(f=>f.name));
-  let n = 1;
-  while (used.has('fun'+n)) n++;
-  program.functions.push({
-    rawId: uid(), name: 'fun'+n, tpe: 'Void', parameters: [],
-    statements: [S.Begin(), S.Return()],
+function statementEditorEdit(stmtId){
+  const s = findStmt(stmtId);
+  if (!s) return;
+  const fun = FUN(ownerFun(stmtId));
+  const funIsMain = fun.rawId === 'main';
+  clearSyntax();
+
+  if (s['@type'] === 'Begin'){
+    if (funIsMain) return;
+    const nameI = nameInput(10, fun.name, 'myFun', true, v => { fun.name = v; });
+    nameI.oninput = () => { fun.name = nameI.value.trim(); const err = validateIdentifier(fun.name); if (err) syntaxError(err); else clearSyntax(); afterLiveEdit(); if (selectedStmtId === stmtId) statementEditorEdit(stmtId); };
+    const tpeI = typeSelect(ALL_TYPES, fun.tpe, v => { fun.tpe = v; statementEditorEdit(stmtId); });
+    const params = document.createElement('div');
+    const addParam = document.querySelector('.flowrun-btn-fun-add-param').cloneNode(true);
+    addParam.style.cursor = 'pointer';
+    addParam.onclick = () => {
+      fun.parameters.push({id: uid(), name: 'p' + (fun.parameters.length + 1), tpe: 'Integer'});
+      afterLiveEdit();
+      statementEditorEdit(stmtId);
+    };
+    fun.parameters.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'flowrun-param-inputs';
+      const pn = nameInput(8, p.name, 'param', true, v => { p.name = v; });
+      const pt = typeSelect(VAR_TYPES, p.tpe, v => { p.tpe = v; });
+      const del = document.querySelector('.flowrun-btn-fun-delete-param').cloneNode(true);
+      del.style.cursor = 'pointer';
+      del.onclick = () => { fun.parameters = fun.parameters.filter(x => x.id !== p.id); afterLiveEdit(); statementEditorEdit(stmtId); };
+      row.append(pn, pt, del);
+      params.append(row);
+    });
+    renderInto(stmtInputs(nameI, tpeI, document.createElement('br'), Object.assign(document.createElement('small'), {textContent: 'Parameters:'}), document.createElement('br'), params, addParam), nameI);
+    return;
+  }
+
+  switch (s['@type']){
+    case 'Declare': {
+      const nameI = nameInput(10, s.name, 'x', true, v => { s.name = v; });
+      const tpeI = typeSelect(VAR_TYPES, s.tpe, v => { s.tpe = v; statementEditorEdit(stmtId); });
+      const initI = exprInput(10, s.initValue ?? '', '123', v => { s.initValue = v === '' ? null : v; });
+      const len1 = exprInput(8, s.lengthValue1 || (s.lengthValue && s.lengthValue > 0 ? String(s.lengthValue) : ''), '5', v => { s.lengthValue1 = v; });
+      const len2 = exprInput(8, s.lengthValue2 ?? '', '5', v => { s.lengthValue2 = v; });
+      let tail;
+      if (s.tpe.endsWith('Array')) tail = stmtInputs(' of length ', len1);
+      else if (s.tpe.endsWith('Matrix')) tail = stmtInputs(' of rows ', len1, ' and cols ', len2);
+      else tail = stmtInputs(' = ', initI);
+      const form = stmtInputs(nameI, tpeI);
+      form.append(...tail.childNodes);
+      renderInto(form, nameI);
+      break;
+    }
+    case 'Assign': {
+      const nameI = nameInput(10, s.name, 'x', false, v => { s.name = v; });
+      const valI = exprInput(10, s.value, 'x + 1', v => { s.value = v; });
+      renderInto(stmtInputs(nameI, ' = ', valI), valI);
+      break;
+    }
+    case 'Call': {
+      const valI = exprInput(10, s.value, 'fun1()', v => { s.value = v; });
+      renderInto(stmtInputs(valI), valI);
+      break;
+    }
+    case 'Input': {
+      const nameI = nameInput(10, s.name, 'x', false, v => { s.name = v; });
+      const promptI = newTextInput(20, s.prompt ?? '', 'Please enter x');
+      promptI.oninput = () => { const t = promptI.value; s.prompt = t.trim() === '' ? null : t; afterLiveEdit(); };
+      const form = stmtInputs(nameI);
+      if (program.config.useInputPrompt) form.append(...stmtInputs(' Prompt:', promptI).childNodes);
+      renderInto(form, nameI);
+      break;
+    }
+    case 'Output': {
+      const valI = exprInput(30, s.value, '"Hello!"', v => { s.value = v; });
+      const nl = newCheckbox(s.newline, 'New line', v => { s.newline = v; });
+      renderInto(stmtInputs(valI, ' ', nl), valI);
+      break;
+    }
+    case 'If': case 'While': case 'DoWhile': {
+      const valI = exprInput(10, s.condition, 'true', v => { s.condition = v; });
+      renderInto(stmtInputs(valI), valI);
+      break;
+    }
+    case 'ForLoop': {
+      const nameI = nameInput(3, s.varName, 'x', true, v => { s.varName = v; });
+      const startI = exprInput(3, s.start, '0', v => { s.start = v; });
+      const toI = exprInput(3, s.end, '10', v => { s.end = v; });
+      const byI = exprInput(3, s.incr, '1', v => { s.incr = v; });
+      renderInto(stmtInputs(nameI, ' = ', startI, ' to ', toI, ' by ', byI), nameI);
+      break;
+    }
+    case 'Comment': {
+      const nameI = nameInput(20, s.text, 'a comment', false, v => { s.text = v; });
+      renderInto(stmtInputs(nameI), nameI);
+      break;
+    }
+    case 'Return': {
+      if (funIsMain) return;
+      if (fun.tpe === 'Void'){ toast('Void function does not return any value.'); return; }
+      const valI = exprInput(10, s.maybeValue ?? '', 'x + 1', v => { s.maybeValue = v === '' ? null : v; });
+      renderInto(stmtInputs(valI), valI);
+      break;
+    }
+  }
+}
+function selectStmt(id){
+  beginEditGroup();
+  selectedStmtId = id;
+  clearSyntax();
+  renderDiagram();
+  statementEditorEdit(id);
+  updateButtons();
+}
+function deselect(){
+  commitEditGroup();
+  selectedStmtId = null;
+  clearStmt(); clearSyntax();
+  renderDiagram();
+  updateButtons();
+}
+
+/* ================= context menus (mirrors CtxMenu.scala) ================= */
+function hideMenus(){ document.querySelectorAll('.flowrun-context-menu').forEach(m => m.classList.remove('active')); }
+function menuButton(icon, label, fn){
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="material-icons" style="font-size:16px">${icon}</span> ${label}`;
+  b.onclick = e => { e.stopPropagation(); hideMenus(); fn(); };
+  return b;
+}
+function showMenu(sel, e, items){
+  hideMenus();
+  const m = document.querySelector(sel);
+  m.innerHTML = '';
+  items.forEach(b => m.append(b));
+  m.style.left = Math.min(e.clientX, innerWidth - 220) + 'px';
+  m.style.top = Math.min(e.clientY, innerHeight - 320) + 'px';
+  m.classList.add('active');
+}
+function nodeContextMenu(e, id){
+  const s = findStmt(id);
+  if (!s) return;
+  if (!['Declare','Assign','Input','Output','Call','If','While','DoWhile','ForLoop','Comment'].includes(s['@type'])) return;
+  showMenu('.flowrun-node-context-menu', e, [
+    menuButton('content_copy', 'Copy', () => { copiedStmt = JSON.parse(JSON.stringify(s)); toast('Statement copied'); }),
+    menuButton('delete', 'Delete', () => { commitEditGroup(); const loc = findLocation(id, ownerFun(id)); if (loc) loc.list.splice(loc.index, 1); deselect(); persist(); refreshAll(); }),
+  ]);
+}
+function decodeEdgeId(edgeId){
+  const parts = edgeId.split('@');
+  if (parts.length !== 2) return null;
+  let afterId = parts[0];
+  for (const p of ['end_','true_dummy_up_','true_dummy_down_','false_dummy_up_','false_dummy_down_','choice_dummy_up_','choice_dummy_down_']){
+    if (afterId.startsWith(p)){ afterId = afterId.slice(p.length); break; }
+  }
+  return {afterId, blockId: parts[1]};
+}
+function insertLocFor(dec, funId){
+  if (dec.blockId === 'fun-main'){
+    const f = FUN(funId);
+    const idx = f.statements.findIndex(s => s.id === dec.afterId);
+    return idx >= 0 ? {list: f.statements, index: idx + 1} : null;
+  }
+  let block = null;
+  const walk = stmts => stmts.forEach(s => {
+    for (const k of ['trueBlock','falseBlock','body']) if (s[k]){ if (s[k].id === dec.blockId) block = s[k]; walk(s[k].statements); }
   });
-  viewFun = program.functions[program.functions.length-1].rawId;
-  touch();
+  walk(FUN(funId).statements);
+  if (!block){
+    const anchor = findLocation(dec.afterId, funId);
+    return anchor ? {list: anchor.list, index: anchor.index + 1} : null;
+  }
+  const idx = block.statements.findIndex(s => s.id === dec.afterId);
+  return {list: block.statements, index: idx >= 0 ? idx + 1 : 0};
+}
+function edgeContextMenu(e, edgeId){
+  const dec = decodeEdgeId(edgeId);
+  if (!dec) return;
+  const funId = ownerFun(dec.afterId);
+  const items = [];
+  if (copiedStmt){
+    items.push(menuButton('content_paste', 'Paste', () => {
+      const loc = insertLocFor(dec, funId);
+      if (!loc) return;
+      const copy = JSON.parse(JSON.stringify(copiedStmt));
+      reid(copy);
+      commitEditGroup();
+      loc.list.splice(loc.index, 0, copy);
+      persist(); refreshAll();
+    }));
+  }
+  for (const t of ['Declare','Assign','Input','Output','If','While','DoWhile','ForLoop','Call','Comment']){
+    items.push(menuButton('add', t, () => {
+      const loc = insertLocFor(dec, funId);
+      if (!loc) return;
+      commitEditGroup();
+      loc.list.splice(loc.index, 0, S[t]());
+      persist(); refreshAll();
+    }));
+  }
+  showMenu('.flowrun-edge-context-menu', e, items);
+}
+document.addEventListener('click', hideMenus);
+
+/* ================= functions ================= */
+function addFunction(){
+  const used = new Set(FUNS().map(f => f.name));
+  let n = 1;
+  while (used.has('fun' + n)) n++;
+  commitEditGroup();
+  program.functions.push({rawId: uid(), name: 'fun' + n, tpe: 'Void', parameters: [], statements: [S.Begin(), S.Return()]});
+  viewFun = program.functions[program.functions.length - 1].rawId;
+  persist(); refreshAll();
 }
 function dupFunction(rawId){
   const src = FUN(rawId);
-  if (src.rawId === 'main'){ toast('main tidak bisa diduplikasi'); return; }
-  pushHistory();
+  if (src.rawId === 'main'){ toast('main cannot be duplicated'); return; }
+  commitEditGroup();
   const copy = JSON.parse(JSON.stringify(src));
   reid(copy);
   copy.rawId = uid();
   copy.parameters.forEach(p => { p.id = uid(); });
-  const names = new Set(FUNS().map(f=>f.name));
+  const names = new Set(FUNS().map(f => f.name));
   let n = 1, name = src.name + 'Copy';
   while (names.has(name)){ n++; name = src.name + 'Copy' + n; }
   copy.name = name;
   program.functions.push(copy);
   viewFun = copy.rawId;
-  touch();
+  persist(); refreshAll();
 }
-
-/* ---------- modal editor ---------- */
-function editStmt(id){
-  const s = findStmt(id);
-  if (!s || s['@type'] === 'Begin'){ toast('Node ini tidak dapat diedit'); return; }
-  selectedStmtId = id;
-  const card = $('#mcard');
-  const field = (label,val)=>`<label>${label}</label><input type="text" data-f="${label}" value="${String(val??'').replace(/"/g,'&quot;')}">`;
-  const t = s['@type'];
-  const fields = {
-    Comment: ()=>field('text',s.text),
-    Declare: ()=>field('name',s.name)+`<label>tpe</label><select data-f="tpe">${['Integer','Real','String','Boolean','IntegerArray','RealArray','StringArray','BooleanArray','IntegerMatrix','RealMatrix','StringMatrix','BooleanMatrix'].map(x=>`<option ${x===s.tpe?'selected':''}>${x}</option>`).join('')}</select>`+field('initValue',s.initValue??'')+field('lengthValue1',s.lengthValue1??'')+field('lengthValue2',s.lengthValue2??''),
-    Assign: ()=>field('name',s.name)+field('value',s.value),
-    Call: ()=>field('value',s.value),
-    Input: ()=>field('name',s.name)+field('prompt',s.prompt??''),
-    Output: ()=>field('value',s.value)+`<label><input type="checkbox" data-f="newline" ${s.newline?'checked':''}> newline</label>`,
-    Return: ()=>field('maybeValue',s.maybeValue??''),
-    If: ()=>field('condition',s.condition),
-    While: ()=>field('condition',s.condition),
-    DoWhile: ()=>field('condition',s.condition),
-    ForLoop: ()=>field('varName',s.varName)+field('start',s.start)+field('end',s.end)+field('incr',s.incr),
-  }[t]();
-  card.innerHTML = `<h4>Edit: ${t}</h4>` + fields + `<div class="actions"><button id="mcancel">Batal</button><button id="mok" class="primary">Simpan</button></div>`;
-  $('#stmtmodal').classList.add('open');
-  $('#mcancel').onclick = ()=>$('#stmtmodal').classList.remove('open');
-  $('#mok').onclick = ()=>{
-    card.querySelectorAll('[data-f]').forEach(inp=>{
-      const f = inp.dataset.f;
-      if (inp.type==='checkbox') s[f] = inp.checked;
-      else if (f==='maybeValue'||f==='prompt'||f==='initValue') s[f] = inp.value==='' ? null : inp.value;
-      else s[f] = inp.value;
-    });
-    $('#stmtmodal').classList.remove('open');
-    touch();
-  };
-}
-function editFunctionName(rawId){
+function renameFunction(rawId){
   const f = FUN(rawId);
   const card = $('#mcard');
-  card.innerHTML = `<h4>Ubah nama fungsi</h4>
-    <label>nama</label><input type="text" id="fnname" value="${f.name.replace(/"/g,'&quot;')}">
+  card.innerHTML = `<h4>Ubah nama fungsi</h4><label>nama</label><input type="text" id="fnname">
     <div class="actions"><button id="mcancel">Batal</button><button id="mok" class="primary">Simpan</button></div>`;
+  card.querySelector('#fnname').value = f.name;
   $('#stmtmodal').classList.add('open');
   $('#fnname').focus();
-  $('#mcancel').onclick = ()=>$('#stmtmodal').classList.remove('open');
-  $('#mok').onclick = ()=>{
+  $('#mcancel').onclick = () => $('#stmtmodal').classList.remove('open');
+  $('#mok').onclick = () => {
     const v = $('#fnname').value.trim();
     if (v && v !== f.name){ f.name = v; }
     $('#stmtmodal').classList.remove('open');
-    touch();
+    persist(); refreshAll();
   };
 }
 
-/* ---------- diagram interaction (mirrors upstream CtxMenu) ---------- */
-function onNodeClick(id){
-  if (bpArmed){
-    bpArmed = false;
-    toggleBreakpoint(id);
-    renderAll();
-    return;
+/* ================= run / debug ================= */
+function invalidateRun(){ runner = null; dbg = null; dbgCurrent = null; }
+function setControlsRunning(on){
+  for (const sel of ['flowrun-btn-run','flowrun-btn-run-step','flowrun-btn-breakpoint','flowrun-btn-fun-add']){
+    const b = document.querySelector('.' + sel);
+    if (b) b.classList.toggle('flowrun--disabled', on);
   }
-  selectedStmtId = id;
-  editStmt(id);
-}
-function toggleBreakpoint(id){
-  if (bpSet.has(id)) bpSet.delete(id); else bpSet.add(id);
-  if (dbg) dbg.toggle_breakpoint(id);
-  renderDiagram();
-}
-function onNodeContext(e, id){
-  const s = findStmt(id);
-  if (!s) return;
-  const items = [];
-  const mk = (icon, label, fn) => {
-    const b = document.createElement('button');
-    b.innerHTML = `<span class="material-icons" style="font-size:16px">${icon}</span> ${label}`;
-    b.onclick = ev => { ev.stopPropagation(); hideMenus(); fn(); };
-    items.push(b);
-  };
-  if (s['@type'] !== 'Begin'){
-    mk('edit','Edit', ()=>editStmt(id));
-    mk('content_copy','Duplikat', ()=>dupStmt(id));
-    mk('content_copy','Salin', ()=>{ copiedStmt = JSON.parse(JSON.stringify(s)); toast('Pernyataan disalin'); });
-    mk('delete','Hapus', ()=>delStmt(id));
-    mk('fiber_manual_record', bpSet.has(id) ? 'Hapus breakpoint' : 'Breakpoint', ()=>toggleBreakpoint(id));
-  }
-  showMenu(e, '.flowrun-node-context-menu', items);
-}
-function decodeEdgeId(edgeId){
-  const parts = edgeId.split('@');
-  if (parts.length !== 2) return null;
-  let afterId = parts[0], blockId = parts[1];
-  for (const p of ['end_','true_dummy_up_','true_dummy_down_','false_dummy_up_','false_dummy_down_','choice_dummy_up_','choice_dummy_down_']){
-    if (afterId.startsWith(p)){ afterId = afterId.slice(p.length); break; }
-  }
-  return {afterId, blockId};
-}
-function onEdgeContext(e, edgeId){
-  const dec = decodeEdgeId(edgeId);
-  if (!dec) return;
-  const anchorFun = FUNS().find(f => findLocation(dec.afterId, f.rawId));
-  const funId = anchorFun ? anchorFun.rawId : viewFun;
-  const items = [];
-  const mk = (icon, label, fn) => {
-    const b = document.createElement('button');
-    b.innerHTML = `<span class="material-icons" style="font-size:16px">${icon}</span> ${label}`;
-    b.onclick = ev => { ev.stopPropagation(); hideMenus(); fn(); };
-    items.push(b);
-  };
-  if (copiedStmt) mk('content_paste','Tempel di sini', ()=>{
-    const loc = insertLocFor(dec, funId);
-    if (loc){ loc.list.splice(loc.index,0,JSON.parse(JSON.stringify(copiedStmt))); reid(loc.list[loc.index]); touch(); }
-  });
-  mk('add','Declare', ()=>insertAt(dec, funId, 'Declare'));
-  mk('add','Assign', ()=>insertAt(dec, funId, 'Assign'));
-  mk('add','Input', ()=>insertAt(dec, funId, 'Input'));
-  mk('add','Output', ()=>insertAt(dec, funId, 'Output'));
-  mk('add','If', ()=>insertAt(dec, funId, 'If'));
-  mk('add','While', ()=>insertAt(dec, funId, 'While'));
-  mk('add','DoWhile', ()=>insertAt(dec, funId, 'DoWhile'));
-  mk('add','ForLoop', ()=>insertAt(dec, funId, 'ForLoop'));
-  mk('add','Call', ()=>insertAt(dec, funId, 'Call'));
-  mk('add','Comment', ()=>insertAt(dec, funId, 'Comment'));
-  showMenu(e, '.flowrun-edge-context-menu', items);
-}
-function insertLocFor(dec, funId){
-  const {afterId, blockId} = dec;
-  if (blockId === 'fun-main'){
-    const f = FUN(funId);
-    const idx = f.statements.findIndex(s => s.id === afterId);
-    return idx >= 0 ? {list: f.statements, index: idx+1} : null;
-  }
-  let block = null, list = null;
-  const f = FUN(funId);
-  const walk = (stmts) => {
-    for (const s of stmts){
-      for (const k of ['trueBlock','falseBlock','body']){
-        if (s[k]){
-          if (s[k].id === blockId){ block = s[k]; list = s[k].statements; }
-          walk(s[k].statements);
-        }
-      }
-    }
-  };
-  walk(f.statements);
-  if (!block){
-    const anchor = findLocation(afterId, funId);
-    return anchor ? {list: anchor.list, index: anchor.index+1} : null;
-  }
-  const idx = list.findIndex(s => s.id === afterId);
-  return idx >= 0 ? {list, index: idx+1} : {list, index: 0};
-}
-function insertAt(dec, funId, type){
-  const loc = insertLocFor(dec, funId);
-  if (!loc){ toast('Tidak bisa menyisipkan di sini'); return; }
-  loc.list.splice(loc.index, 0, S[type]());
-  touch();
-}
-function showMenu(e, sel, items){
-  hideMenus();
-  const m = document.querySelector(sel);
-  m.innerHTML = '';
-  items.forEach(b => m.append(b));
-  m.style.left = Math.min(e.clientX, innerWidth-220) + 'px';
-  m.style.top = Math.min(e.clientY, innerHeight-320) + 'px';
-  m.classList.add('active');
-}
-function hideMenus(){
-  document.querySelectorAll('.flowrun-context-menu').forEach(m=>m.classList.remove('active'));
-}
-document.addEventListener('click', hideMenus);
-
-/* ---------- run / debug ---------- */
-function outputBox(){ return document.querySelector('.flowrun-output-runtime'); }
-function clearOutput(){ document.querySelector('.flowrun-output-runtime').innerHTML = ''; }
-function appendOutput(text, cls){
-  const el = document.createElement('div');
-  if (cls) el.className = cls;
-  el.textContent = text;
-  outputBox().append(el);
-}
-function setRunningUI(on){
-  document.querySelectorAll('.flowrun-draw-exec-btns .flowrun-btn-run, .flowrun-draw-exec-btns .flowrun-btn-run-step, .flowrun-draw-exec-btns .flowrun-btn-breakpoint')
-    .forEach(b => b.classList.toggle('flowrun--disabled', on));
-}
-function stopAll(){
-  runner = null; dbg = null; dbgCurrent = null;
-  setRunningUI(false);
-  renderDiagram();
+  const stop = document.querySelector('.flowrun-btn-stop');
+  if (stop) stop.classList.toggle('flowrun--disabled', !on);
 }
 function startRun(){
   if (!wasmReady) return;
-  clearOutput();
-  setRunningUI(true);
-  runner = new WasmRunner(JSON.stringify(program));
-  const status = JSON.parse(runner.start());
-  pumpRun(status);
+  clearRuntime(); clearSyntax();
+  setControlsRunning(true);
+  startedAt = new Date();
+  try {
+    runner = new WasmRunner(JSON.stringify(program));
+  } catch(e){ runtimeError(String(e)); setControlsRunning(false); return; }
+  pumpRun(JSON.parse(runner.start()));
 }
 function pumpRun(status){
-  if (status.output) appendOutput(status.output);
+  if (status.output) status.output.split('\n').forEach((line, i, arr) => {
+    if (i === arr.length - 1 && line === '') return;
+    runtimeOutput(line, true);
+  });
   if (status.status === 'finished'){
-    appendOutput('[selesai]', 'flowrun-output-help');
-    runner = null; setRunningUI(false); renderDiagram(); return;
+    finishRun();
+    return;
   }
   if (status.status === 'error'){
-    appendOutput('[error] ' + (status.prompt ?? ''), 'flowrun--error');
-    runner = null; setRunningUI(false); return;
+    runtimeError(status.prompt ?? 'unknown error');
+    invalidateRun(); setControlsRunning(false);
+    return;
   }
-  if (status.status === 'needs_input'){ askInput(status, v => pumpRun(JSON.parse(runner.resume(v)))); }
+  if (status.status === 'needs_input') askInput(status, v => pumpRun(JSON.parse(runner.resume(v))));
+}
+function finishRun(){
+  const end = new Date();
+  const elapsed = ((end - startedAt) / 1000).toFixed(3);
+  const box = document.createElement('div');
+  box.className = 'flowrun-output-help';
+  const a = document.createElement('samp'); a.textContent = '[Finished at: ' + fmtTime(end) + ']';
+  const b = document.createElement('samp'); b.textContent = '[Execution time: ' + elapsed + 's]';
+  box.append(a, document.createElement('br'), b);
+  runtimeSlot().append(box);
+  invalidateRun(); setControlsRunning(false);
+  renderDiagram(); updateButtons();
 }
 function askInput(status, cb){
-  const box = document.querySelector('.flowrun-output-runtime');
-  const row = document.createElement('div');
-  row.className = 'flowrun-user-inputs';
   const name = status.name || 'x';
-  const span = document.createElement('span');
-  span.textContent = name + ' =';
-  const inp = document.createElement('input');
-  inp.className = 'flowrun-input-text';
-  inp.placeholder = status.prompt || name;
-  const ok = document.createElement('button');
-  ok.innerHTML = '<span class="material-icons">keyboard_return</span>';
-  row.append(span, inp, ok);
-  box.append(row);
-  inp.focus();
+  const row = document.createElement('label');
+  row.className = 'flowrun-user-inputs';
+  if (program.config.useInputPrompt){
+    const p = document.createElement('samp');
+    p.textContent = status.prompt || `Please enter '${name}': `;
+    row.append(p);
+  }
+  const input = newTextInput(10, '', '');
+  const enter = document.querySelector('.flowrun-btn-enter').cloneNode(true);
+  enter.style.cursor = 'pointer';
+  row.append(input, enter);
+  runtimeSlot().append(row);
+  input.focus();
   const submit = () => {
-    const v = inp.value;
+    const v = input.value.trim();
     row.remove();
-    if (program.config.echoEnteredValue) appendOutput(v);
+    if (program.config.echoEnteredValue){
+      const echo = document.createElement('div');
+      const samp = document.createElement('samp');
+      samp.textContent = `You entered ${name} = ${v}`;
+      echo.append(samp);
+      runtimeSlot().append(echo);
+    }
     cb(v);
   };
-  ok.onclick = submit;
-  inp.onkeydown = e => { if (e.key==='Enter') submit(); };
+  enter.onclick = submit;
+  input.onkeydown = e => { if (e.key === 'Enter') submit(); };
 }
-function startDebug(){
+function startDebug(continueMode){
   if (!wasmReady) return;
-  clearOutput();
-  setRunningUI(true);
-  dbg = new WasmDebugger(JSON.stringify(program));
+  clearRuntime(); clearSyntax();
+  setControlsRunning(true);
+  startedAt = new Date();
+  try { dbg = new WasmDebugger(JSON.stringify(program)); }
+  catch(e){ runtimeError(String(e)); setControlsRunning(false); return; }
   for (const id of bpSet) dbg.toggle_breakpoint(id);
   dbgCurrent = null;
+  if (continueMode) handleDebug(JSON.parse(dbg.continue_run()));
 }
 function handleDebug(status){
   dbgCurrent = status.nodeId || null;
-  if (status.output) appendOutput(status.output);
-  if (status.status === 'paused'){
-    appendOutput('[berhenti sebelum] ' + (stmtText(findStmt(status.nodeId)) || status.nodeId), 'flowrun-output-help');
-    renderDiagram(); return;
-  }
-  if (status.status === 'needs_input'){
-    askInput(status, v => handleDebug(JSON.parse(dbg.answer(v))));
-    return;
-  }
-  if (status.status === 'finished'){
-    appendOutput('[selesai]', 'flowrun-output-help');
-    dbg = null; dbgCurrent = null; setRunningUI(false); renderDiagram(); return;
-  }
-  if (status.status === 'error'){
-    appendOutput('[error] ' + (status.prompt || ''), 'flowrun--error');
-    dbg = null; dbgCurrent = null; setRunningUI(false);
-  }
+  if (status.output) status.output.split('\n').forEach((line, i, arr) => {
+    if (i === arr.length - 1 && line === '') return;
+    runtimeOutput(line, true);
+  });
+  if (status.status === 'paused'){ renderDiagram(); return; }
+  if (status.status === 'needs_input'){ askInput(status, v => handleDebug(JSON.parse(dbg.answer(v)))); return; }
+  if (status.status === 'finished'){ finishRun(); return; }
+  if (status.status === 'error'){ runtimeError(status.prompt || 'error'); invalidateRun(); setControlsRunning(false); }
+}
+function stopAll(){
+  invalidateRun();
+  setControlsRunning(false);
+  renderDiagram(); updateButtons();
 }
 
-/* ---------- io (download / load / copy / paste) ---------- */
+/* ================= io ================= */
 function download(){
-  const blob = new Blob([JSON.stringify(program, null, 2)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify(program, null, 2)], {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = (program.name || 'program').replace(/\s+/g,'_') + '.flowrun';
+  a.download = (program.name || 'program').replace(/\s+/g, '_') + '.flowrun';
   a.click();
   URL.revokeObjectURL(a.href);
 }
 async function copyText(text){
-  try { await navigator.clipboard.writeText(text); toast('Tersalin'); return true; }
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
   catch(e){
     const card = $('#mcard');
     card.innerHTML = `<h4>Salin manual</h4><textarea id="passtext" readonly></textarea>
@@ -790,8 +907,7 @@ async function copyText(text){
     card.querySelector('#passtext').value = text;
     card.querySelector('#passtext').select();
     $('#stmtmodal').classList.add('open');
-    $('#mcancel').onclick = ()=>$('#stmtmodal').classList.remove('open');
-    return false;
+    $('#mcancel').onclick = () => $('#stmtmodal').classList.remove('open');
   }
 }
 function pasteSource(){
@@ -799,78 +915,71 @@ function pasteSource(){
   card.innerHTML = `<h4>Tempel sumber program (.flowrun JSON)</h4><textarea id="passtext"></textarea>
     <div class="actions"><button id="mcancel">Batal</button><button id="mok" class="primary">Muat</button></div>`;
   $('#stmtmodal').classList.add('open');
-  $('#mcancel').onclick = ()=>$('#stmtmodal').classList.remove('open');
-  $('#mok').onclick = ()=>{
+  $('#mcancel').onclick = () => $('#stmtmodal').classList.remove('open');
+  $('#mok').onclick = () => {
     try {
       program = JSON.parse($('#passtext').value);
-      invalidateDebug(); bpSet = new Set();
-      persist(); $('#stmtmodal').classList.remove('open'); renderAll();
+      invalidateRun(); bpSet = new Set(); history = []; future = []; selectedStmtId = null;
+      persist(); $('#stmtmodal').classList.remove('open'); refreshAll();
     } catch(e){ toast('JSON tidak valid'); }
   };
 }
 
-/* ---------- config dialog ---------- */
-function openConfig(){
-  renderConfig();
-  document.querySelector('dialog.flowrun-config').showModal();
-}
-function closeConfig(){
-  const c = program.config;
-  const map = [
-    ['flowrun-cb-show-functions','showFunctions'],
-    ['flowrun-cb-show-gen-code','showGenCode'],
-    ['flowrun-cb-show-debug-vars','showDebugVars'],
-    ['flowrun-cb-show-io-btns','showIoBtns'],
-    ['flowrun-cb-use-input-prompt','useInputPrompt'],
-    ['flowrun-cb-echo-entered-value','echoEnteredValue'],
-  ];
-  for (const [cls, key] of map){
-    const el = document.querySelector('.'+cls);
-    if (el) c[key] = el.checked;
-  }
-  persist(); renderAll();
-}
-
-/* ---------- wiring ---------- */
+/* ================= wiring ================= */
 function wire(){
   const q = s => document.querySelector(s);
   q('.flowrun-btn-fun-add').onclick = addFunction;
   q('.flowrun-btn-download').onclick = download;
-  q('.flowrun-btn-load').onclick = ()=>q('#fileinp').click();
+  q('.flowrun-btn-load').onclick = () => q('#fileinp').click();
   q('#fileinp').onchange = e => {
     const f = e.target.files[0];
     if (!f) return;
     f.text().then(txt => {
       try {
         program = JSON.parse(txt);
-        invalidateDebug(); bpSet = new Set();
-        persist(); renderAll(); toast('Program dimuat');
+        invalidateRun(); bpSet = new Set(); history = []; future = []; selectedStmtId = null;
+        persist(); refreshAll(); toast('Program dimuat');
       } catch(err){ toast('Bukan .flowrun yang valid'); }
     });
     e.target.value = '';
   };
-  q('.flowrun-btn-copy-source').onclick = ()=>copyText(JSON.stringify(program, null, 2));
+  q('.flowrun-btn-copy-source').onclick = () => copyText(JSON.stringify(program, null, 2));
   q('.flowrun-btn-paste-source').onclick = pasteSource;
-  q('.flowrun-btn-copy-dot').onclick = ()=>copyText(render_dot(JSON.stringify(program), viewFun==='main'?'main':viewFun));
-  q('.flowrun-btn-copy-gencode').onclick = ()=>copyText(q('.flowrun-code').textContent);
-  q('.flowrun-program-name').onchange = e => { program.name = e.target.value; touch(); };
-  q('.flowrun-btn-config').onclick = openConfig;
-  q('.flowrun-btn-config-close').onclick = closeConfig;
+  q('.flowrun-btn-copy-dot').onclick = () => copyText(render_dot(JSON.stringify(program), viewFun === 'main' ? 'main' : viewFun));
+  q('.flowrun-btn-copy-gencode').onclick = () => copyText(q('.flowrun-code').textContent);
+  const nameInput = q('.flowrun-program-name');
+  nameInput.classList.remove('flowrun--disabled');
+  nameInput.maxLength = 30;
+  nameInput.oninput = () => {
+    program.name = nameInput.value.trim();
+    nameInput.style.width = Math.max(nameInput.value.length + 3, 10) + 'ch';
+    afterLiveEdit();
+  };
+  q('.flowrun-btn-config').onclick = () => { renderConfig(); document.querySelector('dialog.flowrun-config').showModal(); };
+  q('.flowrun-btn-config-close').onclick = () => {
+    const c = program.config;
+    for (const [cls, key] of [
+      ['flowrun-cb-show-functions','showFunctions'], ['flowrun-cb-show-gen-code','showGenCode'],
+      ['flowrun-cb-show-debug-vars','showDebugVars'], ['flowrun-cb-show-io-btns','showIoBtns'],
+      ['flowrun-cb-use-input-prompt','useInputPrompt'], ['flowrun-cb-echo-entered-value','echoEnteredValue'],
+    ]){
+      const el = document.querySelector('.' + cls);
+      if (el) c[key] = el.checked;
+    }
+    afterLiveEdit(); refreshAll();
+  };
   q('.flowrun-btn-zoom-reset').onclick = renderDiagram;
   q('.flowrun-btn-undo').onclick = undo;
   q('.flowrun-btn-redo').onclick = redo;
-  q('.flowrun-btn-run').onclick = startRun;
-  q('.flowrun-btn-run-step').onclick = ()=>{
-    if (!dbg){ startDebug(); }
-    handleDebug(JSON.parse(dbg.step()));
-  };
-  q('.flowrun-btn-breakpoint').onclick = ()=>{
-    bpArmed = !bpArmed;
-    toast(bpArmed ? 'Klik node untuk mengatur breakpoint' : 'Mode breakpoint dimatikan');
-    renderButtons();
+  q('.flowrun-btn-run').onclick = () => { if (dbg) handleDebug(JSON.parse(dbg.continue_run())); else startRun(); };
+  q('.flowrun-btn-run-step').onclick = () => { if (!dbg) startDebug(false); handleDebug(JSON.parse(dbg.step())); };
+  q('.flowrun-btn-breakpoint').onclick = () => {
+    if (!selectedStmtId) return;
+    if (bpSet.has(selectedStmtId)) bpSet.delete(selectedStmtId); else bpSet.add(selectedStmtId);
+    renderDiagram(); updateButtons();
   };
   q('.flowrun-btn-stop').onclick = stopAll;
-  q('.flowrun-btn-clear-output').onclick = clearOutput;
+  q('.flowrun-btn-clear-output').onclick = () => { clearRuntime(); clearSyntax(); };
   const sel = q('.flowrun-gencode-lang');
   sel.innerHTML = '';
   if (wasmReady){
@@ -881,25 +990,20 @@ function wire(){
     }
   }
   sel.value = program.config.lang;
-  sel.onchange = e => { program.config.lang = e.target.value; touch(); };
-  q('.flowrun-debug-vars').innerHTML = '';
+  sel.onchange = () => { program.config.lang = sel.value; afterLiveEdit(); };
+  // drag on the diagram keeps pan/zoom; a click on empty space deselects (handled above)
 }
 
-/* ---------- boot ---------- */
+/* ================= boot ================= */
 async function boot(){
   loadProgram();
-  const tpl = document.getElementById('flowrun-template');
-  document.querySelector('.flowrun-instance').append(tpl.content.cloneNode(true));
+  document.querySelector('.flowrun-instance').append(document.getElementById('flowrun-template').content.cloneNode(true));
   wire();
-  try {
-    await initWasm();
-    wasmReady = true;
-  } catch(e){
-    document.title = 'BOOTERR ' + e;
-    return;
-  }
-  renderAll();
-  toast('Mesin FlowRun (Rust) siap');
+  try { await initWasm(); wasmReady = true; }
+  catch(e){ document.title = 'BOOTERR ' + e; return; }
+  wire();                     // language list needs the wasm module
+  refreshAll();
+  renderDiagram();
 }
 boot();
 </script>

@@ -47,6 +47,14 @@ pub fn render_dot(json: &str, raw_id: &str) -> Result<String, String> {
     Ok(generate(function, &FlowRunTheme::default()))
 }
 
+/// Parse a FlowRun expression without running it: the statement editor calls
+/// this on every keystroke and surfaces failures as a syntax error.
+pub fn check_expr(text: &str) -> Result<String, String> {
+    flowrun_core::expression::parse_expression("check", text)
+        .map(|_| "ok".to_string())
+        .map_err(|e| e.to_string())
+}
+
 /// Names of every function in the project, `main` first, comma separated.
 pub fn function_names(json: &str) -> Result<String, String> {
     let program = Program::from_json(json).map_err(|e| e.to_string())?;
@@ -423,6 +431,11 @@ mod bindings {
     #[wasm_bindgen]
     pub fn function_names(json: &str) -> Result<String, JsValue> {
         super::function_names(json).map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen]
+    pub fn check_expr(text: &str) -> Result<String, JsValue> {
+        super::check_expr(text).map_err(|e| JsValue::from_str(&e))
     }
 
     #[wasm_bindgen]

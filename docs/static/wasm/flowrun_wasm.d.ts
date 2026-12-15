@@ -28,6 +28,8 @@ export class WasmRunner {
     start(): string;
 }
 
+export function check_expr(text: string): string;
+
 export function function_names(json: string): string;
 
 export function generate_code(json: string, lang: string): string;
@@ -46,6 +48,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_wasmdebugger_free: (a: number, b: number) => void;
     readonly __wbg_wasmrunner_free: (a: number, b: number) => void;
+    readonly check_expr: (a: number, b: number) => [number, number, number, number];
     readonly function_names: (a: number, b: number) => [number, number, number, number];
     readonly generate_code: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly languages: () => [number, number];
