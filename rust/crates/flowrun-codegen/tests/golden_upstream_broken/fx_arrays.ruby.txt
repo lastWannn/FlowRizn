@@ -1,0 +1,15 @@
+
+=begin
+uji array dan matriks
+=end
+a = Array.new(5, 0)
+m = Array.new(2) { Array.new(3, 0) }
+kata = Array.new(3, '')
+a[0] = 10
+a[1] = a[0] + 5
+m[1][2] = 7
+kata[1] = "dua"
+puts(a[1])
+puts(m[1][2])
+puts(a[0] + m[1][2])
+puts(kata[1])

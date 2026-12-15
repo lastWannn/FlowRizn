@@ -1,0 +1,18 @@
+using System;
+class Fibonacci10-FlowRun+Rust {
+
+  static void Main() {
+    /* Fibonacci pertama: FlowRun menjalankan flowchart ini; Rust adalah implementasi ekuivalen. */
+    int n = 10;
+    int a = 0;
+    int b = 1;
+    int next = 0;
+    Console.WriteLine("Fibonacci 10 angka:");
+    for (int i = 1; i <= n; i += 1) {
+      Console.WriteLine(a);
+      next = a + b;
+      a = b;
+      b = next;
+    }
+  }
+}

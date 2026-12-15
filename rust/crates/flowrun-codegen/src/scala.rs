@@ -104,6 +104,11 @@ impl Brace for Scala {
         format!("/* {} */", text)
     }
 
+    /// Upstream Scala functions return their last expression: no `return` keyword.
+    fn return_line(&self, value: &str) -> String {
+        value.to_string()
+    }
+
     fn do_footer(&self, cond: &str) -> String {
         format!("}} while ({})", cond)
     }

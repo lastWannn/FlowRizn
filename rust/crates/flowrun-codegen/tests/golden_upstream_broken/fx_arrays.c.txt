@@ -1,0 +1,30 @@
+#include <stdbool.h>
+#include <string.h>
+#include <stdio.h>
+
+int main() {
+  /* uji array dan matriks */
+  int a[5];
+  for (int i = 0; i < 5; i++) {
+    a[i] = 0;
+  }
+  int m[2];
+  for (int i = 0; i < 2; i++) {
+    for (int j = 0; j < 3; j++) {
+      m[i][j] = 0;
+    }
+  }
+  char kata[3][100];
+  for (int i = 0; i < 3; i++) {
+    strcpy(kata[i], "");
+  }
+  a[0] = 10;
+  a[1] = a[0] + 5;
+  m[1][2] = 7;
+  kata[1] = "dua";
+  printf(a[1]);
+  printf(m[1][2]);
+  printf(a[0] + m[1][2]);
+  printf(kata[1]);
+  return 0;
+}

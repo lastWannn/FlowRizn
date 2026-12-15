@@ -1,0 +1,17 @@
+public class ArrayMatriks {
+
+  public static void main(String args[]) {
+    /* uji array dan matriks */
+    int[] a = new int[5];
+    int[][] m = new int[2][3];
+    String[] kata = new String[3];
+    a[0] = 10;
+    a[1] = a[0] + 5;
+    m[1][2] = 7;
+    kata[1] = "dua";
+    System.out.println(a[1]);
+    System.out.println(m[1][2]);
+    System.out.println(a[0] + m[1][2]);
+    System.out.println(kata[1]);
+  }
+}

@@ -1,0 +1,35 @@
+using namespace std;
+#include <stdbool.h>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  /* uji semua loop dan tipe */
+  int total = 0;
+  int i = 0;
+  double pi = 3.5;
+  char sambut[] = "halo";
+  bool ok = true;
+  for (int i = 1; i <= 5; i += 1) {
+    total = total + i;
+  }
+  cout << total << endl;
+  cout << pi << endl;
+  cout << sambut + " dunia" << endl;
+  cout << ok << endl;
+  int hit = 3;
+  while (hit > 0) {
+    hit = hit - 1;
+  }
+  cout << hit << endl;
+  do {
+    hit = hit + 1;
+  } while (hit < 2);
+  cout << hit << endl;
+  if (ok && hit == 2) {
+    cout << "ya" << endl;
+  } else {
+    cout << "tidak" << endl;
+  }
+  return 0;
+}

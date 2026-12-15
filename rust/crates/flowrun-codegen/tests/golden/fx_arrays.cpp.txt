@@ -1,0 +1,31 @@
+using namespace std;
+#include <stdbool.h>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  /* uji array dan matriks */
+  int a[5];
+  for (int i = 0; i < 5; i++) {
+    a[i] = 0;
+  }
+  int m[2];
+  for (int i = 0; i < 2; i++) {
+    for (int j = 0; j < 3; j++) {
+      m[i][j] = 0;
+    }
+  }
+  char kata[3][100];
+  for (int i = 0; i < 3; i++) {
+    strcpy(kata[i], "");
+  }
+  a[0] = 10;
+  a[1] = a[0] + 5;
+  m[1][2] = 7;
+  kata[1] = "dua";
+  cout << a[1] << endl;
+  cout << m[1][2] << endl;
+  cout << a[0] + m[1][2] << endl;
+  cout << kata[1] << endl;
+  return 0;
+}

@@ -1,0 +1,20 @@
+using namespace std;
+#include <stdbool.h>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  /* Fibonacci pertama: FlowRun menjalankan flowchart ini; Rust adalah implementasi ekuivalen. */
+  int n = 10;
+  int a = 0;
+  int b = 1;
+  int next = 0;
+  cout << "Fibonacci 10 angka:" << endl;
+  for (int i = 1; i <= n; i += 1) {
+    cout << a << endl;
+    next = a + b;
+    a = b;
+    b = next;
+  }
+  return 0;
+}

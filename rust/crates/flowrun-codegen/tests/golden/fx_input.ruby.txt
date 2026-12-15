@@ -1,0 +1,15 @@
+
+=begin
+uji input dan manipulasi string
+=end
+print(""siapa namamu"")
+nama = $stdin.read
+umur = $stdin.read
+puts("hai " + nama)
+if umur >= 18 then
+  puts("dewasa")
+else
+  puts("anak")
+end
+sapaan = "Halo " + nama
+puts(sapaan)

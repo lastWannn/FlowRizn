@@ -1,0 +1,12 @@
+/* uji array dan matriks */
+let a = Array(5).fill(0);
+let m = Array(2).fill(Array(3).fill(0));
+let kata = Array(3).fill('');
+a[0] = 10;
+a[1] = a[0] + 5;
+m[1][2] = 7;
+kata[1] = "dua";
+console.log(a[1]);
+console.log(m[1][2]);
+console.log(a[0] + m[1][2]);
+console.log(kata[1]);

@@ -1,0 +1,12 @@
+/* Fibonacci pertama: FlowRun menjalankan flowchart ini; Rust adalah implementasi ekuivalen. */
+let n = 10;
+let a = 0;
+let b = 1;
+let next = 0;
+console.log("Fibonacci 10 angka:");
+for (let i = 1; i <= n; i += 1) {
+  console.log(a);
+  next = a + b;
+  a = b;
+  b = next;
+}

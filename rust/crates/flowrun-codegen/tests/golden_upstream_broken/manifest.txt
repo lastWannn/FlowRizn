@@ -1,0 +1,20 @@
+fibonacci_10.c.txt  upstream C emits printf(expr), which does not compile
+fibonacci_10.php.txt  upstream PHP emits JS 'let', unquoted readline prompt and drops newlines
+fx_loops.c.txt  upstream C emits printf(expr), which does not compile
+fx_loops.php.txt  upstream PHP emits JS 'let', unquoted readline prompt and drops newlines
+fx_functions.c.txt  upstream C emits printf(expr), which does not compile
+fx_functions.php.txt  upstream PHP emits JS 'let', unquoted readline prompt and drops newlines
+fx_input.c.txt  upstream C emits printf(expr), which does not compile
+fx_input.php.txt  upstream PHP emits JS 'let', unquoted readline prompt and drops newlines
+input_echo.c.txt  upstream C emits printf(expr), which does not compile
+input_echo.php.txt  upstream PHP emits JS 'let', unquoted readline prompt and drops newlines
+fx_arrays.c.txt  upstream C emits printf(expr), which does not compile
+fx_arrays.python.txt  upstream Python writes `""" text """ */` for comments
+fibonacci_10.python.txt  upstream Python writes `""" text """ */` for comments
+fx_loops.python.txt  upstream Python writes `""" text """ */` for comments
+fx_functions.python.txt  upstream Python writes `""" text """ */` for comments
+fx_input.python.txt  upstream Python writes `""" text """ */` for comments
+fibonacci_10.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` keyword and closes do-while with `} while`
+fx_loops.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` keyword and closes do-while with `} while`
+fx_functions.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` keyword and closes do-while with `} while`
+fx_arrays.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` keyword and closes do-while with `} while`

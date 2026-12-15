@@ -1,0 +1,12 @@
+using namespace std;
+#include <stdbool.h>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  int n = 0;
+  cout << "angka?";
+  cin >> n;
+  cout << "n=" + n << endl;
+  return 0;
+}

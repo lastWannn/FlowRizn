@@ -1,0 +1,27 @@
+
+def add(a, b)
+  return a + b
+end
+
+def sapa(nama)
+  puts("hai " + nama)
+end
+
+def genap(x)
+  return x % 2 == 0
+end
+
+=begin
+uji fungsi dengan parameter dan return
+=end
+hasil = 0
+duakali = 0
+hasil = add(2, 3)
+duakali = add(hasil, 4) * 2
+puts(duakali)
+sapa("budi")
+if genap(10) then
+  puts("genap")
+else
+  puts("ganjil")
+end

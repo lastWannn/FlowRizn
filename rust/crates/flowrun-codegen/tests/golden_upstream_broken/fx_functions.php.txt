@@ -1,0 +1,26 @@
+<?php
+/* uji fungsi dengan parameter dan return */
+$hasil = 0;
+$duakali = 0;
+$hasil = add(2, 3);
+$duakali = add($hasil, 4) * 2;
+print($duakali);
+sapa("budi");
+if (genap(10)) {
+  print("genap");
+} else {
+  print("ganjil");
+}
+
+function add($a, $b) {
+  return $a + $b;
+}
+
+function sapa($nama) {
+  print("hai " + $nama);
+}
+
+function genap($x) {
+  return $x % 2 == 0;
+}
+?>

@@ -1,0 +1,12 @@
+/* Fibonacci pertama: FlowRun menjalankan flowchart ini; Rust adalah implementasi ekuivalen. */
+var n: Int = 10
+var a: Int = 0
+var b: Int = 1
+var next: Int = 0
+print("Fibonacci 10 angka:")
+for i in stride(from: 1, through: n, by: 1) {
+  print(a)
+  next = a + b
+  a = b
+  b = next
+}

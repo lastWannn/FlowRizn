@@ -1,0 +1,29 @@
+public class Fungsi {
+
+  public static void main(String args[]) {
+    /* uji fungsi dengan parameter dan return */
+    int hasil = 0;
+    int duakali = 0;
+    hasil = add(2, 3);
+    duakali = add(hasil, 4) * 2;
+    System.out.println(duakali);
+    sapa("budi");
+    if (genap(10)) {
+      System.out.println("genap");
+    } else {
+      System.out.println("ganjil");
+    }
+  }
+
+  public static int add(int a, int b) {
+    return a + b;
+  }
+
+  public static void sapa(String nama) {
+    System.out.println("hai " + nama);
+  }
+
+  public static boolean genap(int x) {
+    return x % 2 == 0;
+  }
+}

@@ -1,0 +1,8 @@
+import kotlin.math.*
+
+fun main() {
+  var n: Int = 0
+  print("angka?")
+  n = readLine()!!.toInt()
+  println("n=" + n)
+}

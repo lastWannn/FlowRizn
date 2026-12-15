@@ -1,0 +1,32 @@
+public class LoopDanTipe {
+
+  public static void main(String args[]) {
+    /* uji semua loop dan tipe */
+    int total = 0;
+    int i = 0;
+    double pi = 3.5;
+    String sambut = "halo";
+    boolean ok = true;
+    for (int i = 1; i <= 5; i += 1) {
+      total = total + i;
+    }
+    System.out.println(total);
+    System.out.println(pi);
+    System.out.println(sambut + " dunia");
+    System.out.println(ok);
+    int hit = 3;
+    while (hit > 0) {
+      hit = hit - 1;
+    }
+    System.out.println(hit);
+    do {
+      hit = hit + 1;
+    } while (hit < 2);
+    System.out.println(hit);
+    if (ok && hit == 2) {
+      System.out.println("ya");
+    } else {
+      System.out.println("tidak");
+    }
+  }
+}

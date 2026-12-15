@@ -43,7 +43,6 @@ impl CodeGen for Kotlin {
 impl Brace for Kotlin {
     fn prelude(&self, g: &mut Gen<'_>) -> Result<(), String> {
         g.add_line("import kotlin.math.*");
-        g.add_empty_line();
         Ok(())
     }
 
@@ -83,6 +82,10 @@ impl Brace for Kotlin {
 
     fn comment_line(&self, text: &str) -> String {
         format!("/* {} */", text)
+    }
+
+    fn return_line(&self, value: &str) -> String {
+        format!("return {value}")
     }
 
     fn do_footer(&self, cond: &str) -> String {

@@ -1,0 +1,18 @@
+using System;
+class ArrayMatriks {
+
+  static void Main() {
+    /* uji array dan matriks */
+    int[] a = new int[5];
+    int[,] m = new int[2, 3];
+    string[] kata = new string[3];
+    a[0] = 10;
+    a[1] = a[0] + 5;
+    m[1, 2] = 7;
+    kata[1] = "dua";
+    Console.WriteLine(a[1]);
+    Console.WriteLine(m[1, 2]);
+    Console.WriteLine(a[0] + m[1, 2]);
+    Console.WriteLine(kata[1]);
+  }
+}

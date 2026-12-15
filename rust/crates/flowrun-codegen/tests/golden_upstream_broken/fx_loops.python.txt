@@ -1,0 +1,27 @@
+import math
+
+ """ uji semua loop dan tipe """ */
+total = 0
+i = 0
+pi = 3.5
+sambut = "halo"
+ok = True
+for i in range(1, 5+1, 1):
+  total = total + i
+print(total)
+print(pi)
+print(sambut + " dunia")
+print(ok)
+hit = 3
+while hit > 0:
+  hit = hit - 1
+print(hit)
+while True:
+  hit = hit + 1
+  if not hit < 2:
+    break
+print(hit)
+if ok and hit == 2:
+  print("ya")
+else:
+  print("tidak")

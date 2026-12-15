@@ -1,0 +1,19 @@
+#include <stdbool.h>
+#include <string.h>
+#include <stdio.h>
+
+int main() {
+  /* uji input dan manipulasi string */
+  printf(""siapa namamu"");
+  scanf("%d", nama);
+  scanf("%d", umur);
+  printf("hai " + nama);
+  if (umur >= 18) {
+    printf("dewasa");
+  } else {
+    printf("anak");
+  }
+  char sapaan[] = "Halo " + nama;
+  printf(sapaan);
+  return 0;
+}

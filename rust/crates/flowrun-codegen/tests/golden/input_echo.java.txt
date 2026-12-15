@@ -1,0 +1,12 @@
+import java.util.*;
+
+public class Inputecho-Rustwasm {
+  static Scanner scanner = new Scanner(System.in);
+
+  public static void main(String args[]) {
+    int n = 0;
+    System.out.print("angka?");
+    n = scanner.nextInt();
+    System.out.println("n=" + n);
+  }
+}

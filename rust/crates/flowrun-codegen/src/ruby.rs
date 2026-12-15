@@ -25,6 +25,8 @@ impl CodeGen for Ruby {
     }
 
     fn generate(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        // Upstream RubyGenerator starts its output with an empty line.
+        g.add_empty_line();
         generate_gen(self, g)
     }
 
@@ -89,14 +91,26 @@ impl Brace for Ruby {
         }
     }
 
-    /// `=begin`/`=end` must sit at column 0 to be recognised, so a per-line `#`
-    /// comment is used instead of the upstream block form.
     fn block_end(&self) -> &'static str {
         "end"
     }
 
     fn comment_line(&self, text: &str) -> String {
         format!("# {}", text)
+    }
+
+    /// Upstream emits Ruby block comments (`=begin` … `=end`); matched verbatim.
+    fn comment_lines(&self, text: &str) -> Vec<String> {
+        vec!["=begin".to_string(), text.to_string(), "=end".to_string()]
+    }
+
+    fn return_line(&self, value: &str) -> String {
+        format!("return {value}")
+    }
+
+    /// Upstream RubyGenerator writes the functions before the main body.
+    fn functions_first(&self) -> bool {
+        true
     }
 
     fn if_header(&self, cond: &str) -> String {

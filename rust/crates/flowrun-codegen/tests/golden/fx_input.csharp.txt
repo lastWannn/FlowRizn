@@ -1,0 +1,18 @@
+using System;
+class InputDanString {
+
+  static void Main() {
+    /* uji input dan manipulasi string */
+    Console.Write(""siapa namamu"");
+    nama = Console.ReadLine();
+    umur = Console.ReadLine();
+    Console.WriteLine("hai " + nama);
+    if (umur >= 18) {
+      Console.WriteLine("dewasa");
+    } else {
+      Console.WriteLine("anak");
+    }
+    string sapaan = "Halo " + nama;
+    Console.WriteLine(sapaan);
+  }
+}

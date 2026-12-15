@@ -23,12 +23,10 @@ fn main() {
     let addr = std::env::var("FLOWRUN_API_ADDR").unwrap_or_else(|_| "0.0.0.0:8088".into());
     let listener = TcpListener::bind(&addr).expect("bind");
     eprintln!("flowrun-api listening on {addr}");
-    for stream in listener.incoming() {
-        if let Ok(stream) = stream {
-            std::thread::spawn(move || {
-                let _ = handle(stream);
-            });
-        }
+    for stream in listener.incoming().flatten() {
+        std::thread::spawn(move || {
+            let _ = handle(stream);
+        });
     }
 }
 
@@ -66,12 +64,16 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     let mut content_length = 0usize;
     let mut accept_gzip = false;
     for line in lines {
-        let Some((name, value)) = line.split_once(':') else { continue };
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
         if name.trim().eq_ignore_ascii_case("content-length") {
             content_length = value.trim().parse().unwrap_or(0);
         }
         if name.trim().eq_ignore_ascii_case("accept-encoding") {
-            accept_gzip = value.split(',').any(|e| e.trim().eq_ignore_ascii_case("gzip"));
+            accept_gzip = value
+                .split(',')
+                .any(|e| e.trim().eq_ignore_ascii_case("gzip"));
         }
     }
     if content_length > 8 << 20 {
@@ -98,7 +100,12 @@ fn find_headers_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
-fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &str) -> std::io::Result<()> {
+fn respond(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    body: &str,
+) -> std::io::Result<()> {
     let head = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
@@ -129,13 +136,21 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 &json_error("editor assets not found; set FLOWRUN_REPO"),
             ),
         },
-        ("GET", "/wasm") => {
-            respond(&mut stream, "200 OK", "text/html; charset=utf-8", WASM_EDITOR_HTML)
-        }
+        ("GET", "/wasm") => respond(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            WASM_EDITOR_HTML,
+        ),
         ("GET", "/playground") => {
             respond(&mut stream, "200 OK", "text/html; charset=utf-8", page())
         }
-        ("GET", "/health") => respond(&mut stream, "200 OK", "application/json", "{\"status\":\"ok\"}"),
+        ("GET", "/health") => respond(
+            &mut stream,
+            "200 OK",
+            "application/json",
+            "{\"status\":\"ok\"}",
+        ),
         ("GET", "/api/sample") => {
             let body = serde_json::json!({ "program": SAMPLE }).to_string();
             respond(&mut stream, "200 OK", "application/json", &body)
@@ -143,10 +158,22 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         ("POST", "/api/run") => {
             let parsed: serde_json::Value = match serde_json::from_str(&req.body) {
                 Ok(v) => v,
-                Err(e) => return respond(&mut stream, "400 Bad Request", "application/json", &json_error(&e.to_string())),
+                Err(e) => {
+                    return respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json",
+                        &json_error(&e.to_string()),
+                    )
+                }
             };
             let Some(program_text) = parsed.get("program").and_then(|v| v.as_str()) else {
-                return respond(&mut stream, "400 Bad Request", "application/json", &json_error("missing 'program'"));
+                return respond(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("missing 'program'"),
+                );
             };
             match Program::from_json(program_text) {
                 Ok(program) => match flowrun_core::interpreter::run_program(&program) {
@@ -156,7 +183,12 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                     }
                     Err(e) => {
                         let body = serde_json::json!({ "error": e.to_string() }).to_string();
-                        respond(&mut stream, "422 Unprocessable Entity", "application/json", &body)
+                        respond(
+                            &mut stream,
+                            "422 Unprocessable Entity",
+                            "application/json",
+                            &body,
+                        )
                     }
                 },
                 Err(e) => {
@@ -168,14 +200,34 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         ("POST", "/api/codegen") => {
             let parsed: serde_json::Value = match serde_json::from_str(&req.body) {
                 Ok(v) => v,
-                Err(e) => return respond(&mut stream, "400 Bad Request", "application/json", &json_error(&e.to_string())),
+                Err(e) => {
+                    return respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json",
+                        &json_error(&e.to_string()),
+                    )
+                }
             };
             let Some(program_text) = parsed.get("program").and_then(|v| v.as_str()) else {
-                return respond(&mut stream, "400 Bad Request", "application/json", &json_error("missing 'program'"));
+                return respond(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("missing 'program'"),
+                );
             };
-            let lang = parsed.get("lang").and_then(|v| v.as_str()).unwrap_or("python");
+            let lang = parsed
+                .get("lang")
+                .and_then(|v| v.as_str())
+                .unwrap_or("python");
             let Some(language) = parse_language(lang) else {
-                return respond(&mut stream, "400 Bad Request", "application/json", &json_error("unknown language"));
+                return respond(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("unknown language"),
+                );
             };
             match Program::from_json(program_text) {
                 Ok(program) => match flowrun_codegen::generate(&program, language) {
@@ -185,7 +237,12 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                     }
                     Err(e) => {
                         let body = serde_json::json!({ "error": e }).to_string();
-                        respond(&mut stream, "422 Unprocessable Entity", "application/json", &body)
+                        respond(
+                            &mut stream,
+                            "422 Unprocessable Entity",
+                            "application/json",
+                            &body,
+                        )
                     }
                 },
                 Err(e) => {
@@ -201,7 +258,12 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                     return respond_bytes(&mut stream, resp.0, resp.1, resp.2, gzipped);
                 }
             }
-            respond(&mut stream, "404 Not Found", "application/json", &json_error("not found"))
+            respond(
+                &mut stream,
+                "404 Not Found",
+                "application/json",
+                &json_error("not found"),
+            )
         }
     }
 }
@@ -277,7 +339,11 @@ fn respond_bytes(
     body: Vec<u8>,
     gzipped: bool,
 ) -> std::io::Result<()> {
-    let encoding = if gzipped { "Content-Encoding: gzip\r\n" } else { "" };
+    let encoding = if gzipped {
+        "Content-Encoding: gzip\r\n"
+    } else {
+        ""
+    };
     let head = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\n{encoding}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
@@ -308,7 +374,17 @@ fn parse_language(name: &str) -> Option<Language> {
 }
 
 const LANGS: &[&str] = &[
-    "java", "javascript", "python", "scala", "csharp", "c++", "c", "kotlin", "php", "swift", "ruby",
+    "java",
+    "javascript",
+    "python",
+    "scala",
+    "csharp",
+    "c++",
+    "c",
+    "kotlin",
+    "php",
+    "swift",
+    "ruby",
 ];
 
 fn page() -> &'static str {

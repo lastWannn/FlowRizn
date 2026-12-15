@@ -1,0 +1,5 @@
+import math
+
+n = 0
+n = input("angka?")
+print("n=" + n)

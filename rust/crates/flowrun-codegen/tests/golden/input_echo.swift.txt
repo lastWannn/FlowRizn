@@ -1,0 +1,4 @@
+var n: Int = 0
+print("angka?")
+n = Int(readLine()!)!
+print("n=" + n)

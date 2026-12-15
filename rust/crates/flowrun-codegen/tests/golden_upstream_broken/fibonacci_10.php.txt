@@ -1,0 +1,14 @@
+<?php
+/* Fibonacci pertama: FlowRun menjalankan flowchart ini; Rust adalah implementasi ekuivalen. */
+$n = 10;
+$a = 0;
+$b = 1;
+$next = 0;
+print("Fibonacci 10 angka:");
+for (let i = 1; i <= $n; i += 1) {
+  print($a);
+  $next = $a + $b;
+  $a = $b;
+  $b = $next;
+}
+?>

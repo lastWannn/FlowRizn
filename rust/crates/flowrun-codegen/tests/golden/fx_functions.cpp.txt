@@ -1,0 +1,32 @@
+using namespace std;
+#include <stdbool.h>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  /* uji fungsi dengan parameter dan return */
+  int hasil = 0;
+  int duakali = 0;
+  hasil = add(2, 3);
+  duakali = add(hasil, 4) * 2;
+  cout << duakali << endl;
+  sapa("budi");
+  if (genap(10)) {
+    cout << "genap" << endl;
+  } else {
+    cout << "ganjil" << endl;
+  }
+  return 0;
+}
+
+int add(int a, int b) {
+  return a + b;
+}
+
+void sapa(char nama) {
+  cout << "hai " + nama << endl;
+}
+
+bool genap(int x) {
+  return x % 2 == 0;
+}

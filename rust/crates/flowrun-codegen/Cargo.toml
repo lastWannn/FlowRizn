@@ -11,3 +11,6 @@ path = "src/lib.rs"
 
 [dependencies]
 flowrun-core = { path = "../flowrun-core" }
+
+[dev-dependencies]
+serde_json = { workspace = true }

@@ -1,0 +1,33 @@
+using System;
+class LoopDanTipe {
+
+  static void Main() {
+    /* uji semua loop dan tipe */
+    int total = 0;
+    int i = 0;
+    double pi = 3.5;
+    string sambut = "halo";
+    bool ok = true;
+    for (int i = 1; i <= 5; i += 1) {
+      total = total + i;
+    }
+    Console.WriteLine(total);
+    Console.WriteLine(pi);
+    Console.WriteLine(sambut + " dunia");
+    Console.WriteLine(ok);
+    int hit = 3;
+    while (hit > 0) {
+      hit = hit - 1;
+    }
+    Console.WriteLine(hit);
+    do {
+      hit = hit + 1;
+    } while (hit < 2);
+    Console.WriteLine(hit);
+    if (ok && hit == 2) {
+      Console.WriteLine("ya");
+    } else {
+      Console.WriteLine("tidak");
+    }
+  }
+}

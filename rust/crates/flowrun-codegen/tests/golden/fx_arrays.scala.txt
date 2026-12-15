@@ -1,0 +1,17 @@
+object ArrayMatriks {
+
+  def main(args: Array[String]): Unit = {
+    /* uji array dan matriks */
+    var a: Array[Int] = Array.ofDim[Int](5)
+    var m: Array[Array[Int]] = Array.ofDim[Int](2, 3)
+    var kata: Array[String] = Array.ofDim[String](3)
+    a(0) = 10
+    a(1) = a(0) + 5
+    m(1)(2) = 7
+    kata(1) = "dua"
+    println(a(1))
+    println(m(1)(2))
+    println(a(0) + m(1)(2))
+    println(kata(1))
+  }
+}

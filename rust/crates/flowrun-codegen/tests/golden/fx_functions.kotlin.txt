@@ -1,0 +1,28 @@
+import kotlin.math.*
+
+fun main() {
+  /* uji fungsi dengan parameter dan return */
+  var hasil: Int = 0
+  var duakali: Int = 0
+  hasil = add(2, 3)
+  duakali = add(hasil, 4) * 2
+  println(duakali)
+  sapa("budi")
+  if (genap(10)) {
+    println("genap")
+  } else {
+    println("ganjil")
+  }
+}
+
+fun add(a: Int, b: Int): Int {
+  return a + b
+}
+
+fun sapa(nama: String): Unit {
+  println("hai " + nama)
+}
+
+fun genap(x: Int): Boolean {
+  return x % 2 == 0
+}

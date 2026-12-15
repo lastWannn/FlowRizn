@@ -55,6 +55,22 @@ pub trait Brace: CodeGen {
 
     fn comment_line(&self, text: &str) -> String;
 
+    /// Comment emission; Ruby's `=begin`/`=end` spans three lines upstream.
+    fn comment_lines(&self, text: &str) -> Vec<String> {
+        vec![self.comment_line(text)]
+    }
+
+    /// `return` statement text. Scala's function value is the last expression
+    /// (no keyword, no semicolon); Swift/Kotlin drop the semicolon.
+    fn return_line(&self, value: &str) -> String {
+        format!("return {value};")
+    }
+
+    /// The original Ruby generator emits helper functions before `main`.
+    fn functions_first(&self) -> bool {
+        false
+    }
+
     /// Closes an `if` / `while` / `for` body. Ruby uses `end`, everything else `}`.
     fn block_end(&self) -> &'static str {
         "}"
@@ -113,10 +129,17 @@ pub fn generate_gen<L: Brace>(lang: &L, g: &mut Gen<'_>) -> Result<(), String> {
         g.incr_indent();
     }
 
-    gen_main(lang, g)?;
     let funcs: Vec<flowrun_core::Function> = g.program.functions.clone();
-    for function in &funcs {
-        gen_function(lang, g, function)?;
+    if lang.functions_first() {
+        for function in &funcs {
+            gen_function(lang, g, function)?;
+        }
+        gen_main(lang, g)?;
+    } else {
+        gen_main(lang, g)?;
+        for function in &funcs {
+            gen_function(lang, g, function)?;
+        }
     }
 
     if let Some(line) = lang.root_close() {
@@ -200,8 +223,10 @@ pub fn gen_statement<L: Brace>(lang: &L, g: &mut Gen<'_>, stmt: &Statement) -> R
             g.add_line_for(&line, id);
         }
         Statement::Assign { id, name, value } => {
+            // Upstream parses the assign target as an expression, so matrix
+            // writes pick up the language's own index syntax (`m(1)(2)`, `m[1, 2]`).
+            let local = lang.parse_gen_expr(g, name)?;
             let gen_value = lang.parse_gen_expr(g, value)?;
-            let local = lang.var_name(name);
             let line = lang.assign_line(&local, &gen_value);
             g.add_line_for(&line, id);
         }
@@ -231,7 +256,7 @@ pub fn gen_statement<L: Brace>(lang: &L, g: &mut Gen<'_>, stmt: &Statement) -> R
         Statement::Return { id, maybe_value } => {
             if let Some(value) = maybe_value {
                 let gen_value = lang.parse_gen_expr(g, value)?;
-                g.add_line_for(&format!("return {};", gen_value), id);
+                g.add_line_for(&lang.return_line(&gen_value), id);
             }
         }
         Statement::If {
@@ -292,8 +317,9 @@ pub fn gen_statement<L: Brace>(lang: &L, g: &mut Gen<'_>, stmt: &Statement) -> R
             g.add_line_for(end, id);
         }
         Statement::Comment { id, text } => {
-            let line = lang.comment_line(text);
-            g.add_line_for(&line, id);
+            for line in lang.comment_lines(text) {
+                g.add_line_for(&line, id);
+            }
         }
     }
     Ok(())

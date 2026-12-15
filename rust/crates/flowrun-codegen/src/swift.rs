@@ -92,6 +92,10 @@ impl Brace for Swift {
         format!("/* {} */", text)
     }
 
+    fn return_line(&self, value: &str) -> String {
+        format!("return {value}")
+    }
+
     fn if_header(&self, cond: &str) -> String {
         format!("if {} {{", cond)
     }

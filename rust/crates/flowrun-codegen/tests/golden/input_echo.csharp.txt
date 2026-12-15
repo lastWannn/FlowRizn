@@ -1,0 +1,10 @@
+using System;
+class Inputecho-Rustwasm {
+
+  static void Main() {
+    int n = 0;
+    Console.Write("angka?");
+    n = Convert.ToInt32(Console.ReadLine());
+    Console.WriteLine("n=" + n);
+  }
+}

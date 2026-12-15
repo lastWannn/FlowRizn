@@ -1,0 +1,31 @@
+#include <stdbool.h>
+#include <string.h>
+#include <stdio.h>
+
+int main() {
+  /* uji fungsi dengan parameter dan return */
+  int hasil = 0;
+  int duakali = 0;
+  hasil = add(2, 3);
+  duakali = add(hasil, 4) * 2;
+  printf(duakali);
+  sapa("budi");
+  if (genap(10)) {
+    printf("genap");
+  } else {
+    printf("ganjil");
+  }
+  return 0;
+}
+
+int add(int a, int b) {
+  return a + b;
+}
+
+void sapa(char nama) {
+  printf("hai " + nama);
+}
+
+bool genap(int x) {
+  return x % 2 == 0;
+}

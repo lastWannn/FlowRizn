@@ -1,0 +1,11 @@
+/* uji input dan manipulasi string */
+nama = prompt(""siapa namamu"");
+umur = prompt();
+console.log("hai " + nama);
+if (umur >= 18) {
+  console.log("dewasa");
+} else {
+  console.log("anak");
+}
+let sapaan = "Halo " + nama;
+console.log(sapaan);

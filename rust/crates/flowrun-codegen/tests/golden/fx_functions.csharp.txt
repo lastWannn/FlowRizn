@@ -1,0 +1,30 @@
+using System;
+class Fungsi {
+
+  static void Main() {
+    /* uji fungsi dengan parameter dan return */
+    int hasil = 0;
+    int duakali = 0;
+    hasil = add(2, 3);
+    duakali = add(hasil, 4) * 2;
+    Console.WriteLine(duakali);
+    sapa("budi");
+    if (genap(10)) {
+      Console.WriteLine("genap");
+    } else {
+      Console.WriteLine("ganjil");
+    }
+  }
+
+  static int add(int a, int b) {
+    return a + b;
+  }
+
+  static void sapa(string nama) {
+    Console.WriteLine("hai " + nama);
+  }
+
+  static bool genap(int x) {
+    return x % 2 == 0;
+  }
+}

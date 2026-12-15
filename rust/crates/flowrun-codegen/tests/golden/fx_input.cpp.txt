@@ -1,0 +1,20 @@
+using namespace std;
+#include <stdbool.h>
+#include <cmath>
+#include <iostream>
+
+int main() {
+  /* uji input dan manipulasi string */
+  cout << ""siapa namamu"";
+  cin >> nama;
+  cin >> umur;
+  cout << "hai " + nama << endl;
+  if (umur >= 18) {
+    cout << "dewasa" << endl;
+  } else {
+    cout << "anak" << endl;
+  }
+  char sapaan[] = "Halo " + nama;
+  cout << sapaan << endl;
+  return 0;
+}

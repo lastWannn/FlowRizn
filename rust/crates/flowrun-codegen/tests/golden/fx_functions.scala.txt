@@ -1,0 +1,29 @@
+object Fungsi {
+
+  def main(args: Array[String]): Unit = {
+    /* uji fungsi dengan parameter dan return */
+    var hasil: Int = 0
+    var duakali: Int = 0
+    hasil = add(2, 3)
+    duakali = add(hasil, 4) * 2
+    println(duakali)
+    sapa("budi")
+    if (genap(10)) {
+      println("genap")
+    } else {
+      println("ganjil")
+    }
+  }
+
+  def add(a: Int, b: Int): Int = {
+    a + b
+  }
+
+  def sapa(nama: String): Unit = {
+    println("hai " + nama)
+  }
+
+  def genap(x: Int): Boolean = {
+    x % 2 == 0
+  }
+}

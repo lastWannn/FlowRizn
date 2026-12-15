@@ -1,0 +1,12 @@
+/* uji input dan manipulasi string */
+print(""siapa namamu"")
+nama = readLine()!
+umur = readLine()!
+print("hai " + nama)
+if umur >= 18 {
+  print("dewasa")
+} else {
+  print("anak")
+}
+var sapaan: String = "Halo " + nama
+print(sapaan)

@@ -1,0 +1,5 @@
+
+n = 0
+print("angka?")
+n = $stdin.read
+puts("n=" + n)

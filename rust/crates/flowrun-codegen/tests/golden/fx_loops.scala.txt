@@ -1,0 +1,32 @@
+object LoopDanTipe {
+
+  def main(args: Array[String]): Unit = {
+    /* uji semua loop dan tipe */
+    var total: Int = 0
+    var i: Int = 0
+    var pi: Double = 3.5
+    var sambut: String = "halo"
+    var ok: Boolean = true
+    for (i <- 1 to 5 by 1) {
+      total = total + i
+    }
+    println(total)
+    println(pi)
+    println(sambut + " dunia")
+    println(ok)
+    var hit: Int = 3
+    while (hit > 0) {
+      hit = hit - 1
+    }
+    println(hit)
+    do {
+      hit = hit + 1
+    } while (hit < 2)
+    println(hit)
+    if (ok && hit == 2) {
+      println("ya")
+    } else {
+      println("tidak")
+    }
+  }
+}

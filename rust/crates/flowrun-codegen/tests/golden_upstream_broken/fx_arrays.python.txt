@@ -1,0 +1,14 @@
+import math
+
+ """ uji array dan matriks """ */
+a = [0] * 5
+m = [ [0] * 3 ] * 2
+kata = [''] * 3
+a[0] = 10
+a[1] = a[0] + 5
+m[1][2] = 7
+kata[1] = "dua"
+print(a[1])
+print(m[1][2])
+print(a[0] + m[1][2])
+print(kata[1])

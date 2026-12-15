@@ -1,0 +1,24 @@
+/* uji fungsi dengan parameter dan return */
+let hasil = 0;
+let duakali = 0;
+hasil = add(2, 3);
+duakali = add(hasil, 4) * 2;
+console.log(duakali);
+sapa("budi");
+if (genap(10)) {
+  console.log("genap");
+} else {
+  console.log("ganjil");
+}
+
+function add(a, b) {
+  return a + b;
+}
+
+function sapa(nama) {
+  console.log("hai " + nama);
+}
+
+function genap(x) {
+  return x % 2 == 0;
+}

@@ -1,0 +1,30 @@
+
+=begin
+uji semua loop dan tipe
+=end
+total = 0
+i = 0
+pi = 3.5
+sambut = "halo"
+ok = true
+for i in stride(from: 1, through: 5, by: 1) {
+  total = total + i
+end
+puts(total)
+puts(pi)
+puts(sambut + " dunia")
+puts(ok)
+hit = 3
+while hit > 0 do
+  hit = hit - 1
+end
+puts(hit)
+repeat {
+  hit = hit + 1
+} while hit < 2
+puts(hit)
+if ok && hit == 2 then
+  puts("ya")
+else
+  puts("tidak")
+end

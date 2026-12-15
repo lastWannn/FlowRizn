@@ -1,0 +1,17 @@
+public class Fibonacci10-FlowRun+Rust {
+
+  public static void main(String args[]) {
+    /* Fibonacci pertama: FlowRun menjalankan flowchart ini; Rust adalah implementasi ekuivalen. */
+    int n = 10;
+    int a = 0;
+    int b = 1;
+    int next = 0;
+    System.out.println("Fibonacci 10 angka:");
+    for (int i = 1; i <= n; i += 1) {
+      System.out.println(a);
+      next = a + b;
+      a = b;
+      b = next;
+    }
+  }
+}

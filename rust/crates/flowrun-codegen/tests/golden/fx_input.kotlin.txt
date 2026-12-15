@@ -1,0 +1,16 @@
+import kotlin.math.*
+
+fun main() {
+  /* uji input dan manipulasi string */
+  print(""siapa namamu"")
+  nama = readLine()
+  umur = readLine()
+  println("hai " + nama)
+  if (umur >= 18) {
+    println("dewasa")
+  } else {
+    println("anak")
+  }
+  var sapaan: String = "Halo " + nama
+  println(sapaan)
+}

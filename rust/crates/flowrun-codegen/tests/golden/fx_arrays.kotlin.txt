@@ -1,0 +1,16 @@
+import kotlin.math.*
+
+fun main() {
+  /* uji array dan matriks */
+  var a: Int[] = Array<Int>(5) { 0 }
+  var m: Int[][] = Array(2) { Array<Int>(3) { 0 } }
+  var kata: String[] = Array<String>(3) { "" }
+  a[0] = 10
+  a[1] = a[0] + 5
+  m[1][2] = 7
+  kata[1] = "dua"
+  println(a[1])
+  println(m[1][2])
+  println(a[0] + m[1][2])
+  println(kata[1])
+}

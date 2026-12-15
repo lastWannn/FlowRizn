@@ -1,0 +1,24 @@
+/* uji fungsi dengan parameter dan return */
+var hasil: Int = 0
+var duakali: Int = 0
+hasil = add(&2, &3)
+duakali = add(&hasil, &4) * 2
+print(duakali)
+sapa(&"budi")
+if genap(&10) {
+  print("genap")
+} else {
+  print("ganjil")
+}
+
+func add(_ a: inout Int, _ b: inout Int) -> Int {
+  return a + b
+}
+
+func sapa(_ nama: inout String) -> Void {
+  print("hai " + nama)
+}
+
+func genap(_ x: inout Int) -> Bool {
+  return x % 2 == 0
+}

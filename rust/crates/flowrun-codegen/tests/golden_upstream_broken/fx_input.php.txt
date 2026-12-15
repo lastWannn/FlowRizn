@@ -1,0 +1,13 @@
+<?php
+/* uji input dan manipulasi string */
+$nama = readline("siapa namamu");
+$umur = readline();
+print("hai " + $nama);
+if ($umur >= 18) {
+  print("dewasa");
+} else {
+  print("anak");
+}
+$sapaan = "Halo " + $nama;
+print($sapaan);
+?>
