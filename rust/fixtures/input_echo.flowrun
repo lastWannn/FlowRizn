@@ -1,0 +1,29 @@
+{
+  "functions": [],
+  "name": "Input echo - Rust wasm",
+  "main": {
+    "rawId": "main",
+    "tpe": "Void",
+    "name": "main",
+    "statements": [
+      {"@type": "Begin", "id": "id_begin"},
+      {"@type": "Declare", "id": "id_n", "name": "n", "tpe": "Integer", "initValue": "0", "lengthValue": -1, "lengthValue1": "", "lengthValue2": ""},
+      {"@type": "Input", "id": "id_in", "name": "n", "prompt": "angka?"},
+      {"@type": "Output", "id": "id_out", "value": "\"n=\" + n", "newline": true},
+      {"@type": "Return", "id": "id_ret", "maybeValue": null}
+    ],
+    "parameters": []
+  },
+  "id": "id_input_echo",
+  "config": {
+    "showDebugVars": true,
+    "useInputPrompt": false,
+    "echoEnteredValue": false,
+    "showIoBtns": true,
+    "showFunctions": false,
+    "lang": "java",
+    "showGenCode": false
+  },
+  "version": "0.3",
+  "revision": 1
+}

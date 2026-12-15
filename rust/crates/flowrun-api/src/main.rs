@@ -15,6 +15,10 @@ use flowrun_core::Program;
 
 const SAMPLE: &str = include_str!("../../../fixtures/fibonacci_10.flowrun");
 
+/// The Rust/WASM editor page: same engine, served entirely by this binary
+/// (the .wasm and its JS glue live in docs/static/wasm/).
+const WASM_EDITOR_HTML: &str = include_str!("wasm_editor.html");
+
 fn main() {
     let addr = std::env::var("FLOWRUN_API_ADDR").unwrap_or_else(|_| "0.0.0.0:8088".into());
     let listener = TcpListener::bind(&addr).expect("bind");
@@ -119,6 +123,9 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 &json_error("editor assets not found; set FLOWRUN_REPO"),
             ),
         },
+        ("GET", "/wasm") => {
+            respond(&mut stream, "200 OK", "text/html; charset=utf-8", WASM_EDITOR_HTML)
+        }
         ("GET", "/playground") => {
             respond(&mut stream, "200 OK", "text/html; charset=utf-8", page())
         }
