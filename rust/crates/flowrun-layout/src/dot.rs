@@ -583,15 +583,17 @@ impl<'a> Gen<'a> {
             .choice
             .lane(stmt)
             .expect("supports() implies fork or lane");
-        self.lane_edges(&lane, block_id, next_id, "s", next_dir.to_string().as_str())
+        self.lane_edges(&lane, block_id, next_id, next_dir, "s")
     }
 
+    /// `next_dir`/`exit_dir` mirror the Scala parameters: the merge edge is
+    /// `end_{head}:{exit_dir} -> {next_id}:{next_dir}` (CompactChoiceDotGenerator).
     fn lane_edges(
         &mut self,
         lane: &ChoiceLane,
         block_id: &str,
         next_id: &str,
-        _exit_from: &str,
+        next_dir: &str,
         exit_dir: &str,
     ) -> String {
         let side = if lane.on_true { "e" } else { "w" };
@@ -667,7 +669,7 @@ impl<'a> Gen<'a> {
         }
         let head = lane.conditions.first().map(|s| s.id()).unwrap_or_default();
         out.push(format!(
-            "end_{head}:{exit_dir} -> {next_id} [id=\"end_{head}@{block_id}\" {}]",
+            "end_{head}:{exit_dir} -> {next_id}:{next_dir} [id=\"end_{head}@{block_id}\" {}]",
             edge_attrs(next_id)
         ));
         out.join("\n")

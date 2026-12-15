@@ -45,6 +45,7 @@ name = "flowrun-layout"
 version = "0.1.0"
 dependencies = [
  "flowrun-core",
+ "flowrun-model",
 ]
 
 [[package]]
@@ -52,6 +53,7 @@ name = "flowrun-model"
 version = "0.1.0"
 dependencies = [
  "flowrun-core",
+ "serde_json",
 ]
 
 [[package]]
