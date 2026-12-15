@@ -332,13 +332,25 @@ function scheduleRender(){
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => { renderDiagram(); renderGencode(); }, 120);
 }
+let gv = null;
+function graphvizView(){
+  if (!gv){
+    const draw = document.querySelector('.flowrun-draw');
+    gv = d3.select(draw).graphviz({zoom: true, fit: true});
+    gv.on('end', function(){ this.zoomSelection().on('dblclick.zoom', null); });
+  }
+  return gv;
+}
 function renderDiagram(){
   const draw = document.querySelector('.flowrun-draw');
   if (!wasmReady) return;
   let dot;
   try { dot = render_dot(JSON.stringify(program), viewFun === 'main' ? 'main' : viewFun); }
   catch(e){ draw.innerHTML = `<pre style="color:#b91c1c">${e}</pre>`; return; }
-  d3.select(draw).graphviz({zoom: true, useWorker: false}).renderDot(dot, () => {
+  // our DOT carries explicit `pos=` attributes: it must be rendered by neato
+  // with fit enabled, exactly like FlowchartPresenter.scala, or graphviz lays
+  // the graph out itself and pushes it out of the panel
+  graphvizView().engine('neato').renderDot(dot, () => {
     const byStmt = id => [...draw.querySelectorAll('g.node')].find(g => g.id.split('#')[0] === id);
     for (const id of bpSet){ const g = byStmt(id); if (g) g.classList.add('flowrun--breakpoint'); }
     if (dbgCurrent){ const g = byStmt(dbgCurrent); if (g){ g.classList.add('flowrun--to-execute'); g.scrollIntoView({block: 'nearest'}); } }
@@ -968,7 +980,7 @@ function wire(){
     }
     afterLiveEdit(); refreshAll();
   };
-  q('.flowrun-btn-zoom-reset').onclick = renderDiagram;
+  q('.flowrun-btn-zoom-reset').onclick = () => { if (gv) gv.resetZoom(); else renderDiagram(); };
   q('.flowrun-btn-undo').onclick = undo;
   q('.flowrun-btn-redo').onclick = redo;
   q('.flowrun-btn-run').onclick = () => { if (dbg) handleDebug(JSON.parse(dbg.continue_run())); else startRun(); };
