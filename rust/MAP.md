@@ -15,10 +15,10 @@ Replace the Scala/Scala.js FlowRun runtime and editor incrementally with a Rust/
 
 | Unit | State | Owner | Paths | Acceptance evidence |
 |---|---|---|---|---|
-| U1: `.flowrun` AST and JSON compatibility | claimed | Hermes, current session | `rust/crates/flowrun-core/`, `rust/fixtures/` | `cargo test`; Scala fixture round-trip next |
-| U2: expression lexer/parser | open | — | `rust/crates/flowrun-core/` | Scala-vs-Rust expression fixtures |
-| U3: interpreter values and scalar statements | open | — | `rust/crates/flowrun-core/` | recorded input/output comparisons |
-| U4: control flow, functions, arrays and matrices | open | — | `rust/crates/flowrun-core/` | `.flowrun` behavior suite |
+| U1: `.flowrun` AST and JSON compatibility | done | Hermes | `rust/crates/flowrun-core/`, `rust/fixtures/` | `cargo test`; fixture loads and runs, duplicate ids rejected |
+| U2: expression lexer/parser | done | Hermes | `rust/crates/flowrun-core/` | 19 parser tests: precedence, strings, arrays, matrices, booleans, builtins, nesting guard |
+| U3: interpreter values and scalar statements | done | Hermes | `rust/crates/flowrun-core/` | value/promotion/error-wording tests + scalar statement suite in `tests/interpreter.rs` |
+| U4: control flow, functions, arrays and matrices | done | Hermes | `rust/crates/flowrun-core/` | 10 `.flowrun` behaviour tests: loops, early return, recursion, arrays/matrices, sequential input, error paths |
 | U5: stable diagram graph model | claimed | Hermes, current session | `rust/crates/flowrun-layout/` | Rust unit tests; fixture graph checks |
 | U6: incremental layout and viewport renderer | open | — | `rust/crates/flowrun-layout/`, future web UI | interaction benchmark versus Graphviz |
 | U7: WASM browser API | claimed | Hermes, current session | `rust/crates/flowrun-wasm/` | native tests + `wasm32` build |

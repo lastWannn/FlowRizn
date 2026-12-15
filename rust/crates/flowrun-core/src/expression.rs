@@ -44,6 +44,125 @@ impl Expression {
     }
 }
 
+impl Expression {
+    /// Replace the `index`-th atom in source order with a value literal.
+    ///
+    /// Used when resuming an expression whose `index`-th atom was a user
+    /// function call that has now produced a value: the call site is addressable
+    /// by atom index, so the tree is rebuilt with the answer in place.
+    pub fn replace_atom_with_value(&mut self, index: usize, value: &crate::value::Value) {
+        use crate::value::Value;
+        let literal = match value {
+            Value::Integer(v) => Atom::IntegerLit(*v as i64),
+            Value::Real(v) => Atom::RealLit(*v),
+            Value::String(v) => Atom::StringLit(v.clone()),
+            Value::Boolean(true) => Atom::TrueLit,
+            Value::Boolean(false) => Atom::FalseLit,
+            // Arrays/matrices/Void cannot appear as an atom literal; leaving the
+            // atom untouched makes the evaluator report the usual type error.
+            _ => return,
+        };
+        let mut counter = 0usize;
+        if replace_in_or(&mut self.bool_or_comparison, index, &mut counter, &literal) {
+            return;
+        }
+        for e in &mut self.bool_or_comparisons {
+            if replace_in_or(e, index, &mut counter, &literal) {
+                return;
+            }
+        }
+    }
+}
+
+fn replace_in_or(
+    e: &mut BoolOrComparison,
+    target: usize,
+    counter: &mut usize,
+    literal: &Atom,
+) -> bool {
+    if replace_in_and(&mut e.bool_and_comparison, target, counter, literal) {
+        return true;
+    }
+    for cmp in &mut e.bool_and_comparisons {
+        if replace_in_and(cmp, target, counter, literal) {
+            return true;
+        }
+    }
+    false
+}
+
+fn replace_in_and(
+    e: &mut BoolAndComparison,
+    target: usize,
+    counter: &mut usize,
+    literal: &Atom,
+) -> bool {
+    if replace_in_num(&mut e.num_comparison, target, counter, literal) {
+        return true;
+    }
+    for cmp in &mut e.num_comparisons {
+        if replace_in_num(&mut cmp.num_comparison, target, counter, literal) {
+            return true;
+        }
+    }
+    false
+}
+
+fn replace_in_num(
+    e: &mut NumComparison,
+    target: usize,
+    counter: &mut usize,
+    literal: &Atom,
+) -> bool {
+    if replace_in_term(&mut e.term, target, counter, literal) {
+        return true;
+    }
+    if let Some(opt) = &mut e.terms {
+        if replace_in_term(&mut opt.term, target, counter, literal) {
+            return true;
+        }
+    }
+    false
+}
+
+fn replace_in_term(e: &mut Term, target: usize, counter: &mut usize, literal: &Atom) -> bool {
+    if replace_in_factor(&mut e.factor, target, counter, literal) {
+        return true;
+    }
+    for opt in &mut e.factors {
+        if replace_in_factor(&mut opt.factor, target, counter, literal) {
+            return true;
+        }
+    }
+    false
+}
+
+fn replace_in_factor(e: &mut Factor, target: usize, counter: &mut usize, literal: &Atom) -> bool {
+    if replace_in_unary(&mut e.unary, target, counter, literal) {
+        return true;
+    }
+    for opt in &mut e.unaries {
+        if replace_in_unary(&mut opt.unary, target, counter, literal) {
+            return true;
+        }
+    }
+    false
+}
+
+fn replace_in_unary(e: &mut Unary, target: usize, counter: &mut usize, literal: &Atom) -> bool {
+    match e {
+        Unary::Prefixed { unary, .. } => replace_in_unary(unary, target, counter, literal),
+        Unary::Simple(atom) => {
+            let hit = *counter == target;
+            *counter += 1;
+            if hit {
+                *atom = literal.clone();
+            }
+            hit
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoolOrComparison {
     pub bool_and_comparison: BoolAndComparison,

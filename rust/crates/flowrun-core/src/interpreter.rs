@@ -59,6 +59,9 @@ pub struct Interpreter {
     /// reproduces that: `run` replays from the start, and an `Input` whose id
     /// already has an answer reads the answer instead of pausing.
     input_answers: HashMap<String, Value>,
+    /// While replaying `main` to rebuild state after an input answer, discard
+    /// output that has already been emitted before the resumed Input statement.
+    suppress_output_until_input: Option<String>,
     steps: u64,
     /// Program currently being executed, for user function calls from expressions.
     current_program: Option<Program>,
@@ -74,6 +77,7 @@ impl Interpreter {
             rng: Rng::default(),
             pending_input: None,
             input_answers: HashMap::new(),
+            suppress_output_until_input: None,
             steps: 0,
             current_program: None,
             events: Vec::new(),
@@ -124,7 +128,8 @@ impl Interpreter {
                 "resume_with_input called without a pending input".into(),
             ));
         };
-        self.input_answers.insert(node_id, value);
+        self.input_answers.insert(node_id.clone(), value);
+        self.suppress_output_until_input = Some(node_id);
         // Replay from the top, exactly like the Scala editor's memoised
         // `readInput()`: the recorded answers make the earlier statements
         // reproduce the same state, and the loop reaches the next `Input`.
@@ -254,7 +259,7 @@ impl Interpreter {
                 // A call statement must forward a called function's output to
                 // the surrounding host. The pure expression path intentionally
                 // uses a sink because it has no host parameter.
-                if let Some((name, args)) = self.find_user_call(id, &expr)? {
+                if let Some((_atom_index, name, args)) = self.find_user_call(id, &expr)? {
                     self.call_user_function_with_host(id, &name, args, host)?;
                 } else {
                     self.eval_parsed(id, &expr)?;
@@ -274,6 +279,9 @@ impl Interpreter {
                     let sym = self.symbols.get_symbol(id, name)?;
                     let promoted = answer.promote(id, name, sym.tpe)?;
                     self.symbols.set_value(id, name, promoted)?;
+                    if self.suppress_output_until_input.as_deref() == Some(id.as_str()) {
+                        self.suppress_output_until_input = None;
+                    }
                     return Ok(None);
                 }
                 self.pending_input = Some((id.clone(), name.clone(), prompt.clone()));
@@ -288,8 +296,10 @@ impl Interpreter {
             Statement::Output { id, value, newline } => {
                 let result = self.eval_text(id, value)?;
                 let text = result.value_string();
-                host.output(&text, *newline);
-                self.events.push(StepEvent::Output(text));
+                if self.suppress_output_until_input.is_none() {
+                    host.output(&text, *newline);
+                    self.events.push(StepEvent::Output(text));
+                }
                 Ok(None)
             }
 
@@ -477,28 +487,32 @@ impl Interpreter {
         node_id: &str,
         expr: &crate::expression::Expression,
     ) -> Result<Value, FlowRunError> {
-        // A user function call inside an expression needs the interpreter, so
-        // atoms are walked here rather than in the pure evaluator.
-        if let Some((name, args)) = self.find_user_call(node_id, expr)? {
-            return self.call_user_function(node_id, &name, args);
+        // Evaluate user calls one at a time, replacing each resolved call
+        // atom in a cloned AST. This retains the surrounding expression:
+        // `n * fact(n - 1)` becomes `n * 24`, instead of incorrectly returning
+        // only the value of `fact(n - 1)`.
+        let mut resolved = expr.clone();
+        while let Some((atom_index, name, args)) = self.find_user_call(node_id, &resolved)? {
+            let value = self.call_user_function(node_id, &name, args)?;
+            resolved.replace_atom_with_value(atom_index, &value);
         }
-        eval_expression(node_id, expr, &self.symbols, &mut self.rng)
+        eval_expression(node_id, &resolved, &self.symbols, &mut self.rng)
     }
 
-    /// Detect a user function call that the pure evaluator cannot resolve.
+    /// Detect the first user function call the pure evaluator cannot resolve.
     fn find_user_call(
         &mut self,
         node_id: &str,
         expr: &crate::expression::Expression,
-    ) -> Result<Option<(String, Vec<Value>)>, FlowRunError> {
-        for atom in expr.collect_atoms() {
+    ) -> Result<Option<(usize, String, Vec<Value>)>, FlowRunError> {
+        for (atom_index, atom) in expr.collect_atoms().into_iter().enumerate() {
             if let crate::expression::Atom::FunctionCall { name, arguments } = atom {
                 if crate::builtins::lookup(name).is_none() {
                     let mut values = Vec::with_capacity(arguments.len());
                     for arg in arguments {
                         values.push(self.eval_parsed(node_id, arg)?);
                     }
-                    return Ok(Some((name.clone(), values)));
+                    return Ok(Some((atom_index, name.clone(), values)));
                 }
             }
         }

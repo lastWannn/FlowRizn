@@ -1,0 +1,218 @@
+//! U4 behaviour suite: control flow, functions, arrays and matrices.
+//!
+//! Every program is a `.flowrun` document, so the expected strings are the
+//! recorded behaviour of the flow rather than a description of the Rust code.
+//! `main` is `Void`; a function that returns a value is exercised through a
+//! `Call` statement, which is the only place the language lets a call site
+//! observe a result.
+
+use flowrun_core::evaluator::CollectingHost;
+use flowrun_core::interpreter::{Interpreter, RunOutcome};
+use flowrun_core::{Program, Value};
+
+fn run(json: &str) -> String {
+    let program = Program::from_json(json).unwrap_or_else(|e| panic!("parse: {e}"));
+    let (out, _) =
+        flowrun_core::interpreter::run_program(&program).unwrap_or_else(|e| panic!("run: {e}"));
+    out
+}
+
+fn program(main_statements: &str, functions: &str) -> String {
+    format!(
+        r#"{{"id":"p","name":"u4","main":{{"rawId":"main","name":"main","tpe":"Void","parameters":[],"statements":[{main_statements}]}},"functions":[{functions}],"version":"0.3","revision":1}}"#
+    )
+}
+
+#[test]
+fn early_return_inside_nested_loops_stops_the_whole_function() {
+    // `stop_at` returns as soon as i == 2 even though both loops still have
+    // iterations left; FlowRun propagates the return out of every block.
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Call","id":"c","value":"probe()"},
+           {"@type":"Output","id":"o","value":"\"after\"","newline":true}"#,
+        r#"{"rawId":"probe","name":"probe","tpe":"Void","parameters":[],"statements":[
+             {"@type":"Begin","id":"pb"},
+             {"@type":"Declare","id":"di","name":"i","tpe":"Integer","initValue":"0"},
+             {"@type":"Declare","id":"dj","name":"j","tpe":"Integer","initValue":"0"},
+             {"@type":"While","id":"w1","condition":"i < 3","body":{"id":"wb1","statements":[
+                {"@type":"Assign","id":"aj","name":"j","value":"0"},
+                {"@type":"While","id":"w2","condition":"j < 3","body":{"id":"wb2","statements":[
+                   {"@type":"Output","id":"o1","value":"i * 10 + j","newline":true},
+                   {"@type":"If","id":"if1","condition":"i == 2","trueBlock":{"id":"tb","statements":[
+                      {"@type":"Return","id":"r1"}]},"falseBlock":{"id":"fb","statements":[]}},
+                   {"@type":"Assign","id":"aj2","name":"j","value":"j + 1"}]}},
+                {"@type":"Assign","id":"ai","name":"i","value":"i + 1"}]}}
+           ]}"#,
+    ));
+    // i=0 prints 0,1,2 then i=1 prints 10,11,12 then i=2 prints 20 and stops.
+    assert_eq!(out, "0\n1\n2\n10\n11\n12\n20\nafter\n");
+}
+
+#[test]
+fn function_return_value_reaches_the_caller_expression() {
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"d","name":"total","tpe":"Integer","initValue":"sum3(1, 2, 3)"},
+           {"@type":"Output","id":"o","value":"total","newline":true}"#,
+        r#"{"rawId":"sum3","name":"sum3","tpe":"Integer","parameters":[
+             {"id":"p1","name":"a","tpe":"Integer"},
+             {"id":"p2","name":"b","tpe":"Integer"},
+             {"id":"p3","name":"c","tpe":"Integer"}],"statements":[
+             {"@type":"Begin","id":"sb"},
+             {"@type":"Return","id":"sr","maybeValue":"a + b + c"}]}"#,
+    ));
+    assert_eq!(out, "6\n");
+}
+
+#[test]
+fn recursion_computes_factorial() {
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Output","id":"o","value":"fact(5)","newline":true}"#,
+        r#"{"rawId":"fact","name":"fact","tpe":"Integer","parameters":[
+             {"id":"p1","name":"n","tpe":"Integer"}],"statements":[
+             {"@type":"Begin","id":"fb"},
+             {"@type":"Declare","id":"dr","name":"r","tpe":"Integer","initValue":"1"},
+             {"@type":"If","id":"if1","condition":"n > 1",
+                "trueBlock":{"id":"tb","statements":[
+                  {"@type":"Assign","id":"ar","name":"r","value":"n * fact(n - 1)"}]},
+                "falseBlock":{"id":"fb2","statements":[]}},
+             {"@type":"Return","id":"fr","maybeValue":"r"}]}"#,
+    ));
+    assert_eq!(out, "120\n");
+}
+
+#[test]
+fn matrix_traversal_reads_and_writes_in_loop_order() {
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"dm","name":"m","tpe":"Integer[][]","lengthValue1":"2","lengthValue2":"3"},
+           {"@type":"Declare","id":"di","name":"i","tpe":"Integer","initValue":"0"},
+           {"@type":"ForLoop","id":"f1","varName":"i","start":"0","incr":"1","end":"1","body":{"id":"fb1","statements":[
+              {"@type":"ForLoop","id":"f2","varName":"j","start":"0","incr":"1","end":"2","body":{"id":"fb2","statements":[
+                 {"@type":"Assign","id":"am","name":"m[i][j]","value":"i * 10 + j"}]}}]}},
+           {"@type":"ForLoop","id":"f3","varName":"i","start":"0","incr":"1","end":"1","body":{"id":"fb3","statements":[
+              {"@type":"ForLoop","id":"f4","varName":"j","start":"0","incr":"1","end":"2","body":{"id":"fb4","statements":[
+                 {"@type":"Output","id":"om","value":"m[i][j]","newline":false}]}},
+              {"@type":"Output","id":"onl","value":"\"\"","newline":true}]}}"#,
+        "",
+    ));
+    assert_eq!(out, "012\n101112\n");
+}
+
+#[test]
+fn array_element_assignment_through_a_loop_variable() {
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"da","name":"a","tpe":"Integer[]","lengthValue1":"4"},
+           {"@type":"ForLoop","id":"f","varName":"i","start":"0","incr":"1","end":"3","body":{"id":"fb","statements":[
+              {"@type":"Assign","id":"aa","name":"a[i]","value":"i * i"}]}},
+           {"@type":"ForLoop","id":"f2","varName":"k","start":"0","incr":"1","end":"3","body":{"id":"fb2","statements":[
+              {"@type":"Output","id":"oa","value":"a[k]","newline":false}]}}"#,
+        "",
+    ));
+    assert_eq!(out, "0149");
+}
+
+#[test]
+fn zero_iteration_loops_skip_their_body() {
+    // `start` > `end` with a positive step never enters the body.
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"ForLoop","id":"f","varName":"i","start":"5","incr":"1","end":"1","body":{"id":"fb","statements":[
+              {"@type":"Output","id":"o","value":"\"never\"","newline":true}]}},
+           {"@type":"Output","id":"o2","value":"\"done\"","newline":true}"#,
+        "",
+    ));
+    assert_eq!(out, "done\n");
+}
+
+#[test]
+fn reading_past_the_end_of_a_matrix_reports_the_node_id() {
+    let json = program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"dm","name":"m","tpe":"Integer[][]","lengthValue1":"2","lengthValue2":"2"},
+           {"@type":"Output","id":"boom","value":"m[0][5]","newline":true}"#,
+        "",
+    );
+    let program = Program::from_json(&json).unwrap();
+    let err = flowrun_core::interpreter::run_program(&program).unwrap_err();
+    let message = err.to_string();
+    assert!(
+        message.contains("Matrix column index out of bounds"),
+        "{message}"
+    );
+    assert!(message.contains("boom"), "{message}");
+}
+
+#[test]
+fn wrong_argument_count_is_reported_with_the_function_name() {
+    let json = program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Output","id":"o","value":"one(1, 2)","newline":true}"#,
+        r#"{"rawId":"one","name":"one","tpe":"Integer","parameters":[
+             {"id":"p1","name":"a","tpe":"Integer"}],"statements":[
+             {"@type":"Begin","id":"ob"},
+             {"@type":"Return","id":"or","maybeValue":"a"}]}"#,
+    );
+    let program = Program::from_json(&json).unwrap();
+    let err = flowrun_core::interpreter::run_program(&program).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("Wrong number of arguments in function one"),
+        "{err}"
+    );
+}
+
+#[test]
+fn nested_if_else_chains_pick_the_right_branch() {
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"d","name":"x","tpe":"Integer","initValue":"7"},
+           {"@type":"If","id":"if1","condition":"x > 10",
+              "trueBlock":{"id":"tb1","statements":[{"@type":"Output","id":"o1","value":"\"big\"","newline":true}]},
+              "falseBlock":{"id":"fb1","statements":[
+                {"@type":"If","id":"if2","condition":"x > 5",
+                   "trueBlock":{"id":"tb2","statements":[{"@type":"Output","id":"o2","value":"\"mid\"","newline":true}]},
+                   "falseBlock":{"id":"fb2","statements":[{"@type":"Output","id":"o3","value":"\"small\"","newline":true}]}}]}}"#,
+        "",
+    ));
+    assert_eq!(out, "mid\n");
+}
+
+#[test]
+fn two_inputs_resume_sequentially_and_reproduce_prior_state() {
+    // The replay after the second answer must re-run the first Output exactly
+    // once, not duplicate it.
+    let json = program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"d1","name":"a","tpe":"Integer"},
+           {"@type":"Input","id":"i1","name":"a","prompt":"A?"},
+           {"@type":"Output","id":"o1","value":"a","newline":true},
+           {"@type":"Declare","id":"d2","name":"b","tpe":"Integer"},
+           {"@type":"Input","id":"i2","name":"b","prompt":"B?"},
+           {"@type":"Output","id":"o2","value":"a + b","newline":true}"#,
+        "",
+    );
+    let program = Program::from_json(&json).unwrap();
+    let mut interpreter = Interpreter::new();
+    let mut host = CollectingHost::default();
+
+    let outcome = interpreter.run(&program, &mut host).unwrap();
+    assert!(matches!(outcome, RunOutcome::NeedsInput { .. }));
+
+    let outcome = interpreter
+        .resume_with_input(&program, Value::Integer(4), &mut host)
+        .unwrap();
+    match outcome {
+        RunOutcome::NeedsInput { name, .. } => assert_eq!(name, "b"),
+        other => panic!("expected the second input stop, got {other:?}"),
+    }
+
+    let outcome = interpreter
+        .resume_with_input(&program, Value::Integer(6), &mut host)
+        .unwrap();
+    assert_eq!(outcome, RunOutcome::Finished);
+    assert_eq!(host.text(), "4\n10\n");
+}

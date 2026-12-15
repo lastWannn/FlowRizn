@@ -1,6 +1,6 @@
 # Handoff
 
-Current wave: foundation, U1–U3 partially landed.
+Current wave: foundation, U1–U4 landed.
 
 Claimed units: U1 `.flowrun` AST/JSON compatibility, U5 stable diagram graph model, U7 WASM API.
 
@@ -10,13 +10,14 @@ Everything below ran on the HK VPS (`ssh hk`, `~/projects/flowrun-rust/rust`), r
 
 ```
 cargo fmt --all -- --check                              # clean
-cargo test --workspace                                  # 48 + 10 + 1 + 2 passed, 0 failed
+cargo test --workspace                                  # 48 + 10 + 10 + 1 + 2 passed, 0 failed
 cargo clippy --workspace --all-targets -- -D warnings    # clean
 cargo build -p flowrun-wasm --release --target wasm32-unknown-unknown
                                                         # flowrun_wasm.wasm, 371 957 bytes
 ```
 
-Committed as an expression lexer/parser + interpreter wave on branch `rust-wasm-rebuild`.
+Committed on branch `rust-wasm-rebuild`: the expression/evaluator/interpreter
+wave, then the U4 behaviour suite that hardened it.
 
 ## What the core crate now contains
 
@@ -45,14 +46,25 @@ Committed as an expression lexer/parser + interpreter wave on branch `rust-wasm-
   real host; the pure expression path keeps a sink because it has no host.
 - `randomInt` uses a seeded LCG so recorded runs reproduce (`Rng::new(seed)`).
 
+## Bugs the U4 suite caught (keep these fixed)
+
+- `eval_parsed` used to return only the first user-function call's value, so
+  `n * fact(n - 1)` evaluated to the inner answer. It now resolves calls one at
+  a time and substitutes each resolved call atom back into a cloned AST
+  (`Expression::replace_atom_with_value`).
+- Resuming after `readInput()` replayed `main` and re-emitted the Output lines
+  already printed. `Interpreter` now suppresses Output until the resumed Input
+  statement is reached.
+
 ## Next unit
 
-U4: control flow, functions, arrays and matrices beyond the current coverage —
-the pieces already exist, so the work is the behaviour suite: record Scala-vs-Rust
-cases for nested loops with `return`, matrix loops, recursion depth, and
-out-of-range handling, then keep them as fixtures.
+U5 is claimed but only topology extraction exists: add diagram graph tests over
+the fixture (node ids, edge order, nested blocks) to make it provable. U6
+(incremental layout and viewport rendering) stays blocked until a renderer
+decision in `MAP.md` open questions is made. U7 needs a browser smoke test of
+the wasm exports (native tests already cover the same functions).
 
-Do not begin UI replacement before U2–U4 establish execution compatibility.
+Do not begin UI replacement before U6 and U7 have their own acceptance evidence.
 
 ## Hosting
 
