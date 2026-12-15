@@ -39,7 +39,11 @@
             max-width: 22ch;
         }
 
-        /* Full-bleed viewport workspace: eliminate wasted outer margins & expand cards */
+        .flowrun--hidden {
+            display: none !important;
+        }
+
+        /* Full-bleed viewport workspace + dockable & resizable split panels */
         html,
         body {
             margin: 0 !important;
@@ -53,25 +57,95 @@
         body {
             padding: 6px !important;
             background-color: #8de4ff3b;
+            height: 100dvh !important;
+            overflow: hidden;
+        }
+
+        body.flowrun-resizing-col,
+        body.flowrun-resizing-col * {
+            cursor: col-resize !important;
+            user-select: none !important;
+        }
+
+        body.flowrun-resizing-row,
+        body.flowrun-resizing-row * {
+            cursor: row-resize !important;
+            user-select: none !important;
+        }
+
+        .flowrun-instance {
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            height: 100% !important;
+            min-height: 0 !important;
+            gap: 0 !important;
+        }
+
+        .flowrun-middle-row {
+            display: flex;
+            flex-direction: row;
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .flowrun-dock {
+            display: flex;
+            min-width: 0;
+            min-height: 0;
+            flex-shrink: 0;
+        }
+
+        .flowrun-dock-left,
+        .flowrun-dock-right {
+            flex-direction: column;
+        }
+
+        .flowrun-dock-top,
+        .flowrun-dock-bottom {
+            flex-direction: row;
+        }
+
+        .flowrun-dock > .flowrun--panel {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 0;
+            margin-bottom: 0 !important;
+        }
+
+        .flowrun-middle-row > .flowrun-diagram {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 0;
+            margin-bottom: 0 !important;
         }
 
         .flowrun-instance .flowrun--panel {
             padding: 0.5rem;
-            margin-bottom: 6px;
+            margin-bottom: 0;
         }
 
         .flowrun-instance .flowrun-gen-code {
-            padding: 1.9rem 0.4rem 0.4rem 0.4rem;
+            padding: 1.95rem 0.4rem 0.4rem 0.4rem;
+        }
+
+        .flowrun-instance .flowrun-functions-list {
+            position: relative;
+            padding-top: 1.85rem;
+            overflow: auto;
         }
 
         .flowrun-btn-clear-output {
-            top: 0.5rem;
-            right: 0.5rem;
+            top: 0.4rem;
+            right: 0.45rem;
         }
 
         .flowrun-gen-code-btns {
             top: 4px;
             right: 0.5rem;
+            align-items: center;
+            gap: 0.5rem;
         }
 
         .flowrun-diagram {
@@ -80,65 +154,296 @@
             grid-template-rows: 1.9rem 1.9rem minmax(0, 1fr);
         }
 
+        @media screen and (min-width: 1000px) {
+            .flowrun-diagram {
+                grid-template-rows: 1.9rem minmax(0, 1fr);
+            }
+        }
+
         .flowrun-debug-vars {
             right: 0.65rem;
             bottom: 0.65rem;
         }
 
-        @media screen and (min-width: 600px) {
-            body {
-                height: 100dvh !important;
-                overflow: hidden;
-            }
-
-            .flowrun-instance {
-                width: 100% !important;
-                height: 100% !important;
-                min-height: 0;
-                gap: 6px;
-                grid-template-columns: minmax(150px, 13%) minmax(0, 1fr) minmax(270px, 29%);
-                grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-            }
-
-            .flowrun-instance > .flowrun--panel {
-                margin-bottom: 0;
-                min-width: 0;
-                min-height: 0;
-            }
-
-            .flowrun-instance.flowrun-layout-f-d-o {
-                grid-template-columns: minmax(150px, 13%) minmax(0, 1fr) minmax(250px, 27%);
-                grid-template-rows: minmax(0, 1fr);
-            }
-
-            .flowrun-instance.flowrun-layout-f-d_o {
-                grid-template-columns: minmax(150px, 15%) minmax(0, 1fr);
-                grid-template-rows: minmax(0, 3.2fr) minmax(110px, 1fr);
-            }
-
-            .flowrun-instance.flowrun-layout-d-o_c {
-                grid-template-columns: minmax(0, 1fr) minmax(270px, 31%);
-                grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-                grid-template-areas:
-                    "flowrun-diagram  flowrun-output"
-                    "flowrun-diagram  flowrun-gen-code";
-            }
-
-            .flowrun-instance.flowrun-layout-d-o {
-                grid-template-columns: minmax(0, 1fr) minmax(250px, 28%);
-                grid-template-rows: minmax(0, 1fr);
-            }
-
-            .flowrun-instance.flowrun-layout-d_o {
-                grid-template-columns: minmax(0, 1fr);
-                grid-template-rows: minmax(0, 3.3fr) minmax(120px, 1fr);
-            }
+        /* Draggable splitters between panels/docks */
+        .flowrun-splitter {
+            position: relative;
+            flex: 0 0 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 15;
+            touch-action: none;
         }
 
-        @media screen and (min-width: 1000px) {
-            .flowrun-diagram {
-                grid-template-rows: 1.9rem minmax(0, 1fr);
-            }
+        .flowrun-splitter::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+        }
+
+        .flowrun-splitter-v {
+            cursor: col-resize;
+        }
+
+        .flowrun-splitter-v::before {
+            left: -4px;
+            right: -4px;
+        }
+
+        .flowrun-splitter-h {
+            cursor: row-resize;
+        }
+
+        .flowrun-splitter-h::before {
+            top: -4px;
+            bottom: -4px;
+        }
+
+        .flowrun-splitter-grip {
+            border-radius: 999px;
+            background-color: rgba(1, 86, 146, 0.28);
+            transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+            pointer-events: none;
+        }
+
+        .flowrun-splitter-v .flowrun-splitter-grip {
+            width: 3px;
+            height: 34px;
+        }
+
+        .flowrun-splitter-h .flowrun-splitter-grip {
+            width: 34px;
+            height: 3px;
+        }
+
+        .flowrun-splitter:hover .flowrun-splitter-grip,
+        .flowrun-splitter.flowrun-splitter--active .flowrun-splitter-grip {
+            background-color: var(--flowrun-blue);
+            box-shadow: 0 0 0 2px rgba(141, 228, 255, 0.55);
+        }
+
+        .flowrun-splitter-v:hover .flowrun-splitter-grip,
+        .flowrun-splitter-v.flowrun-splitter--active .flowrun-splitter-grip {
+            transform: scaleY(1.35);
+        }
+
+        .flowrun-splitter-h:hover .flowrun-splitter-grip,
+        .flowrun-splitter-h.flowrun-splitter--active .flowrun-splitter-grip {
+            transform: scaleX(1.35);
+        }
+
+        /* Mini per-panel dock switcher strip */
+        .flowrun-panel-dockbar {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            background: rgba(240, 248, 252, 0.92);
+            border: 1px solid #cfe3ea;
+            border-radius: 5px;
+            padding: 1px 2px !important;
+            opacity: 0.55;
+            transition: opacity 150ms ease, border-color 150ms ease;
+        }
+
+        .flowrun--panel:hover .flowrun-panel-dockbar,
+        .flowrun-panel-dockbar:focus-within {
+            opacity: 1;
+            border-color: #9ec5d1;
+        }
+
+        .flowrun-output > .flowrun-panel-dockbar {
+            position: absolute;
+            top: 0.38rem;
+            right: 2.2rem;
+            z-index: 5;
+        }
+
+        .flowrun-functions-list > .flowrun-panel-dockbar {
+            position: absolute;
+            top: 0.32rem;
+            right: 0.4rem;
+            z-index: 5;
+        }
+
+        .flowrun-functions-header-label {
+            position: absolute;
+            top: 0.42rem;
+            left: 0.55rem;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--flowrun-blue);
+            opacity: 0.7;
+            letter-spacing: 0.02em;
+            pointer-events: none;
+        }
+
+        .flowrun-dock-btn {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 18px;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 3px;
+            background: transparent !important;
+            color: #4b6b78 !important;
+            cursor: pointer;
+            transition: background-color 120ms ease, color 120ms ease;
+        }
+
+        .flowrun-dock-btn:hover {
+            background: rgba(141, 228, 255, 0.45) !important;
+            color: var(--flowrun-blue-darker) !important;
+        }
+
+        .flowrun-dock-btn.active {
+            background: var(--flowrun-blue) !important;
+            color: #fff !important;
+        }
+
+        /* Floating toolbar Layout Popover */
+        .flowrun-layout-popover {
+            position: fixed;
+            z-index: 1200;
+            background: #fff;
+            border: 1px solid #b8d4de;
+            border-radius: 8px;
+            box-shadow: 0 10px 28px rgba(0, 42, 58, 0.18);
+            padding: 12px;
+            width: 300px;
+            font-family: 'Open Sans', sans-serif;
+            font-size: 12.5px;
+            color: #16323f;
+            display: none;
+        }
+
+        .flowrun-layout-popover.active {
+            display: block;
+        }
+
+        .flowrun-layout-popover .lp-title {
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--flowrun-blue);
+            margin-bottom: 6px;
+        }
+
+        .flowrun-layout-popover .lp-presets {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .flowrun-layout-popover .lp-preset-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 8px;
+            border: 1px solid #cde0e7;
+            border-radius: 6px;
+            background: #f7fbfd;
+            color: #16323f;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 120ms ease;
+        }
+
+        .flowrun-layout-popover .lp-preset-btn:hover {
+            border-color: var(--flowrun-blue);
+            background: #eaf7fc;
+        }
+
+        .flowrun-layout-popover .lp-preset-btn.active {
+            border-color: var(--flowrun-blue);
+            background: var(--flowrun-blue);
+            color: #fff;
+        }
+
+        .flowrun-layout-popover .lp-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-top: 1px solid #eef4f6;
+        }
+
+        .flowrun-layout-popover .lp-row-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+        }
+
+        .flowrun-layout-popover .lp-docks {
+            display: inline-flex;
+            gap: 3px;
+        }
+
+        .flowrun-layout-popover .lp-dock-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 24px;
+            border: 1px solid #cde0e7;
+            border-radius: 4px;
+            background: #f7fbfd;
+            color: #365866;
+            cursor: pointer;
+            transition: all 120ms ease;
+        }
+
+        .flowrun-layout-popover .lp-dock-pill:hover {
+            border-color: var(--flowrun-blue);
+            color: var(--flowrun-blue-darker);
+        }
+
+        .flowrun-layout-popover .lp-dock-pill.active {
+            background: var(--flowrun-blue);
+            border-color: var(--flowrun-blue);
+            color: #fff;
+        }
+
+        .flowrun-layout-popover .lp-docks.is-off {
+            opacity: 0.42;
+        }
+
+        .flowrun-layout-popover .lp-footer {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #e1ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .flowrun-layout-popover .lp-hint {
+            font-size: 11px;
+            color: #5b7a87;
+        }
+
+        .flowrun-layout-popover .lp-reset-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border: 1px solid #cde0e7;
+            border-radius: 5px;
+            background: #fff;
+            color: var(--flowrun-green-darker);
+            font-size: 11.5px;
+            cursor: pointer;
+        }
+
+        .flowrun-layout-popover .lp-reset-btn:hover {
+            background: #f0f8f2;
+            border-color: var(--flowrun-green);
         }
 
         /* Fallback dialog only when navigator.clipboard is unavailable on HTTP */
@@ -185,8 +490,9 @@
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
-                <button class="flowrun-btn-config"><span class="material-icons">settings</span></button>
-                <button class="flowrun-btn-zoom-reset"><span class="material-icons">zoom_out_map</span></button>
+                <button class="flowrun-btn-layout" title="Atur posisi & ukuran panel"><span class="material-icons">view_quilt</span></button>
+                <button class="flowrun-btn-config" title="Settings"><span class="material-icons">settings</span></button>
+                <button class="flowrun-btn-zoom-reset" title="Reset zoom"><span class="material-icons">zoom_out_map</span></button>
             </div>
             <div class="flowrun-draw-exec-btns">
                 <button class="flowrun-btn-undo" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"> <span class="material-icons">undo</span> </button>
@@ -578,25 +884,338 @@
             el.redoButton.disabled = isRunning || future.length === 0;
         }
 
-        /* ================= layout & config (mirrors FlowRunEditor.scala) ================= */
-        function resolveLayout(showFunctions, showCode) {
-            if (showFunctions && showCode) return '';
-            if (showFunctions && !showCode) return 'flowrun-layout-f-d-o';
-            if (!showFunctions && showCode) return 'flowrun-layout-d-o_c';
-            return 'flowrun-layout-d_o';
+        /* ================= dockable & resizable layout manager ================= */
+        const LAYOUT_STORAGE_KEY = 'flowrun-wasm-layout-v1';
+        const DOCK_SIDES = ['left', 'right', 'top', 'bottom'];
+        const DOCK_LABELS = { left: 'Kiri', right: 'Kanan', top: 'Atas', bottom: 'Bawah' };
+        const DOCK_SVGS = {
+            left: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.35"/><rect x="2.7" y="3.7" width="4" height="8.6" rx="1" fill="currentColor"/></svg>',
+            right: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.35"/><rect x="9.3" y="3.7" width="4" height="8.6" rx="1" fill="currentColor"/></svg>',
+            top: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.35"/><rect x="2.7" y="3.7" width="10.6" height="3.6" rx="1" fill="currentColor"/></svg>',
+            bottom: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.35"/><rect x="2.7" y="8.7" width="10.6" height="3.6" rx="1" fill="currentColor"/></svg>',
+        };
+
+        function defaultDockState() {
+            return {
+                showOutput: true,
+                docks: { functions: 'left', output: 'right', code: 'right' },
+                sizes: { left: 16, right: 32, top: 26, bottom: 26 },
+                weights: { functions: 1, output: 1, code: 1 },
+            };
+        }
+
+        let dockState = loadDockState();
+        let dockDom = null;
+        let layoutPopover = null;
+
+        function loadDockState() {
+            const def = defaultDockState();
+            try {
+                const raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
+                if (!raw) return def;
+                const p = JSON.parse(raw);
+                if (p && p.docks && p.sizes) {
+                    if (typeof p.showOutput === 'boolean') def.showOutput = p.showOutput;
+                    for (const k of ['functions', 'output', 'code']) {
+                        if (DOCK_SIDES.includes(p.docks[k])) def.docks[k] = p.docks[k];
+                    }
+                    for (const s of DOCK_SIDES) {
+                        const v = Number(p.sizes[s]);
+                        if (Number.isFinite(v) && v >= 8 && v <= 80) def.sizes[s] = v;
+                    }
+                    if (p.weights) {
+                        for (const k of ['functions', 'output', 'code']) {
+                            const w = Number(p.weights[k]);
+                            if (Number.isFinite(w) && w > 0.05) def.weights[k] = w;
+                        }
+                    }
+                }
+            } catch (_) {}
+            return def;
+        }
+
+        function saveDockState() {
+            try { localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(dockState)); } catch (_) {}
+        }
+
+        function makeSplitter(orient) {
+            const sp = document.createElement('div');
+            sp.className = `flowrun-splitter flowrun-splitter-${orient}`;
+            const grip = document.createElement('div');
+            grip.className = 'flowrun-splitter-grip';
+            sp.append(grip);
+            return sp;
+        }
+
+        function panelElemOf(key) {
+            if (key === 'functions') return el.functionsList;
+            if (key === 'output') return el.output;
+            return el.genCode;
+        }
+
+        function isPanelVisible(key) {
+            if (key === 'output') return dockState.showOutput !== false;
+            if (key === 'functions') return !!program.config.showFunctions;
+            if (key === 'code') return !!program.config.showGenCode;
+            return false;
+        }
+
+        function bindOuterSplitter(splitter, side) {
+            const isVert = side === 'left' || side === 'right';
+            splitter.addEventListener('dblclick', () => {
+                dockState.sizes[side] = defaultDockState().sizes[side];
+                saveDockState();
+                updateLayout();
+                scheduleDiagram();
+            });
+            splitter.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                splitter.setPointerCapture(e.pointerId);
+                splitter.classList.add('flowrun-splitter--active');
+                document.body.classList.add(isVert ? 'flowrun-resizing-col' : 'flowrun-resizing-row');
+
+                const onMove = ev => {
+                    if (isVert) {
+                        const rect = dockDom.middleRow.getBoundingClientRect();
+                        if (rect.width <= 0) return;
+                        const raw = side === 'left'
+                            ? ((ev.clientX - rect.left) / rect.width) * 100
+                            : ((rect.right - ev.clientX) / rect.width) * 100;
+                        const minPct = Math.max(10, ((side === 'left' ? 140 : 175) / rect.width) * 100);
+                        const otherSide = side === 'left' ? 'right' : 'left';
+                        const otherVis = !dockDom.docks[otherSide].classList.contains('flowrun--hidden');
+                        const maxPct = Math.max(minPct, otherVis ? 75 - dockState.sizes[otherSide] : 75);
+                        const clamped = Math.min(maxPct, Math.max(minPct, raw));
+                        dockState.sizes[side] = Number(clamped.toFixed(2));
+                        dockDom.docks[side].style.flexBasis = dockState.sizes[side] + '%';
+                    } else {
+                        const rect = mountElem.getBoundingClientRect();
+                        if (rect.height <= 0) return;
+                        const raw = side === 'top'
+                            ? ((ev.clientY - rect.top) / rect.height) * 100
+                            : ((rect.bottom - ev.clientY) / rect.height) * 100;
+                        const minPct = Math.max(11, (95 / rect.height) * 100);
+                        const otherSide = side === 'top' ? 'bottom' : 'top';
+                        const otherVis = !dockDom.docks[otherSide].classList.contains('flowrun--hidden');
+                        const maxPct = Math.max(minPct, otherVis ? 72 - dockState.sizes[otherSide] : 72);
+                        const clamped = Math.min(maxPct, Math.max(minPct, raw));
+                        dockState.sizes[side] = Number(clamped.toFixed(2));
+                        dockDom.docks[side].style.flexBasis = dockState.sizes[side] + '%';
+                    }
+                };
+
+                const onUp = ev => {
+                    try { splitter.releasePointerCapture(ev.pointerId); } catch (_) {}
+                    splitter.classList.remove('flowrun-splitter--active');
+                    document.body.classList.remove('flowrun-resizing-col', 'flowrun-resizing-row');
+                    splitter.removeEventListener('pointermove', onMove);
+                    splitter.removeEventListener('pointerup', onUp);
+                    splitter.removeEventListener('pointercancel', onUp);
+                    saveDockState();
+                    scheduleDiagram();
+                };
+
+                splitter.addEventListener('pointermove', onMove);
+                splitter.addEventListener('pointerup', onUp);
+                splitter.addEventListener('pointercancel', onUp);
+            });
+        }
+
+        function bindInnerSplitter(splitter, isHorizDock, keyA, keyB) {
+            const isVert = isHorizDock; // horizontal dock (top/bottom) lays panels left-to-right -> vertical splitter
+            splitter.addEventListener('dblclick', () => {
+                dockState.weights[keyA] = 1;
+                dockState.weights[keyB] = 1;
+                saveDockState();
+                updateLayout();
+                scheduleDiagram();
+            });
+            splitter.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                const panelA = panelElemOf(keyA);
+                const panelB = panelElemOf(keyB);
+                const rA = panelA.getBoundingClientRect();
+                const rB = panelB.getBoundingClientRect();
+                const startPos = isVert ? e.clientX : e.clientY;
+                const sizeA = isVert ? rA.width : rA.height;
+                const sizeB = isVert ? rB.width : rB.height;
+                const totalPx = sizeA + sizeB;
+                if (totalPx <= 20) return;
+                const sumW = (dockState.weights[keyA] || 1) + (dockState.weights[keyB] || 1);
+
+                splitter.setPointerCapture(e.pointerId);
+                splitter.classList.add('flowrun-splitter--active');
+                document.body.classList.add(isVert ? 'flowrun-resizing-col' : 'flowrun-resizing-row');
+
+                const onMove = ev => {
+                    const delta = (isVert ? ev.clientX : ev.clientY) - startPos;
+                    const minPx = Math.min(80, totalPx * 0.25);
+                    const nextA = Math.min(totalPx - minPx, Math.max(minPx, sizeA + delta));
+                    const wA = Number((sumW * (nextA / totalPx)).toFixed(4));
+                    const wB = Number(Math.max(0.05, sumW - wA).toFixed(4));
+                    dockState.weights[keyA] = wA;
+                    dockState.weights[keyB] = wB;
+                    panelA.style.flexGrow = String(wA);
+                    panelB.style.flexGrow = String(wB);
+                };
+
+                const onUp = ev => {
+                    try { splitter.releasePointerCapture(ev.pointerId); } catch (_) {}
+                    splitter.classList.remove('flowrun-splitter--active');
+                    document.body.classList.remove('flowrun-resizing-col', 'flowrun-resizing-row');
+                    splitter.removeEventListener('pointermove', onMove);
+                    splitter.removeEventListener('pointerup', onUp);
+                    splitter.removeEventListener('pointercancel', onUp);
+                    saveDockState();
+                };
+
+                splitter.addEventListener('pointermove', onMove);
+                splitter.addEventListener('pointerup', onUp);
+                splitter.addEventListener('pointercancel', onUp);
+            });
+        }
+
+        function setPanelDock(panelKey, side) {
+            if (!DOCK_SIDES.includes(side)) return;
+            if (panelKey === 'output') dockState.showOutput = true;
+            if (panelKey !== 'functions' && side === 'left' && dockState.sizes.left < 25) {
+                dockState.sizes.left = 28;
+            }
+            dockState.docks[panelKey] = side;
+            saveDockState();
+            updateLayout();
+            scheduleDiagram();
+        }
+
+        function resetDockLayout() {
+            dockState = defaultDockState();
+            saveDockState();
+            updateLayout();
+            scheduleDiagram();
+        }
+
+        function makePanelDockBar(panelKey, titlePrefix) {
+            const bar = document.createElement('div');
+            bar.className = 'flowrun-panel-dockbar';
+            bar.dataset.panel = panelKey;
+            for (const side of DOCK_SIDES) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'flowrun-dock-btn';
+                btn.dataset.side = side;
+                btn.title = `Pindahkan ${titlePrefix} ke ${DOCK_LABELS[side]}`;
+                btn.innerHTML = DOCK_SVGS[side];
+                btn.onclick = e => {
+                    e.stopPropagation();
+                    setPanelDock(panelKey, side);
+                };
+                bar.append(btn);
+            }
+            return bar;
+        }
+
+        function refreshDockIndicators() {
+            document.querySelectorAll('.flowrun-panel-dockbar').forEach(bar => {
+                const key = bar.dataset.panel;
+                const cur = dockState.docks[key];
+                bar.querySelectorAll('.flowrun-dock-btn').forEach(b => {
+                    b.classList.toggle('active', b.dataset.side === cur);
+                });
+            });
+            if (!layoutPopover) return;
+            const outVis = dockState.showOutput !== false;
+            const outSide = dockState.docks.output;
+            layoutPopover.querySelectorAll('.lp-preset-btn').forEach(b => {
+                b.classList.toggle('active', outVis && b.dataset.preset === outSide);
+            });
+            layoutPopover.querySelectorAll('.lp-dock-pill').forEach(b => {
+                const key = b.dataset.panel;
+                b.classList.toggle('active', isPanelVisible(key) && dockState.docks[key] === b.dataset.side);
+            });
+            for (const key of ['output', 'functions', 'code']) {
+                const holder = layoutPopover.querySelector(`.lp-docks[data-row="${key}"]`);
+                if (holder) holder.classList.toggle('is-off', !isPanelVisible(key));
+            }
+            const cbO = layoutPopover.querySelector('.lp-cb-output');
+            const cbF = layoutPopover.querySelector('.lp-cb-functions');
+            const cbC = layoutPopover.querySelector('.lp-cb-code');
+            if (cbO) cbO.checked = outVis;
+            if (cbF) cbF.checked = !!program.config.showFunctions;
+            if (cbC) cbC.checked = !!program.config.showGenCode;
         }
 
         function updateLayout() {
-            mountElem.classList.remove(
-                'flowrun-layout-f-d-o',
-                'flowrun-layout-d-o_c',
-                'flowrun-layout-d-o',
-                'flowrun-layout-d_o'
-            );
-            const cls = resolveLayout(!!program.config.showFunctions, !!program.config.showGenCode);
-            if (cls) mountElem.classList.add(cls);
+            if (!dockDom) return;
+            const buckets = { left: [], right: [], top: [], bottom: [] };
+            for (const key of ['functions', 'output', 'code']) {
+                const panel = panelElemOf(key);
+                if (isPanelVisible(key)) {
+                    const side = DOCK_SIDES.includes(dockState.docks[key]) ? dockState.docks[key] : 'right';
+                    buckets[side].push(key);
+                } else {
+                    panel.classList.add('flowrun--hidden');
+                }
+            }
+
+            // Clamp complementary sizes so central Diagram always has room
+            if (buckets.left.length && buckets.right.length && (dockState.sizes.left + dockState.sizes.right > 75)) {
+                const scale = 75 / (dockState.sizes.left + dockState.sizes.right);
+                dockState.sizes.left = Number((dockState.sizes.left * scale).toFixed(2));
+                dockState.sizes.right = Number((dockState.sizes.right * scale).toFixed(2));
+            }
+            if (buckets.top.length && buckets.bottom.length && (dockState.sizes.top + dockState.sizes.bottom > 72)) {
+                const scale = 72 / (dockState.sizes.top + dockState.sizes.bottom);
+                dockState.sizes.top = Number((dockState.sizes.top * scale).toFixed(2));
+                dockState.sizes.bottom = Number((dockState.sizes.bottom * scale).toFixed(2));
+            }
+
+            for (const side of DOCK_SIDES) {
+                const keys = buckets[side];
+                const dockElem = dockDom.docks[side];
+                const spElem = dockDom.splitters[side];
+                const isHorizDock = side === 'top' || side === 'bottom';
+
+                if (!keys.length) {
+                    dockElem.dataset.sig = '';
+                    dockElem.classList.add('flowrun--hidden');
+                    spElem.classList.add('flowrun--hidden');
+                    continue;
+                }
+
+                dockElem.classList.remove('flowrun--hidden');
+                spElem.classList.remove('flowrun--hidden');
+                dockElem.style.flexBasis = dockState.sizes[side] + '%';
+
+                const sig = keys.join(',');
+                if (dockElem.dataset.sig !== sig) {
+                    dockElem.dataset.sig = sig;
+                    dockElem.innerText = '';
+                    keys.forEach((key, idx) => {
+                        if (idx > 0) {
+                            const innerSp = makeSplitter(isHorizDock ? 'v' : 'h');
+                            innerSp.title = 'Tarik untuk mengubah ukuran · Klik 2x untuk reset';
+                            bindInnerSplitter(innerSp, isHorizDock, keys[idx - 1], key);
+                            dockElem.append(innerSp);
+                        }
+                        const panel = panelElemOf(key);
+                        panel.classList.remove('flowrun--hidden');
+                        dockElem.append(panel);
+                    });
+                }
+
+                keys.forEach(key => {
+                    const panel = panelElemOf(key);
+                    panel.classList.remove('flowrun--hidden');
+                    panel.style.flexGrow = String(keys.length > 1 ? (dockState.weights[key] || 1) : 1);
+                    panel.style.flexBasis = '0';
+                });
+            }
+
             el.debugVariables.classList.toggle('flowrun--hidden', !program.config.showDebugVars);
             el.flowrunDrawIoBtns.classList.toggle('flowrun--hidden', !program.config.showIoBtns);
+            refreshDockIndicators();
         }
 
         function syncConfigControls() {
@@ -1051,10 +1670,22 @@
             return div;
         }
 
+        function ensureOutputVisible() {
+            if (dockState.showOutput === false) {
+                dockState.showOutput = true;
+                saveDockState();
+                updateLayout();
+                scheduleDiagram();
+            }
+        }
+
         function editStatement(stmtId) {
             const s = findStmt(stmtId);
             if (!s) return;
             const fun = currFun();
+            if (!(fun.rawId === 'main' && (s['@type'] === 'Begin' || s['@type'] === 'Return'))) {
+                ensureOutputVisible();
+            }
             clearSyntax();
 
             if (s['@type'] === 'Begin') {
@@ -1241,6 +1872,7 @@
         /* ================= context menus (mirrors CtxMenu.scala) ================= */
         function hideAllMenus() {
             document.querySelectorAll('.flowrun-context-menu').forEach(m => m.classList.remove('active'));
+            if (layoutPopover) layoutPopover.classList.remove('active');
         }
 
         function setEdgeIds(edgeId) {
@@ -1331,6 +1963,7 @@
 
         function startExecution(stepMode) {
             if (!wasmReady) return;
+            ensureOutputVisible();
             clearAllOutput();
             clearErrorNodes();
             clearSelected();
@@ -1528,6 +2161,9 @@
 
             const q = s => mountElem.querySelector(s);
             el = {
+                diagram: q('.flowrun-diagram'),
+                genCode: q('.flowrun-gen-code'),
+                genCodeBtns: q('.flowrun-gen-code-btns'),
                 programNameInput: q('.flowrun-program-name'),
                 functionsList: q('.flowrun-functions-list'),
                 functionsChooser: q('.flowrun-fun-chooser'),
@@ -1559,6 +2195,7 @@
                 showIoBtnsCheckbox: q('.flowrun-cb-show-io-btns'),
                 useInputPromptCheckbox: q('.flowrun-cb-use-input-prompt'),
                 echoEnteredValueCheckbox: q('.flowrun-cb-echo-entered-value'),
+                layoutButton: q('.flowrun-btn-layout'),
                 showConfigButton: q('.flowrun-btn-config'),
                 closeConfigButton: q('.flowrun-btn-config-close'),
                 configDialog: q('.flowrun-config'),
@@ -1580,11 +2217,124 @@
             };
             q('.flowrun-template-transient').remove();
 
-            // Move context menus to <body> (exactly like CtxMenu.scala!)
+            // Move context menus & config dialog to <body>
             edgeContextMenu = q('.flowrun-edge-context-menu');
             nodeContextMenu = q('.flowrun-node-context-menu');
             document.body.appendChild(edgeContextMenu);
             document.body.appendChild(nodeContextMenu);
+            document.body.appendChild(el.configDialog);
+
+            // Attach quick per-panel dock switchers
+            el.output.append(makePanelDockBar('output', 'Output'));
+            const fnHdr = document.createElement('span');
+            fnHdr.className = 'flowrun-functions-header-label';
+            fnHdr.textContent = 'FUNCTIONS';
+            el.functionsList.append(fnHdr, makePanelDockBar('functions', 'Functions'));
+            el.genCodeBtns.prepend(makePanelDockBar('code', 'Generated Code'));
+
+            // Assemble 4-dock + resizable splitter skeleton around permanent el.diagram
+            const docks = {};
+            const splitters = {};
+            for (const side of DOCK_SIDES) {
+                const d = document.createElement('div');
+                d.className = `flowrun-dock flowrun-dock-${side} flowrun--hidden`;
+                docks[side] = d;
+                const sp = makeSplitter(side === 'left' || side === 'right' ? 'v' : 'h');
+                sp.classList.add('flowrun--hidden');
+                sp.dataset.dock = side;
+                sp.title = 'Tarik sisi ini untuk memperlebar/memperkecil panel · Klik 2x untuk reset';
+                bindOuterSplitter(sp, side);
+                splitters[side] = sp;
+            }
+            const middleRow = document.createElement('div');
+            middleRow.className = 'flowrun-middle-row';
+            middleRow.append(docks.left, splitters.left, el.diagram, splitters.right, docks.right);
+            mountElem.innerText = '';
+            mountElem.append(docks.top, splitters.top, middleRow, splitters.bottom, docks.bottom);
+            dockDom = { docks, splitters, middleRow };
+
+            // Build floating Toolbar Layout Popover
+            layoutPopover = document.createElement('div');
+            layoutPopover.className = 'flowrun-layout-popover';
+            layoutPopover.innerHTML = `
+                <div class="lp-title">Posisi Cepat (Diagram &amp; Output)</div>
+                <div class="lp-presets">
+                    <button type="button" class="lp-preset-btn" data-preset="right">${DOCK_SVGS.right}<span>Output Kanan</span></button>
+                    <button type="button" class="lp-preset-btn" data-preset="left">${DOCK_SVGS.left}<span>Output Kiri</span></button>
+                    <button type="button" class="lp-preset-btn" data-preset="bottom">${DOCK_SVGS.bottom}<span>Output Bawah</span></button>
+                    <button type="button" class="lp-preset-btn" data-preset="top">${DOCK_SVGS.top}<span>Output Atas</span></button>
+                </div>
+                <div class="lp-title">Atur Tiap Panel</div>
+                <div class="lp-row">
+                    <label class="lp-row-label"><input type="checkbox" class="lp-cb-output"> Output</label>
+                    <span class="lp-docks" data-row="output"></span>
+                </div>
+                <div class="lp-row">
+                    <label class="lp-row-label"><input type="checkbox" class="lp-cb-functions"> Functions</label>
+                    <span class="lp-docks" data-row="functions"></span>
+                </div>
+                <div class="lp-row">
+                    <label class="lp-row-label"><input type="checkbox" class="lp-cb-code"> Code</label>
+                    <span class="lp-docks" data-row="code"></span>
+                </div>
+                <div class="lp-footer">
+                    <span class="lp-hint">Tarik garis batas panel untuk ubah ukuran</span>
+                    <button type="button" class="lp-reset-btn"><span class="material-icons" style="font-size:14px">restart_alt</span>Reset</button>
+                </div>
+            `;
+            for (const key of ['output', 'functions', 'code']) {
+                const holder = layoutPopover.querySelector(`.lp-docks[data-row="${key}"]`);
+                for (const side of DOCK_SIDES) {
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.className = 'lp-dock-pill';
+                    pill.dataset.panel = key;
+                    pill.dataset.side = side;
+                    pill.title = DOCK_LABELS[side];
+                    pill.innerHTML = DOCK_SVGS[side];
+                    pill.onclick = () => {
+                        if (key === 'functions' && !program.config.showFunctions) {
+                            const snap = snapshot();
+                            program.config.showFunctions = true;
+                            commitChange(snap);
+                            syncConfigControls();
+                        }
+                        if (key === 'code' && !program.config.showGenCode) {
+                            const snap = snapshot();
+                            program.config.showGenCode = true;
+                            commitChange(snap);
+                            syncConfigControls();
+                        }
+                        setPanelDock(key, side);
+                    };
+                    holder.append(pill);
+                }
+            }
+            layoutPopover.querySelectorAll('.lp-preset-btn').forEach(btn => {
+                btn.onclick = () => setPanelDock('output', btn.dataset.preset);
+            });
+            layoutPopover.querySelector('.lp-cb-output').onchange = e => {
+                dockState.showOutput = e.target.checked;
+                saveDockState();
+                updateLayout();
+                scheduleDiagram();
+            };
+            layoutPopover.querySelector('.lp-cb-functions').onchange = e => {
+                const snap = snapshot();
+                program.config.showFunctions = e.target.checked;
+                commitChange(snap);
+                syncConfigControls();
+                scheduleDiagram();
+            };
+            layoutPopover.querySelector('.lp-cb-code').onchange = e => {
+                const snap = snapshot();
+                program.config.showGenCode = e.target.checked;
+                commitChange(snap);
+                syncConfigControls();
+                scheduleDiagram();
+            };
+            layoutPopover.querySelector('.lp-reset-btn').onclick = () => resetDockLayout();
+            document.body.appendChild(layoutPopover);
 
             el.programNameInput.value = '';
             el.functionsChooser.innerText = '';
@@ -1656,10 +2406,30 @@
             });
 
             document.addEventListener('click', e => {
-                if (!e.target.closest('.flowrun-context-menu') && !e.target.closest('.edge')) {
+                if (
+                    !e.target.closest('.flowrun-context-menu') &&
+                    !e.target.closest('.flowrun-layout-popover') &&
+                    !e.target.closest('.flowrun-btn-layout') &&
+                    !e.target.closest('.edge')
+                ) {
                     hideAllMenus();
                 }
             });
+
+            el.layoutButton.onclick = e => {
+                e.stopPropagation();
+                const opening = !layoutPopover.classList.contains('active');
+                hideAllMenus();
+                if (!opening) return;
+                refreshDockIndicators();
+                layoutPopover.classList.add('active');
+                const br = el.layoutButton.getBoundingClientRect();
+                const pw = layoutPopover.offsetWidth || 300;
+                const left = Math.min(window.innerWidth - pw - 8, Math.max(8, br.left + br.width / 2 - pw / 2));
+                const top = Math.min(window.innerHeight - 260, br.bottom + 6);
+                layoutPopover.style.left = left + 'px';
+                layoutPopover.style.top = top + 'px';
+            };
 
             // Wire original context menu buttons
             const addMap = [
