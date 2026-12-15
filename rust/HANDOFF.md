@@ -1,6 +1,6 @@
 # Handoff
 
-Current wave: foundation, U1–U5 landed; U7 exports the renderer.
+Current wave: foundation, U1–U5 plus source-code generation landed.
 
 Claimed units: U1 `.flowrun` AST/JSON compatibility, U5 stable diagram graph model,
 U7 WASM API. U5 is now done: `flowrun-layout` emits the same DOT the Scala editor
@@ -36,6 +36,9 @@ wave, then the U4 behaviour suite that hardened it.
   `RunOutcome::NeedsInput` + `Interpreter::resume_with_input`, which replays
   `main` from the top with answers memoised (the Scala editor's `readInput()`
   semantics).
+- `flowrun-codegen` — the 13 code generators, one `Brace` spec each plus a
+  shared expression walker and the line/statement attribution the editor's code
+  panel uses to highlight the executing statement.
 - `flowrun-layout` — topology extraction with stable AST ids, plus the DOT
   generator ported from `formatgen` (`geometry`, `choice`, `theme`, `dot`):
   fixed `pos` cells, compact choice lanes/forks, `id="<stmt>@<block>"` on every
@@ -84,6 +87,43 @@ how the two renders above were produced.
 - Graphviz reads `pos` in inches in the browser but the `neato` CLI treats it as
   points; a CLI preview needs `x*72` or it renders as an unreadable sliver. Never
   "fix" the emitted DOT to make the CLI happy.
+
+## U5b acceptance evidence (code generation)
+
+`flowrun-codegen` ports all 13 generators from `codegen/`, including the two
+upstream keeps commented out (`golang`, `nodejs`). The editor's 11 are what
+`Language::EDITOR` lists; `.flowrun`'s `config.lang` resolves through
+`Language::from_name`.
+
+```
+cargo test --workspace       # 49 + 10 + 10 + 10 + 7 + 8 + 7 passed, 0 failed
+cargo clippy --workspace --all-targets -- -D warnings   # clean
+cargo build -p flowrun-wasm --release --target wasm32-unknown-unknown
+                             # flowrun_wasm.wasm, 855 803 bytes
+
+cargo run -p flowrun-codegen --example dump_all > /tmp/codegen_out.txt
+python3 crates/flowrun-codegen/verify_runtime.py
+                             # 9/9 runtimes print 0 1 1 2 3 5 8 13 21 34:
+                             # java javascript python c c++ php ruby nodejs golang
+```
+
+`verify_runtime.py` compiles and runs each generated program in its real
+runtime and compares stdout with the interpreter's own output. Swift, Kotlin,
+Scala and C# are generated and structurally tested but not executed: no
+toolchain on this host.
+
+## Upstream bugs fixed while porting (do not regress)
+
+- C emitted `printf(expr)` with no format string, which does not compile.
+  `output_line_typed` now derives `%s` / `%d` / `%lf` from the expression.
+- C and PHP dropped the `newline` flag, concatenating all output into one line.
+- Ruby used `}` to close blocks (`end` required), emitted `=begin` mid-line
+  (must be column 0), and used Swift's `stride(...)` for loops.
+- `next` is a Ruby keyword while FlowRun allows it as a variable; `var_name`
+  escapes reserved words per language.
+- Go's generator was written against Scala syntax (`var name Type = v` loops
+  with `<-`/`to`/`by`, `Math.*`, missing imports). Rewritten to valid Go.
+- PHP statements emitted bare names while expressions emitted `$name`.
 
 ## Next unit
 

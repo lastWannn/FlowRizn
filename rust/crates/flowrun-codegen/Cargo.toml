@@ -1,0 +1,13 @@
+[package]
+name = "flowrun-codegen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Source-code generation for FlowRun programs"
+
+[lib]
+name = "flowrun_codegen"
+path = "src/lib.rs"
+
+[dependencies]
+flowrun-core = { path = "../flowrun-core" }

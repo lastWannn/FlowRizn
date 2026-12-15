@@ -1,0 +1,199 @@
+//! `codegen/RubyGenerator.scala`.
+
+use crate::brace::{arg, generate_gen, Brace};
+use crate::{CodeGen, Gen};
+use flowrun_core::{Builtin, ExpressionType, Function};
+
+pub struct Ruby;
+
+impl CodeGen for Ruby {
+    fn array_get(&self, name: &str, index: &str) -> String {
+        format!("{}[{}]", self.var_name(name), index)
+    }
+
+    fn matrix_get(&self, name: &str, i1: &str, i2: &str) -> String {
+        format!("{}[{i1}][{i2}]", self.var_name(name))
+    }
+
+    /// `next` is a Ruby keyword; FlowRun allows it as a variable name.
+    fn var_name(&self, name: &str) -> String {
+        if RUBY_KEYWORDS.contains(&name) {
+            format!("{name}_")
+        } else {
+            name.to_string()
+        }
+    }
+
+    fn generate(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        generate_gen(self, g)
+    }
+
+    fn predef_fun(&self, builtin: Builtin, args: &[String]) -> String {
+        match builtin {
+            Builtin::Abs => format!("{}.abs", arg(args, 0)),
+            Builtin::Floor => format!("{}.floor", arg(args, 0)),
+            Builtin::Ceil => format!("{}.ceil", arg(args, 0)),
+            Builtin::RandomInteger => format!("rand({})", arg(args, 0)),
+            Builtin::Sin => format!("Math.sin({})", arg(args, 0)),
+            Builtin::Cos => format!("Math.cos({})", arg(args, 0)),
+            Builtin::Tan => format!("Math.tan({})", arg(args, 0)),
+            Builtin::Ln => format!("Math.log({})", arg(args, 0)),
+            Builtin::Log10 => format!("Math.log10({})", arg(args, 0)),
+            Builtin::Log2 => format!("Math.log10({})/Math.log10(2)", arg(args, 0)),
+            Builtin::Sqrt => format!("Math.sqrt({})", arg(args, 0)),
+            Builtin::Pow => format!("Math.pow({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Length => format!("{}.length", arg(args, 0)),
+            Builtin::CharAt => format!("{}.charAt({})", arg(args, 0), arg(args, 1)),
+            Builtin::RealToInteger => format!("{}.toInt", arg(args, 0)),
+            Builtin::StringToInteger => format!("{}.to_i", arg(args, 0)),
+            Builtin::ReadInput => "$stdin.read".to_string(),
+            Builtin::ClearOutput => "system \"clear\" || system \"cls\"".to_string(),
+            Builtin::NumRows => format!("{}.length", arg(args, 0)),
+            Builtin::NumCols => format!("{}[0].length", arg(args, 0)),
+        }
+    }
+}
+
+impl Brace for Ruby {
+    fn main_header(&self) -> String {
+        String::new()
+    }
+
+    fn main_wrapper(&self) -> bool {
+        false
+    }
+
+    fn function_header(&self, _g: &Gen<'_>, f: &Function) -> String {
+        let params = crate::param_names(f);
+        format!("def {}({})", f.name, params)
+    }
+
+    fn declare_line(&self, _g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
+        let _ = tpe;
+        format!("{} = {}", name, init)
+    }
+
+    fn assign_line(&self, name: &str, value: &str) -> String {
+        format!("{} = {}", name, value)
+    }
+
+    fn call_line(&self, value: &str) -> String {
+        value.to_string()
+    }
+
+    fn output_line(&self, value: &str, newline: bool) -> String {
+        if newline {
+            format!("puts({})", value)
+        } else {
+            format!("print({})", value)
+        }
+    }
+
+    /// `=begin`/`=end` must sit at column 0 to be recognised, so a per-line `#`
+    /// comment is used instead of the upstream block form.
+    fn block_end(&self) -> &'static str {
+        "end"
+    }
+
+    fn comment_line(&self, text: &str) -> String {
+        format!("# {}", text)
+    }
+
+    fn if_header(&self, cond: &str) -> String {
+        format!("if {} then", cond)
+    }
+
+    fn else_header(&self) -> String {
+        "else".to_string()
+    }
+
+    fn while_header(&self, cond: &str) -> String {
+        format!("while {} do", cond)
+    }
+
+    fn do_header(&self) -> String {
+        "repeat {".to_string()
+    }
+
+    fn do_footer(&self, cond: &str) -> String {
+        format!("end while {}", cond)
+    }
+
+    /// Ruby has no `stride`; the range's `step` is the idiomatic equivalent.
+    fn for_header(&self, var: &str, start: &str, end: &str, incr: &str) -> String {
+        format!("for {var} in ({start}..{end}).step({incr}) do")
+    }
+
+    fn input_lines(
+        &self,
+        g: &mut Gen<'_>,
+        name: &str,
+        prompt: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        let mut out = Vec::new();
+        if let Some(p) = prompt {
+            out.push(format!("print(\"{}\")", p));
+        }
+        let base = name.split('[').next().unwrap_or(name);
+        let _ = g.var_type(base);
+        out.push(format!("{} = $stdin.read", name));
+        Ok(out)
+    }
+
+    fn decl_init(
+        &self,
+        g: &mut Gen<'_>,
+        _name: &str,
+        tpe: ExpressionType,
+        init_value: Option<&str>,
+        len1: &str,
+        len2: &str,
+    ) -> Result<String, String> {
+        // Scalars carry empty length expressions; only arrays/matrices parse them.
+        let d1 = if len1.trim().is_empty() {
+            String::new()
+        } else {
+            self.parse_gen_expr(g, len1)?
+        };
+        let d2 = if len2.trim().is_empty() {
+            String::new()
+        } else {
+            self.parse_gen_expr(g, len2)?
+        };
+
+        let init = |g: &mut Gen<'_>, d: &str| self.parse_gen_expr(g, init_value.unwrap_or(d));
+        Ok(match tpe {
+            ExpressionType::Void => init_value
+                .map(|v| self.parse_gen_expr(g, v))
+                .transpose()?
+                .unwrap_or_else(|| "{}".to_string()),
+            ExpressionType::Integer => init(g, "0")?,
+            ExpressionType::Real => init(g, "0.0")?,
+            ExpressionType::String => init(g, "\"\"")?,
+            ExpressionType::Boolean => init(g, "false")?,
+            ExpressionType::IntegerArray => format!("Array.new({}, 0)", d1),
+            ExpressionType::RealArray => format!("Array.new({}, 0.0)", d1),
+            ExpressionType::StringArray => format!("Array.new({}, '')", d1),
+            ExpressionType::BooleanArray => format!("Array.new({}, false)", d1),
+            ExpressionType::IntegerMatrix => {
+                format!("Array.new({}) {{ Array.new({}, 0) }}", d1, d2)
+            }
+            ExpressionType::RealMatrix => {
+                format!("Array.new({}) {{ Array.new({}, 0.0) }}", d1, d2)
+            }
+            ExpressionType::StringMatrix => {
+                format!("Array.new({}) {{ Array.new({}, '') }}", d1, d2)
+            }
+            ExpressionType::BooleanMatrix => {
+                format!("Array.new({}) {{ Array.new({}, false) }}", d1, d2)
+            }
+        })
+    }
+}
+
+/// Ruby reserved words that FlowRun permits as identifiers.
+const RUBY_KEYWORDS: &[&str] = &[
+    "next", "begin", "end", "do", "then", "class", "def", "if", "else", "elsif", "while", "until",
+    "for", "in", "return", "break", "redo", "retry", "yield", "self", "nil", "true", "false",
+    "and", "or", "not", "module", "case", "when", "unless", "super", "lambda",
+];

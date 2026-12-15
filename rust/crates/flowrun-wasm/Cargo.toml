@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 flowrun-core = { path = "../flowrun-core" }
 flowrun-layout = { path = "../flowrun-layout" }
+flowrun-codegen = { path = "../flowrun-codegen" }
 serde_json = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

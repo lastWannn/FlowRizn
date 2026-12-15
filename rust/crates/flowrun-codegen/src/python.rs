@@ -1,0 +1,283 @@
+//! `codegen/PythonGenerator.scala`.
+
+use crate::{CodeGen, Gen};
+use flowrun_core::{Builtin, ExpressionType, Function, Statement, Token, TokenType};
+
+pub struct Python;
+
+impl CodeGen for Python {
+    fn gen_token(&self, token: &Token) -> String {
+        match token.tpe {
+            TokenType::True => "True".to_string(),
+            TokenType::False => "False".to_string(),
+            TokenType::Not => "not".to_string(),
+            TokenType::And => "and".to_string(),
+            TokenType::Or => "or".to_string(),
+            _ => token.text.clone(),
+        }
+    }
+
+    fn generate(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        g.add_line("import math");
+        let uses_random = crate::ProgramExt::uses_builtin(g.program, Builtin::RandomInteger);
+        if uses_random {
+            g.add_line("from random import randrange");
+        }
+        let funcs: Vec<Function> = g.program.functions.clone();
+        for function in &funcs {
+            gen_function(self, g, function)?;
+        }
+        g.add_empty_line();
+        gen_main(self, g)?;
+        Ok(())
+    }
+
+    fn predef_fun(&self, builtin: Builtin, args: &[String]) -> String {
+        let a = |i: usize| args.get(i).cloned().unwrap_or_default();
+        match builtin {
+            Builtin::Abs => format!("math.fabs({})", a(0)),
+            Builtin::Floor => format!("math.floor({})", a(0)),
+            Builtin::Ceil => format!("math.ceil({})", a(0)),
+            Builtin::RandomInteger => format!("randrange({})", a(0)),
+            Builtin::Sin => format!("math.sin({})", a(0)),
+            Builtin::Cos => format!("math.cos({})", a(0)),
+            Builtin::Tan => format!("math.tan({})", a(0)),
+            Builtin::Ln => format!("math.log({})", a(0)),
+            Builtin::Log10 => format!("math.log10({})", a(0)),
+            Builtin::Log2 => format!("math.log2({})", a(0)),
+            Builtin::Sqrt => format!("sqrt({})", a(0)),
+            Builtin::Pow => format!("pow({}, {})", a(0), a(1)),
+            Builtin::Length => format!("len({})", a(0)),
+            Builtin::CharAt => format!("{}[{}]", a(0), a(1)),
+            Builtin::RealToInteger => format!("int({})", a(0)),
+            Builtin::StringToInteger => format!("int({})", a(0)),
+            Builtin::ReadInput => "input()".to_string(),
+            Builtin::ClearOutput => "print(\"\\033[H\\033[J\", end=\"\")".to_string(),
+            Builtin::NumRows => format!("len({})", a(0)),
+            Builtin::NumCols => format!("len({}[0])", a(0)),
+        }
+    }
+}
+
+fn gen_main(gen: &Python, g: &mut Gen<'_>) -> Result<(), String> {
+    let function = g.program.main.clone();
+    g.enter_scope(&function.id(), &function.name);
+    for stmt in &function.statements {
+        gen_statement(gen, g, stmt)?;
+    }
+    g.exit_scope();
+    Ok(())
+}
+
+fn gen_function(gen: &Python, g: &mut Gen<'_>, function: &Function) -> Result<(), String> {
+    g.enter_scope(&function.id(), &function.name);
+    let params = crate::param_names(function);
+    let header = format!("def {}({}):", function.name, params);
+    let first = crate::first_id(&function.statements);
+    g.add_empty_line();
+    g.add_line_for(&header, &first);
+    g.incr_indent();
+    for stmt in &function.statements {
+        gen_statement(gen, g, stmt)?;
+    }
+    if function.statements.len() == 2 && function.tpe == ExpressionType::Void {
+        g.add_line_for("pass", &first);
+    }
+    g.decr_indent();
+    g.exit_scope();
+    Ok(())
+}
+
+fn gen_statement(gen: &Python, g: &mut Gen<'_>, stmt: &Statement) -> Result<(), String> {
+    match stmt {
+        Statement::Begin { .. } => {}
+        Statement::Declare {
+            id,
+            name,
+            tpe,
+            init_value,
+            length_value1,
+            length_value2,
+            ..
+        } => {
+            g.declare(id, name, *tpe);
+            let init = decl_init(
+                gen,
+                g,
+                name,
+                *tpe,
+                init_value.as_deref(),
+                length_value1,
+                length_value2,
+            )?;
+            g.add_line_for(&format!("{} = {}", name, init), id);
+        }
+        Statement::Assign { id, name, value } => {
+            let gen_name = gen.parse_gen_expr(g, name)?;
+            let gen_value = gen.parse_gen_expr(g, value)?;
+            g.add_line_for(&format!("{} = {}", gen_name, gen_value), id);
+        }
+        Statement::Call { id, value } => {
+            let gen_value = gen.parse_gen_expr(g, value)?;
+            g.add_line_for(&gen_value, id);
+        }
+        Statement::Input { id, name, prompt } => {
+            let prompt = prompt.clone().or_else(|| {
+                g.program
+                    .config
+                    .use_input_prompt
+                    .then(|| format!("Please enter {}: ", name))
+            });
+            let text = match prompt {
+                Some(p) => format!("{} = input(\"{}\")", name, p),
+                None => format!("{} = input()", name),
+            };
+            g.add_line_for(&text, id);
+        }
+        Statement::Output { id, value, newline } => {
+            let gen_value = gen.parse_gen_expr(g, value)?;
+            let text = if *newline {
+                format!("print({})", gen_value)
+            } else {
+                format!("print({}, end = '')", gen_value)
+            };
+            g.add_line_for(&text, id);
+        }
+        Statement::Block { statements, .. } => {
+            g.incr_indent();
+            for child in statements {
+                gen_statement(gen, g, child)?;
+            }
+            g.decr_indent();
+        }
+        Statement::Return { id, maybe_value } => {
+            if let Some(value) = maybe_value {
+                let gen_value = gen.parse_gen_expr(g, value)?;
+                g.add_line_for(&format!("return {}", gen_value), id);
+            }
+        }
+        Statement::If {
+            id,
+            condition,
+            true_block,
+            false_block,
+        } => {
+            let cond = gen.parse_gen_expr(g, condition)?;
+            g.add_line_for(&format!("if {}:", cond), id);
+            gen_body(gen, g, &true_block.statements)?;
+            if true_block.statements.is_empty() {
+                g.add_line_for("  pass", id);
+            }
+            g.add_line_for("else:", id);
+            gen_body(gen, g, &false_block.statements)?;
+            if false_block.statements.is_empty() {
+                g.add_line_for("  pass", id);
+            }
+        }
+        Statement::While {
+            id,
+            condition,
+            body,
+        } => {
+            let cond = gen.parse_gen_expr(g, condition)?;
+            g.add_line_for(&format!("while {}:", cond), id);
+            gen_body(gen, g, &body.statements)?;
+            if body.statements.is_empty() {
+                g.add_line_for("  pass", id);
+            }
+        }
+        Statement::DoWhile {
+            id,
+            condition,
+            body,
+        } => {
+            let cond = gen.parse_gen_expr(g, condition)?;
+            g.add_line_for("while True:", id);
+            gen_body(gen, g, &body.statements)?;
+            if body.statements.is_empty() {
+                g.add_line_for("  pass", id);
+            }
+            g.add_line_for(&format!("  if not {}:", cond), id);
+            g.add_line_for("    break", id);
+        }
+        Statement::ForLoop {
+            id,
+            var_name,
+            start,
+            incr,
+            end,
+            body,
+        } => {
+            let gen_start = gen.parse_gen_expr(g, start)?;
+            let gen_incr = gen.parse_gen_expr(g, incr)?;
+            let gen_end = gen.parse_gen_expr(g, end)?;
+            g.add_line_for(
+                &format!(
+                    "for {} in range({}, {}+1, {}):",
+                    var_name, gen_start, gen_end, gen_incr
+                ),
+                id,
+            );
+            gen_body(gen, g, &body.statements)?;
+            if body.statements.is_empty() {
+                g.add_line_for("  pass", id);
+            }
+        }
+        Statement::Comment { id, text } => {
+            g.add_line_for(&format!("# {}", text), id);
+        }
+    }
+    Ok(())
+}
+
+fn gen_body(gen: &Python, g: &mut Gen<'_>, statements: &[Statement]) -> Result<(), String> {
+    g.incr_indent();
+    for child in statements {
+        gen_statement(gen, g, child)?;
+    }
+    g.decr_indent();
+    Ok(())
+}
+
+fn decl_init(
+    gen: &Python,
+    g: &mut Gen<'_>,
+    _name: &str,
+    tpe: ExpressionType,
+    init_value: Option<&str>,
+    length_value1: &str,
+    length_value2: &str,
+) -> Result<String, String> {
+    // A scalar declaration carries empty length expressions; only array and
+    // matrix declarations parse them.
+    let dim1 = if length_value1.trim().is_empty() {
+        String::new()
+    } else {
+        gen.parse_gen_expr(g, length_value1)?
+    };
+    let dim2 = if length_value2.trim().is_empty() {
+        String::new()
+    } else {
+        gen.parse_gen_expr(g, length_value2)?
+    };
+    let scalar =
+        |g: &mut Gen<'_>, default: &str| gen.parse_gen_expr(g, init_value.unwrap_or(default));
+    Ok(match tpe {
+        ExpressionType::Void => init_value
+            .map(|v| gen.parse_gen_expr(g, v))
+            .transpose()?
+            .unwrap_or_else(|| "{}".to_string()),
+        ExpressionType::Integer => scalar(g, "0")?,
+        ExpressionType::Real => scalar(g, "0.0")?,
+        ExpressionType::String => scalar(g, "\"\"")?,
+        ExpressionType::Boolean => scalar(g, "false")?,
+        ExpressionType::IntegerArray => format!("[0] * {}", dim1),
+        ExpressionType::RealArray => format!("[0.0] * {}", dim1),
+        ExpressionType::StringArray => format!("[''] * {}", dim1),
+        ExpressionType::BooleanArray => format!("[False] * {}", dim1),
+        ExpressionType::IntegerMatrix => format!("[ [0] * {} ] * {}", dim2, dim1),
+        ExpressionType::RealMatrix => format!("[ [0.0] * {} ] * {}", dim2, dim1),
+        ExpressionType::StringMatrix => format!("[ [''] * {} ] * {}", dim2, dim1),
+        ExpressionType::BooleanMatrix => format!("[ [False] * {} ] * {}", dim2, dim1),
+    })
+}

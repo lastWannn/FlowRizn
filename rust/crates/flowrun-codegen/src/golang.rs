@@ -1,0 +1,224 @@
+//! `codegen/GolangGenerator.scala`.
+//!
+//! Upstream keeps Go out of the editor's language list (`//case golang`) and
+//! leaves several builtins with `TODO` bodies; the port keeps that behaviour so
+//! the "not finished upstream" status is visible rather than silently improved.
+
+use crate::brace::{arg, generate_gen, Brace};
+use crate::{CodeGen, Gen};
+use flowrun_core::{Builtin, ExpressionType, Function};
+
+pub struct Golang;
+
+impl CodeGen for Golang {
+    fn generate(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        generate_gen(self, g)
+    }
+
+    fn predef_fun(&self, builtin: Builtin, args: &[String]) -> String {
+        match builtin {
+            Builtin::Abs => format!("math.Abs({})", arg(args, 0)),
+            Builtin::Floor => format!("math.Floor({})", arg(args, 0)),
+            Builtin::Ceil => format!("math.Ceil({})", arg(args, 0)),
+            Builtin::RandomInteger => format!("rand.Intn({})", arg(args, 0)),
+            Builtin::Sin => format!("math.Sin({})", arg(args, 0)),
+            Builtin::Cos => format!("math.Cos({})", arg(args, 0)),
+            Builtin::Tan => format!("math.Tan({})", arg(args, 0)),
+            Builtin::Ln => format!("math.Log({})", arg(args, 0)),
+            Builtin::Log10 => format!("math.Log10({})", arg(args, 0)),
+            Builtin::Log2 => format!("math.Log10({})/math.Log10(2)", arg(args, 0)),
+            Builtin::Sqrt => format!("math.Sqrt({})", arg(args, 0)),
+            Builtin::Pow => format!("math.Pow({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Length => format!("len({})", arg(args, 0)),
+            Builtin::CharAt => format!("string([]rune({})[{}])", arg(args, 0), arg(args, 1)),
+            Builtin::RealToInteger => format!("int({})", arg(args, 0)),
+            Builtin::StringToInteger => format!(
+                "func() int {{ n, _ := strconv.Atoi({}); return n }}()",
+                arg(args, 0)
+            ),
+            Builtin::ReadInput => "readLine()".to_string(),
+            Builtin::ClearOutput => "fmt.Print(\"\\x1b[H\\x1b[2J\")".to_string(),
+            Builtin::NumRows => format!("len({})", arg(args, 0)),
+            Builtin::NumCols => format!("len({}[0])", arg(args, 0)),
+        }
+    }
+}
+
+impl Brace for Golang {
+    fn prelude(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        use crate::ProgramExt;
+        g.add_line("package main");
+        g.add_empty_line();
+        let mut imports = vec!["\"fmt\""];
+        if ProgramExt::has_inputs(g.program) {
+            imports.push("\"bufio\"");
+            imports.push("\"os\"");
+        }
+        let uses_math = g.program.functions.iter().any(|_| false);
+        let _ = uses_math;
+        if program_needs_math(g.program) {
+            imports.push("\"math\"");
+        }
+        if ProgramExt::uses_builtin(g.program, Builtin::RandomInteger) {
+            imports.push("\"math/rand\"");
+        }
+        if ProgramExt::has_inputs(g.program)
+            || ProgramExt::uses_builtin(g.program, Builtin::StringToInteger)
+        {
+            imports.push("\"strconv\"");
+        }
+        g.add_line(&format!(
+            "import (
+	{}
+)",
+            imports.join(
+                "
+	"
+            )
+        ));
+        if ProgramExt::has_inputs(g.program) {
+            g.add_empty_line();
+            g.add_line("var reader = bufio.NewReader(os.Stdin)");
+            g.add_line(
+                "func readLine() string { s, _ := reader.ReadString('\n'); return s[:len(s)-1] }",
+            );
+        }
+        Ok(())
+    }
+
+    fn main_header(&self) -> String {
+        "func main() {".to_string()
+    }
+
+    fn function_header(&self, _g: &Gen<'_>, f: &Function) -> String {
+        let params = f
+            .parameters
+            .iter()
+            .map(|p| format!("{} {}", p.name, gen_type(p.tpe)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("func {}({}) {} {{", f.name, params, gen_type(f.tpe))
+    }
+
+    fn declare_line(&self, _g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
+        format!("var {} {} = {}", name, gen_type(tpe), init)
+    }
+
+    fn assign_line(&self, name: &str, value: &str) -> String {
+        format!("{} = {}", name, value)
+    }
+
+    fn call_line(&self, value: &str) -> String {
+        value.to_string()
+    }
+
+    fn output_line(&self, value: &str, newline: bool) -> String {
+        if newline {
+            format!("fmt.Println({})", value)
+        } else {
+            format!("fmt.Print({})", value)
+        }
+    }
+
+    fn comment_line(&self, text: &str) -> String {
+        format!("/* {} */", text)
+    }
+
+    fn while_header(&self, cond: &str) -> String {
+        format!("for {} {{", cond)
+    }
+
+    /// Go repeats a `do` block as `for { body; if !cond { break } }`.
+    fn do_header(&self) -> String {
+        "for {".to_string()
+    }
+
+    fn do_footer(&self, cond: &str) -> String {
+        format!("\tif !({}) {{\n\t\tbreak\n\t}}\n}}", cond)
+    }
+
+    fn for_header(&self, var: &str, start: &str, end: &str, incr: &str) -> String {
+        format!("for {var} := {start}; {var} <= {end}; {var} += {incr} {{")
+    }
+
+    fn input_lines(
+        &self,
+        g: &mut Gen<'_>,
+        name: &str,
+        prompt: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        let mut out = Vec::new();
+        if let Some(p) = prompt {
+            out.push(format!("fmt.Print(\"{}\")", p));
+        }
+        out.push(format!("{} = {}", name, read_function(g.var_type(name))));
+        Ok(out)
+    }
+
+    fn decl_init(
+        &self,
+        g: &mut Gen<'_>,
+        _name: &str,
+        tpe: ExpressionType,
+        init_value: Option<&str>,
+        _len1: &str,
+        _len2: &str,
+    ) -> Result<String, String> {
+        let init = match tpe {
+            ExpressionType::Void => return Err("No default value for Void".to_string()),
+            ExpressionType::Boolean => "false",
+            ExpressionType::Integer => "0",
+            ExpressionType::Real => "0.0",
+            ExpressionType::String => "\"\"",
+            _ => return Err("No default value for array or matrix".to_string()),
+        };
+        self.parse_gen_expr(g, init_value.unwrap_or(init))
+    }
+}
+
+fn gen_type(tpe: ExpressionType) -> String {
+    match tpe {
+        ExpressionType::Void => "",
+        ExpressionType::Integer => "int",
+        ExpressionType::Real => "float64",
+        ExpressionType::String => "string",
+        ExpressionType::Boolean => "bool",
+        _ => "",
+    }
+    .to_string()
+}
+
+fn read_function(tpe: Option<ExpressionType>) -> String {
+    match tpe {
+        None => "readLine()".to_string(),
+        Some(ExpressionType::Integer) => {
+            "func() int { n, _ := strconv.Atoi(readLine()); return n }()".to_string()
+        }
+        Some(ExpressionType::Real) => {
+            "func() float64 { f, _ := strconv.ParseFloat(readLine(), 64); return f }()".to_string()
+        }
+        Some(ExpressionType::Boolean) => {
+            "func() bool { b, _ := strconv.ParseBool(readLine()); return b }()".to_string()
+        }
+        _ => "readLine()".to_string(),
+    }
+}
+
+/// Does any expression in the program call a math builtin?
+fn program_needs_math(program: &flowrun_core::Program) -> bool {
+    [
+        Builtin::Abs,
+        Builtin::Floor,
+        Builtin::Ceil,
+        Builtin::Sin,
+        Builtin::Cos,
+        Builtin::Tan,
+        Builtin::Ln,
+        Builtin::Log10,
+        Builtin::Log2,
+        Builtin::Sqrt,
+        Builtin::Pow,
+    ]
+    .iter()
+    .any(|b| crate::ProgramExt::uses_builtin(program, *b))
+}

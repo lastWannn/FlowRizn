@@ -1,0 +1,150 @@
+//! `codegen/NodeJsGenerator.scala`.
+
+use crate::brace::{arg, generate_gen, Brace};
+use crate::{CodeGen, Gen, ProgramExt};
+use flowrun_core::{Builtin, ExpressionType, Function};
+
+pub struct NodeJs;
+
+impl CodeGen for NodeJs {
+    fn generate(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        generate_gen(self, g)
+    }
+
+    fn predef_fun(&self, builtin: Builtin, args: &[String]) -> String {
+        match builtin {
+            Builtin::Abs => format!("Math.abs({})", arg(args, 0)),
+            Builtin::Floor => format!("Math.floor({})", arg(args, 0)),
+            Builtin::Ceil => format!("Math.ceil({})", arg(args, 0)),
+            Builtin::RandomInteger => format!("Math.floor(Math.random()*{})", arg(args, 0)),
+            Builtin::Sin => format!("Math.sin({})", arg(args, 0)),
+            Builtin::Cos => format!("Math.cos({})", arg(args, 0)),
+            Builtin::Tan => format!("Math.tan({})", arg(args, 0)),
+            Builtin::Ln => format!("Math.log({})", arg(args, 0)),
+            Builtin::Log10 => format!("Math.log10({})", arg(args, 0)),
+            Builtin::Log2 => format!("Math.log2({})", arg(args, 0)),
+            Builtin::Sqrt => format!("Math.sqrt({})", arg(args, 0)),
+            Builtin::Pow => format!("Math.pow({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Length => format!("{}.length", arg(args, 0)),
+            Builtin::CharAt => format!("{}.charAt({})", arg(args, 0), arg(args, 1)),
+            Builtin::RealToInteger => arg(args, 0),
+            Builtin::StringToInteger => format!("parseInt({})", arg(args, 0)),
+            Builtin::ReadInput => "line".to_string(),
+            Builtin::ClearOutput => "process.stdout.write('\\x1Bc')".to_string(),
+            Builtin::NumRows => format!("{}.length", arg(args, 0)),
+            Builtin::NumCols => format!("{}[0].length", arg(args, 0)),
+        }
+    }
+}
+
+impl Brace for NodeJs {
+    fn prelude(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        if ProgramExt::has_inputs(g.program) {
+            g.add_line("const readline = require('readline');");
+        }
+        Ok(())
+    }
+
+    fn main_header(&self) -> String {
+        String::new()
+    }
+
+    /// Node emits `main`'s statements at the top level, with no function wrapper.
+    fn main_wrapper(&self) -> bool {
+        false
+    }
+
+    fn function_header(&self, _g: &Gen<'_>, f: &Function) -> String {
+        let params = crate::param_names(f);
+        format!("function {}({}) {{", f.name, params)
+    }
+
+    fn declare_line(&self, _g: &Gen<'_>, name: &str, _tpe: ExpressionType, init: &str) -> String {
+        format!("let {} = {};", name, init)
+    }
+
+    fn assign_line(&self, name: &str, value: &str) -> String {
+        format!("{} = {};", name, value)
+    }
+
+    fn call_line(&self, value: &str) -> String {
+        format!("{};", value)
+    }
+
+    fn output_line(&self, value: &str, newline: bool) -> String {
+        if newline {
+            format!("console.log({});", value)
+        } else {
+            format!("process.stdout.write({});", value)
+        }
+    }
+
+    fn comment_line(&self, text: &str) -> String {
+        format!("/* {} */", text)
+    }
+
+    fn for_header(&self, var: &str, start: &str, end: &str, incr: &str) -> String {
+        format!("for (let {var} = {start}; {var} <= {end}; {var} += {incr}) {{")
+    }
+
+    fn input_lines(
+        &self,
+        g: &mut Gen<'_>,
+        name: &str,
+        prompt: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        let _ = g;
+        let mut out = Vec::new();
+        if let Some(p) = prompt {
+            out.push(format!("process.stdout.write(\"{}\");", p));
+        }
+        out.push(format!("{} = readline.line;", name));
+        Ok(out)
+    }
+
+    fn decl_init(
+        &self,
+        g: &mut Gen<'_>,
+        _name: &str,
+        tpe: ExpressionType,
+        init_value: Option<&str>,
+        len1: &str,
+        len2: &str,
+    ) -> Result<String, String> {
+        // Scalars carry empty length expressions; only arrays/matrices parse them.
+        let d1 = if len1.trim().is_empty() {
+            String::new()
+        } else {
+            self.parse_gen_expr(g, len1)?
+        };
+        let d2 = if len2.trim().is_empty() {
+            String::new()
+        } else {
+            self.parse_gen_expr(g, len2)?
+        };
+
+        let init = |g: &mut Gen<'_>, d: &str| self.parse_gen_expr(g, init_value.unwrap_or(d));
+        Ok(match tpe {
+            ExpressionType::Void => init_value
+                .map(|v| self.parse_gen_expr(g, v))
+                .transpose()?
+                .unwrap_or_else(|| "{}".to_string()),
+            ExpressionType::Integer => init(g, "0")?,
+            ExpressionType::Real => init(g, "0.0")?,
+            ExpressionType::String => init(g, "\"\"")?,
+            ExpressionType::Boolean => init(g, "false")?,
+            ExpressionType::IntegerArray | ExpressionType::RealArray => {
+                format!("Array({}).fill(0)", d1)
+            }
+            ExpressionType::StringArray => format!("Array({}).fill('')", d1),
+            ExpressionType::BooleanArray => format!("Array({}).fill(false)", d1),
+            ExpressionType::IntegerMatrix | ExpressionType::RealMatrix => {
+                format!("Array({}).fill(Array({}).fill(0))", d1, d2)
+            }
+            ExpressionType::StringMatrix => format!("Array({}).fill(Array({}).fill(''))", d1, d2),
+            ExpressionType::BooleanMatrix => {
+                format!("Array({}).fill(Array({}).fill(false))", d1, d2)
+            }
+        })
+    }
+}
