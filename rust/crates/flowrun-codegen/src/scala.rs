@@ -58,7 +58,7 @@ impl Brace for Scala {
     fn root_open(&self, g: &mut Gen<'_>) -> Option<String> {
         Some(format!(
             "object {} {{",
-            crate::to_identifier(&g.program.name)
+            crate::code_identifier(&g.program.name)
         ))
     }
 

@@ -50,7 +50,7 @@ impl Brace for CSharp {
     fn root_open(&self, g: &mut Gen<'_>) -> Option<String> {
         Some(format!(
             "class {} {{",
-            crate::to_identifier(&g.program.name)
+            crate::code_identifier(&g.program.name)
         ))
     }
 

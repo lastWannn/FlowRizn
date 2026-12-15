@@ -14,7 +14,7 @@ impl CodeGen for Java {
             g.add_line_for("import java.util.*;", &main_id);
             g.add_empty_line();
         }
-        let class = java_class_name(&g.program.name);
+        let class = crate::code_identifier(&g.program.name);
         g.add_line_for(&format!("public class {} {{", class), &main_id);
         g.incr_indent();
         if has_inputs {
@@ -346,30 +346,4 @@ fn read_function(tpe: Option<ExpressionType>) -> String {
 #[allow(dead_code)]
 fn unused(g: &Gen<'_>) -> String {
     length_for(g, "")
-}
-
-/// Java identifiers cannot carry `+`, `-` or other punctuation, so anything that
-/// is not alphanumeric or `_` becomes `_`.
-fn java_class_name(name: &str) -> String {
-    let mut out: String = name
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .map(|c| {
-            if c.is_alphanumeric() || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    if out.is_empty()
-        || !out
-            .chars()
-            .next()
-            .map(|c| c.is_alphabetic() || c == '_')
-            .unwrap_or(false)
-    {
-        out.insert(0, 'C');
-    }
-    out
 }

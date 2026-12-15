@@ -335,6 +335,26 @@ pub fn fmt_java_double(v: f64) -> String {
     }
 }
 
+/// A class/object/module name from a project name.
+///
+/// Upstream only strips whitespace, which yields `Fibonacci10-FlowRun+Rust` — not
+/// a valid identifier in any of these languages. Every non-alphanumeric becomes
+/// `_`, and a leading digit gets a prefix.
+pub fn code_identifier(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars().filter(|c| !c.is_whitespace()) {
+        out.push(if c.is_alphanumeric() || c == '_' {
+            c
+        } else {
+            '_'
+        });
+    }
+    match out.chars().next() {
+        Some(c) if c.is_alphabetic() || c == '_' => out,
+        _ => format!("C{out}"),
+    }
+}
+
 /// `String.toIdentifier`: strip whitespace.
 pub fn to_identifier(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
