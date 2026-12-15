@@ -1,0 +1,677 @@
+{
+  "schema": "rust-anything/analyze@1",
+  "language": "ts",
+  "summary": {
+    "packages": 1,
+    "source_files": 11,
+    "test_files": 0,
+    "ui_files": 0,
+    "loc": 114387,
+    "units": 3,
+    "ready": 0,
+    "caution": 1,
+    "blocked": 2,
+    "keep": 0,
+    "parse_errors": 0
+  },
+  "packages": [
+    {
+      "name": "root",
+      "dir": "",
+      "order": 1,
+      "runtime": "node",
+      "workspace_deps": [],
+      "test_files": 0,
+      "units": [
+        "demo/src/main/public/vendor/",
+        "docs/static/scripts/",
+        "docs/static/vendor/"
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "demo/src/main/public/vendor/",
+      "package": "root",
+      "files": [
+        "demo/src/main/public/vendor/d3-graphviz.min.js",
+        "demo/src/main/public/vendor/d3.min.js",
+        "demo/src/main/public/vendor/graphviz.umd.js",
+        "demo/src/main/public/vendor/prism.js",
+        "demo/src/main/public/vendor/toastify-js.js"
+      ],
+      "loc": 25,
+      "wave": 0,
+      "readiness": 0,
+      "status": "blocked",
+      "bridge": "napi-rs",
+      "platforms": [
+        "browser"
+      ],
+      "risks": [
+        {
+          "risk": "regex-syntax",
+          "severity": "high",
+          "count": 298,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "string-offsets",
+          "severity": "high",
+          "count": 242,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "date-parsing",
+          "severity": "high",
+          "count": 181,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "dynamic-regex",
+          "severity": "high",
+          "count": 40,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "dynamic-code",
+          "severity": "high",
+          "count": 1,
+          "samples": [
+            "demo/src/main/public/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "intl",
+          "severity": "high",
+          "count": 1,
+          "samples": [
+            "demo/src/main/public/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "dynamic-typing",
+          "severity": "medium",
+          "count": 914,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "ordered-collections",
+          "severity": "medium",
+          "count": 63,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "reflection",
+          "severity": "medium",
+          "count": 32,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "generators",
+          "severity": "medium",
+          "count": 23,
+          "samples": [
+            "demo/src/main/public/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 6,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "web-apis",
+          "severity": "medium",
+          "count": 3,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "class-inheritance",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "demo/src/main/public/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "number-semantics",
+          "severity": "low",
+          "count": 1285,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 438,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "clock-and-random",
+          "severity": "low",
+          "count": 35,
+          "samples": [
+            "demo/src/main/public/vendor/d3-graphviz.min.js:1",
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "json",
+          "severity": "low",
+          "count": 3,
+          "samples": [
+            "demo/src/main/public/vendor/d3.min.js:2",
+            "demo/src/main/public/vendor/prism.js:3"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [
+        "d3-dispatch",
+        "d3-format",
+        "d3-interpolate",
+        "d3-path",
+        "d3-selection",
+        "d3-timer",
+        "d3-transition",
+        "d3-zoom"
+      ],
+      "direct_tests": 0,
+      "fan_in": 0,
+      "density": 3716.0,
+      "priority": 28,
+      "exports": 0,
+      "bridgeable": 0,
+      "parse_errors": 0,
+      "notes": [
+        "Uses dynamic code (eval, code built at runtime or computed imports).",
+        "8 npm dependencies not in the crate table: check them by hand.",
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first."
+      ]
+    },
+    {
+      "id": "docs/static/scripts/",
+      "package": "root",
+      "files": [
+        "docs/static/scripts/main.js"
+      ],
+      "loc": 114337,
+      "wave": 0,
+      "readiness": 0,
+      "status": "caution",
+      "bridge": "napi-rs",
+      "platforms": [
+        "node",
+        "browser"
+      ],
+      "risks": [
+        {
+          "risk": "string-offsets",
+          "severity": "high",
+          "count": 194,
+          "samples": [
+            "docs/static/scripts/main.js:353",
+            "docs/static/scripts/main.js:582",
+            "docs/static/scripts/main.js:618"
+          ]
+        },
+        {
+          "risk": "regex-syntax",
+          "severity": "high",
+          "count": 5,
+          "samples": [
+            "docs/static/scripts/main.js:18648",
+            "docs/static/scripts/main.js:20788",
+            "docs/static/scripts/main.js:47497"
+          ]
+        },
+        {
+          "risk": "dynamic-regex",
+          "severity": "high",
+          "count": 4,
+          "samples": [
+            "docs/static/scripts/main.js:12102",
+            "docs/static/scripts/main.js:12105",
+            "docs/static/scripts/main.js:52420"
+          ]
+        },
+        {
+          "risk": "date-parsing",
+          "severity": "high",
+          "count": 2,
+          "samples": [
+            "docs/static/scripts/main.js:19507",
+            "docs/static/scripts/main.js:19513"
+          ]
+        },
+        {
+          "risk": "intl",
+          "severity": "high",
+          "count": 1,
+          "samples": [
+            "docs/static/scripts/main.js:19554"
+          ]
+        },
+        {
+          "risk": "class-inheritance",
+          "severity": "medium",
+          "count": 64,
+          "samples": [
+            "docs/static/scripts/main.js:48184",
+            "docs/static/scripts/main.js:56369",
+            "docs/static/scripts/main.js:56385"
+          ]
+        },
+        {
+          "risk": "reflection",
+          "severity": "medium",
+          "count": 62,
+          "samples": [
+            "docs/static/scripts/main.js:20",
+            "docs/static/scripts/main.js:72",
+            "docs/static/scripts/main.js:2328"
+          ]
+        },
+        {
+          "risk": "shared-state",
+          "severity": "medium",
+          "count": 4,
+          "samples": [
+            "docs/static/scripts/main.js:116439",
+            "docs/static/scripts/main.js:116440",
+            "docs/static/scripts/main.js:116446"
+          ]
+        },
+        {
+          "risk": "ordered-collections",
+          "severity": "medium",
+          "count": 1,
+          "samples": [
+            "docs/static/scripts/main.js:11917"
+          ]
+        },
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 1,
+          "samples": [
+            "docs/static/scripts/main.js:71388"
+          ]
+        },
+        {
+          "risk": "number-semantics",
+          "severity": "low",
+          "count": 7375,
+          "samples": [
+            "docs/static/scripts/main.js:16",
+            "docs/static/scripts/main.js:26",
+            "docs/static/scripts/main.js:84"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 1315,
+          "samples": [
+            "docs/static/scripts/main.js:42",
+            "docs/static/scripts/main.js:51",
+            "docs/static/scripts/main.js:54"
+          ]
+        },
+        {
+          "risk": "clock-and-random",
+          "severity": "low",
+          "count": 8,
+          "samples": [
+            "docs/static/scripts/main.js:1826",
+            "docs/static/scripts/main.js:2070",
+            "docs/static/scripts/main.js:2175"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 0,
+      "density": 1.0,
+      "priority": 7,
+      "exports": 0,
+      "bridgeable": 0,
+      "parse_errors": 0,
+      "notes": [
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first."
+      ]
+    },
+    {
+      "id": "docs/static/vendor/",
+      "package": "root",
+      "files": [
+        "docs/static/vendor/d3-graphviz.min.js",
+        "docs/static/vendor/d3.min.js",
+        "docs/static/vendor/graphviz.umd.js",
+        "docs/static/vendor/prism.js",
+        "docs/static/vendor/toastify-js.js"
+      ],
+      "loc": 25,
+      "wave": 0,
+      "readiness": 0,
+      "status": "blocked",
+      "bridge": "napi-rs",
+      "platforms": [
+        "browser"
+      ],
+      "risks": [
+        {
+          "risk": "regex-syntax",
+          "severity": "high",
+          "count": 298,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "string-offsets",
+          "severity": "high",
+          "count": 242,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "date-parsing",
+          "severity": "high",
+          "count": 181,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "dynamic-regex",
+          "severity": "high",
+          "count": 40,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "dynamic-code",
+          "severity": "high",
+          "count": 1,
+          "samples": [
+            "docs/static/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "intl",
+          "severity": "high",
+          "count": 1,
+          "samples": [
+            "docs/static/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "dynamic-typing",
+          "severity": "medium",
+          "count": 914,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "ordered-collections",
+          "severity": "medium",
+          "count": 63,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "reflection",
+          "severity": "medium",
+          "count": 32,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "generators",
+          "severity": "medium",
+          "count": 23,
+          "samples": [
+            "docs/static/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 6,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "web-apis",
+          "severity": "medium",
+          "count": 3,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "class-inheritance",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "docs/static/vendor/d3.min.js:2"
+          ]
+        },
+        {
+          "risk": "number-semantics",
+          "severity": "low",
+          "count": 1285,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 438,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "clock-and-random",
+          "severity": "low",
+          "count": 35,
+          "samples": [
+            "docs/static/vendor/d3-graphviz.min.js:1",
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/graphviz.umd.js:1"
+          ]
+        },
+        {
+          "risk": "json",
+          "severity": "low",
+          "count": 3,
+          "samples": [
+            "docs/static/vendor/d3.min.js:2",
+            "docs/static/vendor/prism.js:3"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [
+        "d3-dispatch",
+        "d3-format",
+        "d3-interpolate",
+        "d3-path",
+        "d3-selection",
+        "d3-timer",
+        "d3-transition",
+        "d3-zoom"
+      ],
+      "direct_tests": 0,
+      "fan_in": 0,
+      "density": 3716.0,
+      "priority": 28,
+      "exports": 0,
+      "bridgeable": 0,
+      "parse_errors": 0,
+      "notes": [
+        "Uses dynamic code (eval, code built at runtime or computed imports).",
+        "8 npm dependencies not in the crate table: check them by hand.",
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first."
+      ]
+    }
+  ],
+  "start_here": [],
+  "dependencies": [
+    {
+      "name": "d3-dispatch",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "d3-format",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "d3-interpolate",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "d3-path",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "d3-selection",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "d3-timer",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "d3-transition",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "d3-zoom",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    }
+  ],
+  "scope": {
+    "mode": "everything",
+    "planned_files": 11,
+    "packages": [
+      {
+        "name": "root",
+        "published": false,
+        "entries": [],
+        "entries_from": [],
+        "planned": "as asked"
+      }
+    ],
+    "left_out": [],
+    "notes": [
+      "The published-code default left out every file, so everything is planned."
+    ]
+  }
+}

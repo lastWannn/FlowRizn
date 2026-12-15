@@ -1,0 +1,36 @@
+# FlowRun Rust Migration Map
+
+## Goal
+
+Replace the Scala/Scala.js FlowRun runtime and editor incrementally with a Rust/WASM implementation while preserving `.flowrun` JSON compatibility. The performance objective is to remove global Graphviz/SVG re-layout from common editor interactions and enable incremental, viewport-aware rendering for large diagrams.
+
+## Baseline
+
+- Original: Scala 3 + Scala.js; browser renderer is `d3-graphviz` using Graphviz `neato`.
+- Original reference branch: `rust-codegen` (commit `aa710a7`).
+- Rust migration branch: `rust-wasm-rebuild`.
+- Migration root: `rust/`.
+
+## Units
+
+| Unit | State | Owner | Paths | Acceptance evidence |
+|---|---|---|---|---|
+| U1: `.flowrun` AST and JSON compatibility | claimed | Hermes, current session | `rust/crates/flowrun-core/`, `rust/fixtures/` | `cargo test`; Scala fixture round-trip next |
+| U2: expression lexer/parser | open | — | `rust/crates/flowrun-core/` | Scala-vs-Rust expression fixtures |
+| U3: interpreter values and scalar statements | open | — | `rust/crates/flowrun-core/` | recorded input/output comparisons |
+| U4: control flow, functions, arrays and matrices | open | — | `rust/crates/flowrun-core/` | `.flowrun` behavior suite |
+| U5: stable diagram graph model | claimed | Hermes, current session | `rust/crates/flowrun-layout/` | Rust unit tests; fixture graph checks |
+| U6: incremental layout and viewport renderer | open | — | `rust/crates/flowrun-layout/`, future web UI | interaction benchmark versus Graphviz |
+| U7: WASM browser API | claimed | Hermes, current session | `rust/crates/flowrun-wasm/` | native tests + `wasm32` build |
+| U8: Rust editor UI and project import/export | open | — | future `rust/web/` | load/edit/save existing fixture |
+
+## Open questions
+
+- UI framework: keep a minimal JS/TypeScript shell around Rust/WASM or use a Rust UI framework.
+- Large-graph renderer: Canvas/WebGL, SVG virtualization, or hybrid.
+- Exact compatibility bar for legacy layout geometry: semantic graph and behavior are required; pixel-identical Graphviz coordinates are out of scope.
+
+## Out of scope in first wave
+
+- Automatic source-code porting from Scala: rust-anything does not advertise Scala as an auto-bridge language.
+- Replacing all FlowRun code generators before the interpreter and browser core are complete.

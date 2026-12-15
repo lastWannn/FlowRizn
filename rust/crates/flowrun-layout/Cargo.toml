@@ -1,0 +1,13 @@
+[package]
+name = "flowrun-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Incremental layout model for FlowRun diagrams"
+
+[lib]
+name = "flowrun_layout"
+path = "src/lib.rs"
+
+[dependencies]
+flowrun-core = { path = "../flowrun-core" }

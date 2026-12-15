@@ -1,0 +1,49 @@
+{
+  "functions": [],
+  "name": "Fibonacci 10 - FlowRun + Rust",
+  "main": {
+    "rawId": "main",
+    "tpe": "Void",
+    "name": "main",
+    "statements": [
+      {"@type": "Begin", "id": "id_begin"},
+      {"@type": "Comment", "id": "id_comment", "text": "Fibonacci pertama: FlowRun menjalankan flowchart ini; Rust adalah implementasi ekuivalen."},
+      {"@type": "Declare", "id": "id_n", "name": "n", "tpe": "Integer", "initValue": "10", "lengthValue": -1, "lengthValue1": "", "lengthValue2": ""},
+      {"@type": "Declare", "id": "id_a", "name": "a", "tpe": "Integer", "initValue": "0", "lengthValue": -1, "lengthValue1": "", "lengthValue2": ""},
+      {"@type": "Declare", "id": "id_b", "name": "b", "tpe": "Integer", "initValue": "1", "lengthValue": -1, "lengthValue1": "", "lengthValue2": ""},
+      {"@type": "Declare", "id": "id_next", "name": "next", "tpe": "Integer", "initValue": "0", "lengthValue": -1, "lengthValue1": "", "lengthValue2": ""},
+      {"@type": "Output", "id": "id_header", "value": "\"Fibonacci 10 angka:\"", "newline": true},
+      {
+        "@type": "ForLoop",
+        "id": "id_for",
+        "varName": "i",
+        "start": "1",
+        "incr": "1",
+        "end": "n",
+        "body": {
+          "id": "id_for_body",
+          "statements": [
+            {"@type": "Output", "id": "id_value", "value": "a", "newline": true},
+            {"@type": "Assign", "id": "id_next_assign", "name": "next", "value": "a + b"},
+            {"@type": "Assign", "id": "id_a_assign", "name": "a", "value": "b"},
+            {"@type": "Assign", "id": "id_b_assign", "name": "b", "value": "next"}
+          ]
+        }
+      },
+      {"@type": "Return", "id": "id_return", "maybeValue": null}
+    ],
+    "parameters": []
+  },
+  "id": "id_fibonacci_rust",
+  "config": {
+    "showDebugVars": true,
+    "useInputPrompt": false,
+    "echoEnteredValue": false,
+    "showIoBtns": true,
+    "showFunctions": false,
+    "lang": "java",
+    "showGenCode": false
+  },
+  "version": "0.3",
+  "revision": 1
+}

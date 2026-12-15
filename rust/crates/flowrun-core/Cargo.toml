@@ -1,0 +1,14 @@
+[package]
+name = "flowrun-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FlowRun AST, expression parser and interpreter in Rust"
+
+[lib]
+name = "flowrun_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

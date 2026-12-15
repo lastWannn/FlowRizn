@@ -1,0 +1,19 @@
+[package]
+name = "flowrun-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WebAssembly bindings for FlowRun core"
+
+[lib]
+name = "flowrun_wasm"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flowrun-core = { path = "../flowrun-core" }
+flowrun-layout = { path = "../flowrun-layout" }
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
