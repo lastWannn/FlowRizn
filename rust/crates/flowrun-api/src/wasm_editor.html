@@ -1659,8 +1659,8 @@
             <div class="flowrun-draw-io-btns">
                 <button class="flowrun-btn-library" title="Proyek &amp; Template"> <span class="material-icons">folder_open</span> </button>
                 <button class="flowrun-btn-save" title="Simpan (Ctrl+S)"> <span class="material-icons">save</span> </button>
-                <button class="flowrun-btn-share" title="Bagikan"> <span class="material-icons">share</span> </button>
-                <button class="flowrun-btn-download" title="Ekspor"> <span class="material-icons">file_download</span> </button>
+                <button class="flowrun-btn-share" title="Bagikan &amp; Ekspor"> <span class="material-icons">share</span> </button>
+                <button class="flowrun-btn-download" title="Unduh .flowrun"> <span class="material-icons">file_download</span> </button>
                 <button class="flowrun-btn-load" title="Impor file .flowrun"> <span class="material-icons">file_upload</span> </button>
             </div>
             <div class="flowrun-diagram-info">
@@ -1791,9 +1791,8 @@
     <div class="flowrun-instance"></div>
 
     <dialog class="flowrun-clip-fallback"></dialog>
-    <dialog class="flowrun-modal flowrun-share-dialog"></dialog>
+    <dialog class="flowrun-modal wide flowrun-share-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-library-dialog"></dialog>
-    <dialog class="flowrun-modal wide flowrun-export-dialog"></dialog>
     <dialog class="flowrun-modal flowrun-auth-dialog"></dialog>
 
     <!-- graphviz -->
@@ -4367,112 +4366,108 @@
         let exportPrefs = { scale: 2, bg: 'white' };
 
         function openExportDialog() {
-            hideAllMenus();
-            const dlg = document.querySelector('dialog.flowrun-export-dialog');
+            openShareDialog('export');
+        }
+
+        function renderExportPane(container, closeModal) {
             const ext = codeFileExt(program.config.lang);
-            dlg.innerHTML = `
-                <div class="fm-head">
-                    <h3><span class="material-icons">file_download</span> Ekspor</h3>
-                    <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
-                </div>
-                <div class="fm-body">
-                    <div class="ex-preview-wrap">
-                        <div class="ex-preview-box"></div>
-                        <div class="ex-opts-col">
-                            <div class="ex-opt-row">
-                                <span class="ex-opt-label">Resolusi</span>
-                                <div class="ex-seg" data-opt="scale">
-                                    <button type="button" data-val="1">1×</button>
-                                    <button type="button" data-val="2">2× HD</button>
-                                    <button type="button" data-val="3">3× Ultra</button>
-                                </div>
+            container.innerHTML = `
+                <div class="ex-preview-wrap">
+                    <div class="ex-preview-box"></div>
+                    <div class="ex-opts-col">
+                        <div class="ex-opt-row">
+                            <span class="ex-opt-label">Resolusi</span>
+                            <div class="ex-seg" data-opt="scale">
+                                <button type="button" data-val="1">1×</button>
+                                <button type="button" data-val="2">2× HD</button>
+                                <button type="button" data-val="3">3× Ultra</button>
                             </div>
-                            <div class="ex-opt-row">
-                                <span class="ex-opt-label">Latar</span>
-                                <div class="ex-seg" data-opt="bg">
-                                    <button type="button" data-val="white">Putih</button>
-                                    <button type="button" data-val="transparent">Transparan</button>
-                                    <button type="button" data-val="grid">Grid</button>
-                                </div>
-                            </div>
-                            <div class="ex-dim-note"></div>
                         </div>
+                        <div class="ex-opt-row">
+                            <span class="ex-opt-label">Latar</span>
+                            <div class="ex-seg" data-opt="bg">
+                                <button type="button" data-val="white">Putih</button>
+                                <button type="button" data-val="transparent">Transparan</button>
+                                <button type="button" data-val="grid">Grid</button>
+                            </div>
+                        </div>
+                        <div class="ex-dim-note"></div>
                     </div>
+                </div>
 
-                    <div class="ex-section-title">Gambar &amp; Dokumen</div>
-                    <div class="ex-grid">
-                        <button type="button" class="ex-tile primary" data-act="png">
-                            <span class="material-icons">image</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">PNG</span><span class="ex-tile-sub">Resolusi tinggi</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="svg">
-                            <span class="material-icons">crop_original</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">SVG</span><span class="ex-tile-sub">Vektor tajam</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="pdf">
-                            <span class="material-icons">picture_as_pdf</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">PDF</span><span class="ex-tile-sub">Siap cetak &amp; kirim</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="jpg">
-                            <span class="material-icons">photo</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">JPG</span><span class="ex-tile-sub">Ukuran ringkas</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="webp">
-                            <span class="material-icons">photo_library</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">WebP</span><span class="ex-tile-sub">Kompresi modern</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="copy-img">
-                            <span class="material-icons">content_copy</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Salin Gambar</span><span class="ex-tile-sub">Tempel ke chat/dokumen</span></span>
-                        </button>
-                    </div>
+                <div class="ex-section-title">Gambar &amp; Dokumen</div>
+                <div class="ex-grid">
+                    <button type="button" class="ex-tile primary" data-act="png">
+                        <span class="material-icons">image</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">PNG</span><span class="ex-tile-sub">Resolusi tinggi</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="svg">
+                        <span class="material-icons">crop_original</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">SVG</span><span class="ex-tile-sub">Vektor tajam</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="pdf">
+                        <span class="material-icons">picture_as_pdf</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">PDF</span><span class="ex-tile-sub">Siap cetak &amp; kirim</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="jpg">
+                        <span class="material-icons">photo</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">JPG</span><span class="ex-tile-sub">Ukuran ringkas</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="webp">
+                        <span class="material-icons">photo_library</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">WebP</span><span class="ex-tile-sub">Kompresi modern</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="copy-img">
+                        <span class="material-icons">content_copy</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">Salin Gambar</span><span class="ex-tile-sub">Tempel ke chat/dokumen</span></span>
+                    </button>
+                </div>
 
-                    <div class="ex-section-title">Web, Kode &amp; Proyek</div>
-                    <div class="ex-grid">
-                        <button type="button" class="ex-tile" data-act="html">
-                            <span class="material-icons">public</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">HTML</span><span class="ex-tile-sub">Halaman offline</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="md">
-                            <span class="material-icons">article</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Markdown</span><span class="ex-tile-sub">Diagram Mermaid (.md)</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="code">
-                            <span class="material-icons">code</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Kode Sumber</span><span class="ex-tile-sub">File .${ext}</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="flowrun">
-                            <span class="material-icons">description</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">File .flowrun</span><span class="ex-tile-sub">Format proyek asli</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="dot">
-                            <span class="material-icons">account_tree</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Graphviz .dot</span><span class="ex-tile-sub">Struktur graf</span></span>
-                        </button>
-                        <button type="button" class="ex-tile" data-act="print">
-                            <span class="material-icons">print</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Cetak</span><span class="ex-tile-sub">Kirim ke printer</span></span>
-                        </button>
-                    </div>
+                <div class="ex-section-title">Web, Kode &amp; Proyek</div>
+                <div class="ex-grid">
+                    <button type="button" class="ex-tile" data-act="html">
+                        <span class="material-icons">public</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">HTML</span><span class="ex-tile-sub">Halaman offline</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="md">
+                        <span class="material-icons">article</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">Markdown</span><span class="ex-tile-sub">Diagram Mermaid (.md)</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="code">
+                        <span class="material-icons">code</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">Kode Sumber</span><span class="ex-tile-sub">File .${ext}</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="flowrun">
+                        <span class="material-icons">description</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">File .flowrun</span><span class="ex-tile-sub">Format proyek asli</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="dot">
+                        <span class="material-icons">account_tree</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">Graphviz .dot</span><span class="ex-tile-sub">Struktur graf</span></span>
+                    </button>
+                    <button type="button" class="ex-tile" data-act="print">
+                        <span class="material-icons">print</span>
+                        <span class="ex-tile-text"><span class="ex-tile-name">Cetak</span><span class="ex-tile-sub">Kirim ke printer</span></span>
+                    </button>
+                </div>
 
-                    <div class="ex-clip-bar">
-                        <button type="button" class="fm-btn" data-act="copy-svg"><span class="material-icons">content_copy</span>Salin SVG</button>
-                        <button type="button" class="fm-btn" data-act="copy-mermaid"><span class="material-icons">schema</span>Salin Mermaid</button>
-                        <button type="button" class="fm-btn" data-act="copy-json"><span class="material-icons">data_object</span>Salin JSON</button>
-                        <button type="button" class="fm-btn" data-act="paste-json"><span class="material-icons">content_paste</span>Tempel JSON</button>
-                        <button type="button" class="fm-btn" data-act="copy-dot"><span class="material-icons">account_tree</span>Salin DOT</button>
-                    </div>
+                <div class="ex-clip-bar">
+                    <button type="button" class="fm-btn" data-act="copy-svg"><span class="material-icons">content_copy</span>Salin SVG</button>
+                    <button type="button" class="fm-btn" data-act="copy-mermaid"><span class="material-icons">schema</span>Salin Mermaid</button>
+                    <button type="button" class="fm-btn" data-act="copy-json"><span class="material-icons">data_object</span>Salin JSON</button>
+                    <button type="button" class="fm-btn" data-act="paste-json"><span class="material-icons">content_paste</span>Tempel JSON</button>
+                    <button type="button" class="fm-btn" data-act="copy-dot"><span class="material-icons">account_tree</span>Salin DOT</button>
                 </div>
             `;
 
-            const previewBox = dlg.querySelector('.ex-preview-box');
-            const dimNote = dlg.querySelector('.ex-dim-note');
+            const previewBox = container.querySelector('.ex-preview-box');
+            const dimNote = container.querySelector('.ex-dim-note');
 
             const refreshPreview = () => {
-                dlg.querySelectorAll('.ex-seg[data-opt="scale"] button').forEach(b =>
+                container.querySelectorAll('.ex-seg[data-opt="scale"] button').forEach(b =>
                     b.classList.toggle('active', Number(b.dataset.val) === exportPrefs.scale)
                 );
-                dlg.querySelectorAll('.ex-seg[data-opt="bg"] button').forEach(b =>
+                container.querySelectorAll('.ex-seg[data-opt="bg"] button').forEach(b =>
                     b.classList.toggle('active', b.dataset.val === exportPrefs.bg)
                 );
                 previewBox.className = 'ex-preview-box bg-' + exportPrefs.bg;
@@ -4491,8 +4486,7 @@
                 }
             };
 
-            dlg.querySelector('.fm-close').onclick = () => dlg.close();
-            dlg.querySelectorAll('.ex-seg button').forEach(b => {
+            container.querySelectorAll('.ex-seg button').forEach(b => {
                 b.onclick = () => {
                     const group = b.closest('.ex-seg').dataset.opt;
                     if (group === 'scale') exportPrefs.scale = Number(b.dataset.val);
@@ -4501,7 +4495,7 @@
                 };
             });
 
-            dlg.onclick = async e => {
+            container.onclick = async e => {
                 const btn = e.target.closest('button[data-act]');
                 if (!btn) return;
                 const act = btn.dataset.act;
@@ -4526,7 +4520,7 @@
                 else if (act === 'copy-json') copyToClipboard(JSON.stringify(program, null, 2), 'JSON disalin');
                 else if (act === 'copy-dot') copyToClipboard(currentDOT(), 'DOT disalin');
                 else if (act === 'paste-json') {
-                    dlg.close();
+                    closeModal();
                     if (isRunning) return;
                     readOnlyMode = false;
                     applyReadOnlyState();
@@ -4541,7 +4535,6 @@
             };
 
             refreshPreview();
-            dlg.showModal();
         }
 
         function shareBaseUrl() {
@@ -4955,44 +4948,80 @@
             }
         }
 
-        async function openShareDialog() {
+        async function openShareDialog(initialTab = 'link') {
             hideAllMenus();
-            if (authConfig.googleEnabled && !authUser && !currentCloudId) {
-                openAuthDialog({
-                    reason: 'Masuk dengan Google untuk menyimpan dan membagikan tautan proyek ini.',
-                    onSuccess: () => openShareDialog(),
-                });
-                return;
-            }
-            if (!currentCloudId || (isDirty && !readOnlyMode && currentCloudIsOwner)) {
-                const saved = await saveToServer({ silent: true });
-                if (!saved && !currentCloudId) return;
-            }
-            const id = currentCloudId;
-            const editUrl = shareUrlFor(id, false);
-            const viewUrl = shareUrlFor(id, true);
-            const embedCode = `<iframe src="${viewUrl}" width="100%" height="600" style="border:1px solid #dbe7ea;border-radius:8px;" allowfullscreen></iframe>`;
-            const shareText = `Lihat flowchart "${program.name}" di FlowRun: ${viewUrl}`;
-
             const dlg = document.querySelector('dialog.flowrun-share-dialog');
-            const visHtml = currentCloudIsOwner ? `
-                <div class="fm-vis-row">
-                    <div>
-                        <div style="font-size:12px;font-weight:700;color:#16323f;">Akses Tautan</div>
-                        <div class="sh-vis-hint" style="font-size:11px;color:#557482;"></div>
-                    </div>
-                    <div class="ex-seg sh-vis-seg">
-                        <button type="button" data-vis="public">Publik</button>
-                        <button type="button" data-vis="private">Privat</button>
-                    </div>
-                </div>
-            ` : '';
+            let activeTab = initialTab;
+
             dlg.innerHTML = `
                 <div class="fm-head">
-                    <h3><span class="material-icons">share</span> Bagikan</h3>
-                    <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                    <h3><span class="material-icons">share</span> Bagikan &amp; Ekspor</h3>
+                    <div class="fm-head-actions">
+                        <div class="fm-tab-group sh-tabs">
+                            <button type="button" class="fm-tab" data-tab="link">Tautan</button>
+                            <button type="button" class="fm-tab" data-tab="export">Ekspor</button>
+                        </div>
+                        <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                    </div>
                 </div>
-                <div class="fm-body">
+                <div class="fm-body sh-body"></div>
+            `;
+
+            const bodyEl = dlg.querySelector('.sh-body');
+            dlg.querySelector('.fm-close').onclick = () => dlg.close();
+
+            const renderLinkPane = async () => {
+                // If user hasn't signed in and program has no cloud ID yet, show clean inline CTA
+                if (authConfig.googleEnabled && !authUser && !currentCloudId) {
+                    bodyEl.innerHTML = `
+                        <div class="fm-empty" style="padding:26px 16px;">
+                            <div style="margin-bottom:12px;color:#365866;">Masuk dengan Google untuk menyimpan proyek dan membuat tautan bagikan.</div>
+                            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                                <button type="button" class="fm-btn primary sh-login-btn">${GOOGLE_G_SVG} Masuk dengan Google</button>
+                                <button type="button" class="fm-btn sh-goto-export"><span class="material-icons">image</span>Ekspor PNG / SVG / PDF</button>
+                            </div>
+                        </div>
+                    `;
+                    bodyEl.querySelector('.sh-login-btn').onclick = () => {
+                        dlg.close();
+                        openAuthDialog({
+                            reason: 'Masuk dengan Google untuk menyimpan dan membagikan tautan proyek ini.',
+                            onSuccess: () => openShareDialog('link'),
+                        });
+                    };
+                    bodyEl.querySelector('.sh-goto-export').onclick = () => switchTab('export');
+                    return;
+                }
+
+                if (!currentCloudId || (isDirty && !readOnlyMode && currentCloudIsOwner)) {
+                    bodyEl.innerHTML = '<div class="fm-empty">Menyiapkan tautan...</div>';
+                    const saved = await saveToServer({ silent: true });
+                    if (!saved && !currentCloudId) {
+                        if (dlg.open) dlg.close();
+                        return;
+                    }
+                }
+
+                const id = currentCloudId;
+                const editUrl = shareUrlFor(id, false);
+                const viewUrl = shareUrlFor(id, true);
+                const embedCode = `<iframe src="${viewUrl}" width="100%" height="600" style="border:1px solid #dbe7ea;border-radius:8px;" allowfullscreen></iframe>`;
+                const shareText = `Lihat flowchart "${program.name}" di FlowRun: ${viewUrl}`;
+
+                const visHtml = currentCloudIsOwner ? `
+                    <div class="fm-vis-row">
+                        <div>
+                            <div style="font-size:12px;font-weight:700;color:#16323f;">Akses Tautan</div>
+                            <div class="sh-vis-hint" style="font-size:11px;color:#557482;"></div>
+                        </div>
+                        <div class="ex-seg sh-vis-seg">
+                            <button type="button" data-vis="public">Publik</button>
+                            <button type="button" data-vis="private">Privat</button>
+                        </div>
+                    </div>
+                ` : '';
+
+                bodyEl.innerHTML = `
                     ${visHtml}
                     <div class="fm-field">
                         <label>Tautan Pratinjau</label>
@@ -5021,53 +5050,71 @@
                         <a class="fm-btn sh-wa" target="_blank" rel="noopener" style="text-decoration:none;"><span class="material-icons">chat</span>WhatsApp</a>
                         <button type="button" class="fm-btn sh-open-view"><span class="material-icons">visibility</span>Pratinjau</button>
                     </div>
-                </div>
-            `;
-            dlg.querySelector('.sh-view-url').value = viewUrl;
-            dlg.querySelector('.sh-edit-url').value = editUrl;
-            dlg.querySelector('.sh-embed').value = embedCode;
-            dlg.querySelector('.sh-tg').href = `https://t.me/share/url?url=${encodeURIComponent(viewUrl)}&text=${encodeURIComponent(program.name)}`;
-            dlg.querySelector('.sh-wa').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+                `;
+                bodyEl.querySelector('.sh-view-url').value = viewUrl;
+                bodyEl.querySelector('.sh-edit-url').value = editUrl;
+                bodyEl.querySelector('.sh-embed').value = embedCode;
+                bodyEl.querySelector('.sh-tg').href = `https://t.me/share/url?url=${encodeURIComponent(viewUrl)}&text=${encodeURIComponent(program.name)}`;
+                bodyEl.querySelector('.sh-wa').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
-            const syncVisUi = () => {
-                const seg = dlg.querySelector('.sh-vis-seg');
-                const hint = dlg.querySelector('.sh-vis-hint');
-                if (!seg || !hint) return;
-                seg.querySelectorAll('button').forEach(b =>
-                    b.classList.toggle('active', b.dataset.vis === currentCloudVisibility)
-                );
-                hint.textContent = currentCloudVisibility === 'private'
-                    ? 'Hanya akun Google Anda yang bisa membuka proyek ini.'
-                    : 'Siapa saja yang punya tautan bisa melihat, menjalankan, dan menyalin.';
-            };
-            syncVisUi();
-            dlg.querySelectorAll('.sh-vis-seg button').forEach(b => {
-                b.onclick = async () => {
-                    const nextVis = b.dataset.vis;
-                    if (nextVis === currentCloudVisibility) return;
-                    const r = await fetch(`../api/programs/${encodeURIComponent(id)}`, {
-                        method: 'PATCH',
-                        credentials: 'same-origin',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ visibility: nextVis }),
-                    });
-                    if (r.ok) {
-                        currentCloudVisibility = nextVis;
-                        syncVisUi();
-                        toast(nextVis === 'private' ? 'Akses diubah ke Privat' : 'Akses diubah ke Publik', '#258139');
-                    } else {
-                        toast('Gagal memperbarui akses tautan', '#d32f2f');
-                    }
+                const syncVisUi = () => {
+                    const seg = bodyEl.querySelector('.sh-vis-seg');
+                    const hint = bodyEl.querySelector('.sh-vis-hint');
+                    if (!seg || !hint) return;
+                    seg.querySelectorAll('button').forEach(b =>
+                        b.classList.toggle('active', b.dataset.vis === currentCloudVisibility)
+                    );
+                    hint.textContent = currentCloudVisibility === 'private'
+                        ? 'Hanya akun Google Anda yang bisa membuka proyek ini.'
+                        : 'Siapa saja yang punya tautan bisa melihat, menjalankan, dan menyalin.';
                 };
+                syncVisUi();
+                bodyEl.querySelectorAll('.sh-vis-seg button').forEach(b => {
+                    b.onclick = async () => {
+                        const nextVis = b.dataset.vis;
+                        if (nextVis === currentCloudVisibility) return;
+                        const r = await fetch(`../api/programs/${encodeURIComponent(id)}`, {
+                            method: 'PATCH',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ visibility: nextVis }),
+                        });
+                        if (r.ok) {
+                            currentCloudVisibility = nextVis;
+                            syncVisUi();
+                            toast(nextVis === 'private' ? 'Akses diubah ke Privat' : 'Akses diubah ke Publik', '#258139');
+                        } else {
+                            toast('Gagal memperbarui akses tautan', '#d32f2f');
+                        }
+                    };
+                });
+
+                bodyEl.querySelector('.sh-copy-view').onclick = () => copyToClipboard(viewUrl, 'Tautan pratinjau disalin');
+                bodyEl.querySelector('.sh-copy-edit').onclick = () => copyToClipboard(editUrl, 'Tautan editor disalin');
+                bodyEl.querySelector('.sh-copy-embed').onclick = () => copyToClipboard(embedCode, 'Kode embed disalin');
+                bodyEl.querySelector('.sh-fork').onclick = async () => { dlg.close(); await forkCurrentProgram(); };
+                bodyEl.querySelector('.sh-open-view').onclick = () => { window.open(viewUrl, '_blank', 'noopener'); };
+            };
+
+            const switchTab = async tab => {
+                activeTab = tab;
+                dlg.querySelectorAll('.sh-tabs .fm-tab').forEach(b =>
+                    b.classList.toggle('active', b.dataset.tab === activeTab)
+                );
+                bodyEl.onclick = null;
+                if (activeTab === 'export') {
+                    renderExportPane(bodyEl, () => dlg.close());
+                } else {
+                    await renderLinkPane();
+                }
+            };
+
+            dlg.querySelectorAll('.sh-tabs .fm-tab').forEach(b => {
+                b.onclick = () => switchTab(b.dataset.tab);
             });
 
-            dlg.querySelector('.fm-close').onclick = () => dlg.close();
-            dlg.querySelector('.sh-copy-view').onclick = () => copyToClipboard(viewUrl, 'Tautan pratinjau disalin');
-            dlg.querySelector('.sh-copy-edit').onclick = () => copyToClipboard(editUrl, 'Tautan editor disalin');
-            dlg.querySelector('.sh-copy-embed').onclick = () => copyToClipboard(embedCode, 'Kode embed disalin');
-            dlg.querySelector('.sh-fork').onclick = async () => { dlg.close(); await forkCurrentProgram(); };
-            dlg.querySelector('.sh-open-view').onclick = () => { window.open(viewUrl, '_blank', 'noopener'); };
             dlg.showModal();
+            await switchTab(activeTab);
         }
 
         function fmtTimestamp(sec) {
@@ -5817,13 +5864,13 @@
             // IO, Save, Share, Export, Auth & Library buttons
             el.libraryButton.onclick = () => openLibraryDialog('saved');
             el.saveButton.onclick = () => saveToServer();
-            el.shareButton.onclick = () => openShareDialog();
+            el.shareButton.onclick = () => openShareDialog('link');
             el.authButton.onclick = e => {
                 e.stopPropagation();
                 if (authUser) openAccountPopover();
                 else openAuthDialog();
             };
-            el.downloadButton.onclick = () => openExportDialog();
+            el.downloadButton.onclick = () => exportFlowrunFile();
             exportMenu.addEventListener('click', async e => {
                 const btn = e.target.closest('button[data-act]');
                 if (!btn) return;
