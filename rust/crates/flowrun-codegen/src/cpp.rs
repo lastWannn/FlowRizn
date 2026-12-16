@@ -182,17 +182,10 @@ impl CodeGen for CPlusPlus {
 impl Brace for CPlusPlus {
     fn prelude(&self, g: &mut Gen<'_>) -> Result<(), String> {
         use crate::ProgramExt;
-        g.add_line("using namespace std;");
-        g.add_line("#include <stdbool.h>");
-        g.add_line("#include <cmath>");
-        g.add_line("#include <iostream>");
         let uses_vector = g
             .program
             .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS);
-        if uses_vector {
-            g.add_line("#include <vector>");
-        }
-        if g.program.uses_any_builtin(&[
+        let uses_ctime = g.program.uses_any_builtin(&[
             Builtin::Clock,
             Builtin::ClocksPerSec,
             Builtin::Time,
@@ -201,10 +194,8 @@ impl Brace for CPlusPlus {
             Builtin::NowUs,
             Builtin::ElapsedMs,
             Builtin::ElapsedSec,
-        ]) {
-            g.add_line("#include <ctime>");
-        }
-        if g.program.uses_any_builtin(&[
+        ]);
+        let uses_algo = g.program.uses_any_builtin(&[
             Builtin::Min,
             Builtin::Max,
             Builtin::Clamp,
@@ -217,48 +208,80 @@ impl Brace for CPlusPlus {
             Builtin::VecMin,
             Builtin::VecMax,
             Builtin::VecSwap,
-        ]) {
-            g.add_line("#include <algorithm>");
-        }
-        if g.program
-            .uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm, Builtin::VecSum])
-        {
-            g.add_line("#include <numeric>");
-        }
-        if g.program
-            .uses_any_builtin(&[Builtin::RandomRange, Builtin::RandomReal])
-        {
-            g.add_line("#include <cstdlib>");
-        }
+        ]);
+        let uses_numeric = g
+            .program
+            .uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm, Builtin::VecSum]);
+        let uses_cstdlib = g
+            .program
+            .uses_any_builtin(&[Builtin::RandomRange, Builtin::RandomReal]);
         let struct_has_string = g.program.structs.iter().any(|s| {
             s.fields
                 .iter()
                 .any(|f| f.tpe == ExpressionType::String)
         });
-        if uses_vector
+        let uses_string = uses_vector
             || struct_has_string
             || g.program.uses_any_builtin(&[
-            Builtin::Substring,
-            Builtin::IndexOf,
-            Builtin::Contains,
-            Builtin::ToUpper,
-            Builtin::ToLower,
-            Builtin::Trim,
-            Builtin::Replace,
-            Builtin::IntToString,
-            Builtin::RealToString,
-            Builtin::StringToReal,
-            Builtin::Fixed,
-            Builtin::VecJoin,
-        ]) {
+                Builtin::Substring,
+                Builtin::IndexOf,
+                Builtin::Contains,
+                Builtin::ToUpper,
+                Builtin::ToLower,
+                Builtin::Trim,
+                Builtin::Replace,
+                Builtin::IntToString,
+                Builtin::RealToString,
+                Builtin::StringToReal,
+                Builtin::Fixed,
+                Builtin::VecJoin,
+            ]);
+        let uses_fixed = g.program.uses_builtin(Builtin::Fixed);
+        let uses_join = g.program.uses_builtin(Builtin::VecJoin);
+        let modern_cpp = !g.program.structs.is_empty()
+            || uses_vector
+            || uses_ctime
+            || uses_algo
+            || uses_numeric
+            || uses_cstdlib
+            || uses_string
+            || uses_fixed;
+
+        if !modern_cpp {
+            g.add_line("using namespace std;");
+            g.add_line("#include <stdbool.h>");
+            g.add_line("#include <cmath>");
+            g.add_line("#include <iostream>");
+            return Ok(());
+        }
+
+        g.add_line("#include <cmath>");
+        g.add_line("#include <iostream>");
+        if uses_vector {
+            g.add_line("#include <vector>");
+        }
+        if uses_ctime {
+            g.add_line("#include <ctime>");
+        }
+        if uses_algo {
+            g.add_line("#include <algorithm>");
+        }
+        if uses_numeric {
+            g.add_line("#include <numeric>");
+        }
+        if uses_cstdlib {
+            g.add_line("#include <cstdlib>");
+        }
+        if uses_string {
             g.add_line("#include <string>");
         }
-        if g.program.uses_builtin(Builtin::Fixed) {
+        if uses_fixed {
             g.add_line("#include <iomanip>");
             g.add_line("#include <sstream>");
-        } else if g.program.uses_builtin(Builtin::VecJoin) {
+        } else if uses_join {
             g.add_line("#include <sstream>");
         }
+        g.add_line("using namespace std;");
         Ok(())
     }
 

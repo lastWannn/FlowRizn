@@ -2924,7 +2924,7 @@
             languages,
             check_expr,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261216o';
+        } from './wasm/flowrun_wasm.js?v=20261216p';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -8171,7 +8171,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216o');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216p');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;
