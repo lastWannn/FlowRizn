@@ -557,15 +557,16 @@
                 grid-template-columns: auto minmax(180px, 1fr) auto !important;
                 grid-template-rows: 2rem minmax(0, 1fr);
             }
-            @container (max-width: 860px) {
-                .flowrun-diagram {
-                    grid-template-columns: minmax(0, auto) minmax(0, 1fr) !important;
-                    grid-template-rows: 2rem 2rem minmax(0, 1fr) !important;
-                    grid-template-areas:
-                        "flowrun-diagram-info  flowrun-diagram-info"
-                        "flowrun-draw-io-btns  flowrun-draw-exec-btns"
-                        "flowrun-draw          flowrun-draw" !important;
-                }
+            .flowrun-diagram.flowrun-tb-2row {
+                grid-template-columns: minmax(0, auto) minmax(0, 1fr) !important;
+                grid-template-rows: 2rem 2rem minmax(0, 1fr) !important;
+                grid-template-areas:
+                    "flowrun-diagram-info  flowrun-diagram-info"
+                    "flowrun-draw-io-btns  flowrun-draw-exec-btns"
+                    "flowrun-draw          flowrun-draw" !important;
+            }
+            .flowrun-diagram.flowrun-tb-2row .flowrun-program-name {
+                max-width: 340px !important;
             }
         }
 
@@ -10076,6 +10077,16 @@
                     renderCode();
                 };
             }
+            // Auto 2-row toolbar when diagram pane width < 860px so project title never clips
+            const syncToolbarRows = () => {
+                if (!el.diagram) return;
+                const w = el.diagram.clientWidth;
+                if (w > 0) el.diagram.classList.toggle('flowrun-tb-2row', w < 860);
+            };
+            if (typeof ResizeObserver === 'function' && el.diagram) {
+                new ResizeObserver(syncToolbarRows).observe(el.diagram);
+            }
+            syncToolbarRows();
 
             // Language selector
             el.codeLang.onchange = () => {
