@@ -682,10 +682,6 @@
             opacity: 0.35;
         }
 
-        .flowrun-io-badge {
-            pointer-events: none;
-        }
-
         body.flowrun-dragging,
         body.flowrun-dragging * {
             cursor: grabbing !important;
@@ -955,7 +951,7 @@
             normalise,
             languages,
             check_expr,
-        } from './flowrun_wasm.js?v=20261216h';
+        } from './flowrun_wasm.js?v=20261216i';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -1715,98 +1711,6 @@
             return render_dot_with_style(JSON.stringify(program), viewFun, dockState.symbolStyle || 'iso');
         }
 
-        function decorateIsoIoArrows() {
-            if (dockState.symbolStyle === 'classic') return;
-            const NS = 'http://www.w3.org/2000/svg';
-
-            el.drawArea.querySelectorAll('g.node').forEach(node => {
-                const tpe = (node.id || '').split('#')[1] || '';
-                if (tpe !== 'Input' && tpe !== 'Output') return;
-                node.querySelectorAll('.flowrun-io-badge').forEach(x => x.remove());
-                const poly = node.querySelector('polygon');
-                if (!poly) return;
-
-                // Extract the 4 unique parallelogram vertices (top pair + bottom pair)
-                const rawPts = (poly.getAttribute('points') || '').trim().split(/\s+/).map(p => {
-                    const [x, y] = p.split(',').map(Number);
-                    return { x, y };
-                }).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
-                const uniq = [];
-                for (const p of rawPts) {
-                    if (!uniq.some(u => Math.hypot(u.x - p.x, u.y - p.y) < 0.5)) uniq.push(p);
-                }
-                if (uniq.length < 4) return;
-                uniq.sort((a, b) => a.y - b.y);
-                const topPair = uniq.slice(0, 2).sort((a, b) => a.x - b.x);
-                const botPair = uniq.slice(-2).sort((a, b) => a.x - b.x);
-                const [topL, topR] = topPair;
-                const [botL, botR] = botPair;
-                const topY = (topL.y + topR.y) / 2;
-                const botY = (botL.y + botR.y) / 2;
-                const h = Math.max(1, botY - topY);
-                const cy = (topY + botY) / 2;
-
-                // Exact inner x bounds where the badge (height 12) and text sit without touching slanted borders
-                const tTop = Math.min(1, Math.max(0, (cy - 6 - topY) / h));
-                const tBot = Math.min(1, Math.max(0, (cy + 6 - topY) / h));
-                const safeLeftX = topL.x + (botL.x - topL.x) * tTop;
-                const safeRightX = topR.x + (botR.x - topR.x) * tBot;
-
-                const isInput = tpe === 'Input';
-                const bw = 17;
-                const bh = 12;
-                const bx = safeRightX - bw - 4;
-                const by = cy - bh / 2;
-
-                // Re-center text cleanly in the open zone to the left of the inner arrow badge
-                const textEl = node.querySelector('text');
-                if (textEl) {
-                    const zoneLeft = safeLeftX + 5;
-                    const zoneRight = bx - 5;
-                    if (zoneRight > zoneLeft) {
-                        const center = (zoneLeft + zoneRight) / 2;
-                        textEl.setAttribute('x', center.toFixed(2));
-                    }
-                }
-
-                const g = document.createElementNS(NS, 'g');
-                g.setAttribute('class', 'flowrun-io-badge');
-
-                const rect = document.createElementNS(NS, 'rect');
-                rect.setAttribute('x', bx.toFixed(2));
-                rect.setAttribute('y', by.toFixed(2));
-                rect.setAttribute('width', String(bw));
-                rect.setAttribute('height', String(bh));
-                rect.setAttribute('rx', '6');
-                rect.setAttribute('fill', 'rgba(255, 255, 255, 0.22)');
-                rect.setAttribute('stroke', 'rgba(255, 255, 255, 0.65)');
-                rect.setAttribute('stroke-width', '0.9');
-
-                const line = document.createElementNS(NS, 'line');
-                line.setAttribute('x1', (bx + 4.2).toFixed(2));
-                line.setAttribute('y1', cy.toFixed(2));
-                line.setAttribute('x2', (bx + bw - 4.2).toFixed(2));
-                line.setAttribute('y2', cy.toFixed(2));
-                line.setAttribute('stroke', '#ffffff');
-                line.setAttribute('stroke-width', '1.6');
-                line.setAttribute('stroke-linecap', 'round');
-
-                const head = document.createElementNS(NS, 'polyline');
-                const pts = isInput
-                    ? `${(bx + 7.4).toFixed(2)},${(cy - 2.8).toFixed(2)} ${(bx + 4.0).toFixed(2)},${cy.toFixed(2)} ${(bx + 7.4).toFixed(2)},${(cy + 2.8).toFixed(2)}`
-                    : `${(bx + bw - 7.4).toFixed(2)},${(cy - 2.8).toFixed(2)} ${(bx + bw - 4.0).toFixed(2)},${cy.toFixed(2)} ${(bx + bw - 7.4).toFixed(2)},${(cy + 2.8).toFixed(2)}`;
-                head.setAttribute('points', pts);
-                head.setAttribute('fill', 'none');
-                head.setAttribute('stroke', '#ffffff');
-                head.setAttribute('stroke-width', '1.6');
-                head.setAttribute('stroke-linecap', 'round');
-                head.setAttribute('stroke-linejoin', 'round');
-
-                g.append(rect, line, head);
-                node.appendChild(g);
-            });
-        }
-
         function loadCurrentFunction() {
             if (!wasmReady) return;
             let dot;
@@ -1834,7 +1738,6 @@
                         const parts = (n.id || '').split('#');
                         if (DELETEABLE_TYPES.has(parts[1] || '')) n.classList.add('flowrun-node--movable');
                     });
-                    decorateIsoIoArrows();
                     highlightExecuting(dbgCurrent);
                     updateBreakpointMarkers();
                 });
@@ -2426,13 +2329,13 @@
             {
                 type: 'Input',
                 label: 'Input',
-                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5.5,2 22.5,2 18.5,14 1.5,14" fill="#0277bd" stroke="#01436d" stroke-width="1.2"/><path d="M16 8 H8.5 M11 5.5 L8 8 L11 10.5" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5.5,2 22.5,2 18.5,14 1.5,14" fill="#0277bd" stroke="#01436d" stroke-width="1.2"/></svg>',
                 svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="1.5,2 22.5,2 19,14 5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
             },
             {
                 type: 'Output',
                 label: 'Output',
-                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5.5,2 22.5,2 18.5,14 1.5,14" fill="#0f766e" stroke="#094a45" stroke-width="1.2"/><path d="M8.5 8 H16 M13.5 5.5 L16.5 8 L13.5 10.5" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5.5,2 22.5,2 18.5,14 1.5,14" fill="#0f766e" stroke="#094a45" stroke-width="1.2"/></svg>',
                 svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 19,2 22.5,14 1.5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
             },
             {
@@ -2462,7 +2365,7 @@
             {
                 type: 'Call',
                 label: 'Call',
-                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#4f46e5" stroke="#312e81" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#c7d2fe" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#c7d2fe" stroke-width="1.2"/></svg>',
                 svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/></svg>',
             },
             {
@@ -3644,7 +3547,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./flowrun_wasm_bg.wasm?v=20261216h');
+                await initWasm('./flowrun_wasm_bg.wasm?v=20261216i');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;
