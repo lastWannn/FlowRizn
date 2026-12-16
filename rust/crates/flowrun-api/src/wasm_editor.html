@@ -1784,6 +1784,16 @@
                         <option value="classic">Klasik FlowRun</option>
                     </select>
                 </label>
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                    <span>Kecepatan eksekusi</span>
+                    <select class="flowrun-sel-exec-speed" style="padding:2px 6px;border:1px solid #9ec5d1;border-radius:4px;font-size:12px;">
+                        <option value="25">Normal (Asli)</option>
+                        <option value="10">Cepat</option>
+                        <option value="120">Sedang</option>
+                        <option value="350">Lambat</option>
+                        <option value="0">Instan</option>
+                    </select>
+                </label>
             </div>
         </dialog>
     </template>
@@ -1935,6 +1945,21 @@
         let isRunning = false;
         let dbgCurrent = null;
         let startedAt = null;
+        let runTimer = null;
+        let runMode = 'idle'; // 'idle' | 'auto' | 'step' | 'paused_bp' | 'waiting_input'
+        let runToken = 0;
+        let renderedOutputLen = 0;
+        let trailingOutputSamp = null;
+        const EXEC_DELAY_KEY = 'flowrun_exec_delay_ms';
+        let execDelayMs = (() => {
+            try {
+                const raw = localStorage.getItem(EXEC_DELAY_KEY);
+                if (raw !== null && raw !== '' && Number.isFinite(Number(raw))) {
+                    return Math.max(0, Math.min(2000, Number(raw)));
+                }
+            } catch (_) {}
+            return 25;
+        })();
         let lastCodeText = '';
         let gv = null;
         let currentCloudId = null;
@@ -2465,6 +2490,11 @@
             el.useInputPromptCheckbox.checked = !!c.useInputPrompt;
             el.echoEnteredValueCheckbox.checked = !!c.echoEnteredValue;
             el.codeLang.value = c.lang || 'java';
+            if (el.execSpeedSelect) {
+                const presets = ['25', '10', '120', '350', '0'];
+                const curStr = String(execDelayMs);
+                el.execSpeedSelect.value = presets.includes(curStr) ? curStr : '25';
+            }
             updateLayout();
         }
 
@@ -2674,7 +2704,9 @@
             for (const id of [...breakpoints]) {
                 if (!valid.has(id)) breakpoints.delete(id);
             }
-            el.runButton.title = isRunning ? 'Continue to next breakpoint' : 'Run';
+            el.runButton.title = isRunning
+                ? (runMode === 'auto' ? 'Sedang berjalan…' : 'Lanjutkan eksekusi')
+                : 'Jalankan';
             el.breakpointButton.disabled = isRunning || !(selectedStmtId && valid.has(selectedStmtId));
             el.breakpointButton.setAttribute('aria-pressed', String(Boolean(selectedStmtId && breakpoints.has(selectedStmtId))));
             el.drawArea.querySelectorAll('.node').forEach(n => {
@@ -2731,18 +2763,27 @@
             el.syntaxOutput.innerText = '';
             el.syntaxOutput.classList.remove('flowrun--error');
         }
+        function scrollOutputToBottom() {
+            if (el.output) el.output.scrollTop = el.output.scrollHeight;
+            const sp = el.output?.querySelector('.flowrun-scratchpad');
+            if (sp) sp.scrollTop = sp.scrollHeight;
+        }
         function clearRuntime() {
             el.runtimeOutput.innerText = '';
             el.runtimeOutput.classList.remove('flowrun--error');
+            renderedOutputLen = 0;
+            trailingOutputSamp = null;
         }
 
         function appendHelpLine(text) {
+            trailingOutputSamp = null;
             const d = document.createElement('div');
             d.className = 'flowrun-output-help';
             const s = document.createElement('samp');
             s.textContent = text;
             d.append(s);
             el.runtimeOutput.append(d);
+            scrollOutputToBottom();
         }
 
         function showSyntaxError(msg) {
@@ -2754,23 +2795,40 @@
         }
 
         function showRuntimeOutput(text) {
-            // Render accumulated text cleanly after the [Started at: ...] header
-            el.runtimeOutput.querySelectorAll('.flowrun-run-chunk').forEach(n => n.remove());
+            // Stream ONLY newly produced output incrementally (matches OutputArea.scala,
+            // preserves exact chronological order around Input prompts/echoes, zero flicker).
             if (!text) return;
-            const wrap = document.createElement('div');
-            wrap.className = 'flowrun-run-chunk';
-            const lines = text.split('\n');
-            lines.forEach((line, idx) => {
-                const isLastEmpty = idx === lines.length - 1 && line === '';
-                if (isLastEmpty) return;
-                if (line.length > 0) {
-                    const samp = document.createElement('samp');
-                    samp.textContent = line;
-                    wrap.append(samp);
+            if (text.length < renderedOutputLen) {
+                el.runtimeOutput.querySelectorAll('.flowrun-run-chunk').forEach(n => n.remove());
+                renderedOutputLen = 0;
+                trailingOutputSamp = null;
+            }
+            if (text.length === renderedOutputLen) return;
+            const delta = text.slice(renderedOutputLen);
+            renderedOutputLen = text.length;
+
+            const parts = delta.split('\n');
+            for (let i = 0; i < parts.length; i++) {
+                const seg = parts[i];
+                const isLast = i === parts.length - 1;
+                if (i === 0 && trailingOutputSamp) {
+                    if (seg.length > 0) trailingOutputSamp.textContent += seg;
+                    if (!isLast) trailingOutputSamp = null;
+                    continue;
                 }
-                if (idx < lines.length - 1) wrap.append(document.createElement('br'));
-            });
-            el.runtimeOutput.append(wrap);
+                if (isLast && seg === '') {
+                    trailingOutputSamp = null;
+                    continue;
+                }
+                const row = document.createElement('div');
+                row.className = 'flowrun-run-chunk';
+                const samp = document.createElement('samp');
+                samp.textContent = seg;
+                row.append(samp);
+                el.runtimeOutput.append(row);
+                trailingOutputSamp = isLast ? samp : null;
+            }
+            scrollOutputToBottom();
         }
 
         function showRuntimeError(msg, stopped) {
@@ -3696,20 +3754,90 @@
         }
 
         /* ================= execution / debugger (mirrors FlowRunEditor + Interpreter) ================= */
-        function setRunningState(running, mode) {
-            isRunning = running;
-            if (running) cancelDrag();
-            el.output.classList.toggle('flowrun--running', running);
-            el.stopButton.classList.toggle('flowrun--disabled', !running);
-            el.runButton.classList.toggle('flowrun--disabled', running && mode === 'NORMAL');
-            el.functionsList.classList.toggle('flowrun--disabled', running);
-            if (el.palette) el.palette.classList.toggle('flowrun--disabled', running);
+        function clearRunTimer() {
+            if (runTimer !== null) {
+                clearTimeout(runTimer);
+                runTimer = null;
+            }
+        }
+
+        function setExecDelayMs(ms) {
+            const val = Number(ms);
+            execDelayMs = Number.isFinite(val) ? Math.max(0, Math.min(2000, val)) : 25;
+            try { localStorage.setItem(EXEC_DELAY_KEY, String(execDelayMs)); } catch (_) {}
+            if (el.execSpeedSelect) el.execSpeedSelect.value = String(execDelayMs);
+        }
+
+        function syncExecButtons() {
+            const runDis = isRunning && (runMode === 'auto' || runMode === 'waiting_input');
+            const stepDis = isRunning && runMode === 'waiting_input';
+            const stopDis = !isRunning;
+            el.output.classList.toggle('flowrun--running', isRunning);
+            el.stopButton.classList.toggle('flowrun--disabled', stopDis);
+            el.stopButton.disabled = stopDis;
+            el.runButton.classList.toggle('flowrun--disabled', runDis);
+            el.runButton.disabled = runDis;
+            el.runStepButton.classList.toggle('flowrun--disabled', stepDis);
+            el.runStepButton.disabled = stepDis;
+            el.functionsList.classList.toggle('flowrun--disabled', isRunning);
+            if (el.palette) el.palette.classList.toggle('flowrun--disabled', isRunning);
             updateHistoryButtons();
             updateBreakpointMarkers();
         }
 
+        function setRunningState(running, mode) {
+            isRunning = running;
+            if (running) cancelDrag();
+            if (!running) runMode = 'idle';
+            else if (mode === 'STEP') runMode = 'step';
+            else if (mode === 'AUTO') runMode = 'auto';
+            syncExecButtons();
+        }
+
+        function focusExecNode(nodeId) {
+            dbgCurrent = nodeId || null;
+            if (!dbgCurrent) {
+                highlightExecuting(null);
+                return false;
+            }
+            const fn = ownerFun(dbgCurrent);
+            if (fn !== viewFun) {
+                viewFun = fn;
+                loadFunctions();
+                loadCurrentFunction();
+                return true;
+            }
+            highlightExecuting(dbgCurrent);
+            return false;
+        }
+
+        function scheduleAutoStep(token, delayMs = execDelayMs) {
+            clearRunTimer();
+            runTimer = setTimeout(() => {
+                runTimer = null;
+                runAutoStep(token);
+            }, Math.max(0, delayMs));
+        }
+
+        function runAutoStep(token) {
+            if (token !== runToken || !isRunning || !dbg || runMode !== 'auto') return;
+            const t0 = performance.now();
+            let status;
+            try {
+                status = JSON.parse(dbg.step());
+            } catch (e) {
+                showRuntimeError(String(e), false);
+                finishCleanup();
+                return;
+            }
+            const costMs = performance.now() - t0;
+            handleExecStatus(status, false, token, costMs);
+        }
+
         function startExecution(stepMode) {
             if (!wasmReady) return;
+            clearRunTimer();
+            const token = ++runToken;
             ensureOutputVisible();
             clearAllOutput();
             clearErrorNodes();
@@ -3720,7 +3848,7 @@
 
             startedAt = new Date();
             appendHelpLine(`[Started at: ${fmtTime(startedAt)}]`);
-            setRunningState(true, stepMode ? 'STEP' : 'DEBUG');
+            setRunningState(true, stepMode ? 'STEP' : 'AUTO');
 
             try {
                 dbg = new WasmDebugger(JSON.stringify(program));
@@ -3730,52 +3858,100 @@
                 finishCleanup();
                 return;
             }
-            const status = JSON.parse(stepMode ? dbg.step() : dbg.continue_run());
-            handleExecStatus(status, stepMode);
+
+            if (stepMode) {
+                const status = JSON.parse(dbg.step());
+                handleExecStatus(status, true, token, 0);
+                return;
+            }
+
+            // Mode Instan (0 ms): langsung jalankan sampai breakpoint / selesai
+            if (execDelayMs === 0) {
+                const status = JSON.parse(dbg.continue_run());
+                handleExecStatus(status, false, token, 0);
+                return;
+            }
+
+            // Mode bertahap (seperti FlowRun asli): sorot Begin dulu, lalu jalankan blok demi blok
+            const beginStmt = program.main?.statements?.[0];
+            if (beginStmt && beginStmt.id) {
+                const switched = focusExecNode(beginStmt.id);
+                if (breakpoints.has(beginStmt.id)) {
+                    runMode = 'paused_bp';
+                    syncExecButtons();
+                    return;
+                }
+                scheduleAutoStep(token, switched ? Math.max(execDelayMs, 80) : execDelayMs);
+            } else {
+                scheduleAutoStep(token, execDelayMs);
+            }
         }
 
-        function handleExecStatus(status, stepMode) {
+        function handleExecStatus(status, stepMode, token = runToken, stepCostMs = 0) {
+            if (token !== runToken) return;
             showRuntimeOutput(status.output || '');
 
             if (status.status === 'paused') {
-                dbgCurrent = status.nodeId || null;
-                // Switch to the function containing the paused statement, like upstream
-                if (dbgCurrent) {
-                    const fn = ownerFun(dbgCurrent);
-                    if (fn !== viewFun) {
-                        viewFun = fn;
-                        loadFunctions();
-                        loadCurrentFunction();
-                    } else {
-                        highlightExecuting(dbgCurrent);
-                    }
-                }
+                const switched = focusExecNode(status.nodeId || null);
                 if (dbg && program.config.showDebugVars) {
                     try { showDebugVars(JSON.parse(dbg.variables())); } catch (_) {}
                 }
-                updateBreakpointMarkers();
+
+                if (!stepMode && runMode === 'auto') {
+                    // Berhenti otomatis jika menyentuh breakpoint
+                    if (status.nodeId && breakpoints.has(status.nodeId)) {
+                        clearRunTimer();
+                        runMode = 'paused_bp';
+                        syncExecButtons();
+                        return;
+                    }
+                    const baseDelay = switched ? Math.max(execDelayMs, 80) : execDelayMs;
+                    const nextDelay = Math.max(4, Math.round(baseDelay - Math.min(baseDelay - 4, stepCostMs)));
+                    syncExecButtons();
+                    scheduleAutoStep(token, nextDelay);
+                    return;
+                }
+
+                runMode = 'step';
+                syncExecButtons();
                 return;
             }
 
             if (status.status === 'needs_input') {
-                dbgCurrent = status.nodeId || null;
-                highlightExecuting(dbgCurrent);
+                clearRunTimer();
+                const resumeAuto = !stepMode && runMode === 'auto';
+                runMode = 'waiting_input';
+                focusExecNode(status.nodeId || null);
                 if (dbg && program.config.showDebugVars) {
                     try { showDebugVars(JSON.parse(dbg.variables())); } catch (_) {}
                 }
+                syncExecButtons();
+
                 askUserInput(status, val => {
-                    if (!dbg) return;
+                    if (token !== runToken || !dbg) return;
                     const next = JSON.parse(dbg.answer(val));
-                    if (!stepMode && next.status === 'paused' && !breakpoints.has(next.nodeId)) {
-                        handleExecStatus(JSON.parse(dbg.continue_run()), false);
+                    if (resumeAuto) {
+                        runMode = 'auto';
+                        if (execDelayMs === 0) {
+                            showRuntimeOutput(next.output || '');
+                            if (next.status === 'paused' && !breakpoints.has(next.nodeId)) {
+                                handleExecStatus(JSON.parse(dbg.continue_run()), false, token, 0);
+                            } else {
+                                handleExecStatus(next, false, token, 0);
+                            }
+                        } else {
+                            handleExecStatus(next, false, token, 0);
+                        }
                     } else {
-                        handleExecStatus(next, stepMode);
+                        runMode = 'step';
+                        handleExecStatus(next, true, token, 0);
                     }
                 });
                 return;
             }
 
             if (status.status === 'finished') {
+                clearRunTimer();
                 const finishedAt = new Date();
                 const sec = ((finishedAt - startedAt) / 1000).toFixed(3);
                 appendHelpLine(`[Finished at: ${fmtTime(finishedAt)}]`);
@@ -3785,6 +3961,7 @@
             }
 
             if (status.status === 'error') {
+                clearRunTimer();
                 if (status.nodeId) highlightError(status.nodeId);
                 showRuntimeError(status.prompt || status.output || 'Execution error', false);
                 finishCleanup();
@@ -3792,6 +3969,8 @@
         }
 
         function finishCleanup() {
+            clearRunTimer();
+            runToken++;
             dbg = null;
             dbgCurrent = null;
             highlightExecuting(null);
@@ -3801,6 +3980,7 @@
         }
 
         function askUserInput(status, onSubmit) {
+            trailingOutputSamp = null;
             const name = status.name || 'x';
             const valueInputElem = makeInputText(10, '', '');
             const valueBtnElem = tpl.enterButton.cloneNode(true);
@@ -3815,17 +3995,20 @@
             const wrap = document.createElement('div');
             wrap.append(label);
             el.runtimeOutput.append(wrap);
+            scrollOutputToBottom();
             valueInputElem.focus();
 
             const submit = () => {
                 const raw = valueInputElem.value.trim();
                 wrap.remove();
                 if (program.config.echoEnteredValue) {
+                    trailingOutputSamp = null;
                     const d = document.createElement('div');
                     const s = document.createElement('samp');
                     s.textContent = `You entered ${name} = ${raw}`;
                     d.append(s);
                     el.runtimeOutput.append(d);
+                    scrollOutputToBottom();
                 }
                 onSubmit(raw);
             };
@@ -3874,6 +4057,7 @@
         function replaceProgramFromJson(text, opts = {}) {
             try {
                 const norm = JSON.parse(normalise(text));
+                if (isRunning) finishCleanup();
                 norm.id = uid();
                 const snap = snapshot();
                 program = norm;
@@ -5411,6 +5595,7 @@
                 useInputPromptCheckbox: q('.flowrun-cb-use-input-prompt'),
                 echoEnteredValueCheckbox: q('.flowrun-cb-echo-entered-value'),
                 symbolStyleSelect: q('.flowrun-sel-symbol-style'),
+                execSpeedSelect: q('.flowrun-sel-exec-speed'),
                 layoutButton: q('.flowrun-btn-layout'),
                 showConfigButton: q('.flowrun-btn-config'),
                 closeConfigButton: q('.flowrun-btn-config-close'),
@@ -5598,6 +5783,12 @@
             if (el.symbolStyleSelect) {
                 el.symbolStyleSelect.value = dockState.symbolStyle || 'iso';
                 el.symbolStyleSelect.onchange = e => setSymbolStyle(e.target.value);
+            }
+            if (el.execSpeedSelect) {
+                const presets = ['25', '10', '120', '350', '0'];
+                const curStr = String(execDelayMs);
+                el.execSpeedSelect.value = presets.includes(curStr) ? curStr : '25';
+                el.execSpeedSelect.onchange = e => setExecDelayMs(e.target.value);
             }
             layoutPopover.querySelector('.lp-reset-btn').onclick = () => resetDockLayout();
             document.body.appendChild(layoutPopover);
@@ -5834,17 +6025,33 @@
             });
             mountElem.addEventListener('focusout', () => endEditGroup());
 
-            // Run / Step / Breakpoint / Stop
+            // Run / Step / Breakpoint / Stop (progressive execution matching FlowRunEditor.scala)
             el.runButton.onclick = () => {
                 if (isRunning && dbg) {
-                    handleExecStatus(JSON.parse(dbg.continue_run()), false);
+                    if (runMode === 'auto' || runMode === 'waiting_input') return;
+                    runMode = 'auto';
+                    syncExecButtons();
+                    if (execDelayMs === 0) {
+                        handleExecStatus(JSON.parse(dbg.continue_run()), false, runToken, 0);
+                    } else {
+                        runAutoStep(runToken);
+                    }
                 } else {
                     startExecution(false);
                 }
             };
             el.runStepButton.onclick = () => {
                 if (isRunning && dbg) {
-                    handleExecStatus(JSON.parse(dbg.step()), true);
+                    if (runMode === 'waiting_input') return;
+                    if (runMode === 'auto') {
+                        // Switch live auto-run into step-by-step mode (mirrors FlowRunEditor.scala)
+                        clearRunTimer();
+                        runMode = 'step';
+                        syncExecButtons();
+                        return;
+                    }
+                    runMode = 'step';
+                    handleExecStatus(JSON.parse(dbg.step()), true, runToken, 0);
                 } else {
                     startExecution(true);
                 }
@@ -5857,6 +6064,7 @@
             };
             el.stopButton.onclick = () => {
                 if (!isRunning) return;
+                clearRunTimer();
                 showRuntimeError('Program stopped', true);
                 finishCleanup();
             };
