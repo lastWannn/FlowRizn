@@ -51,6 +51,7 @@ struct Request {
     cookie: String,
     body: String,
     accept_gzip: bool,
+    is_https: bool,
 }
 
 fn read_request(mut stream: &TcpStream) -> Option<Request> {
@@ -83,24 +84,33 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     };
     let mut content_length = 0usize;
     let mut accept_gzip = false;
+    let mut is_https = false;
     let mut cookie = String::new();
     for line in lines {
         let Some((name, value)) = line.split_once(':') else {
             continue;
         };
-        if name.trim().eq_ignore_ascii_case("content-length") {
-            content_length = value.trim().parse().unwrap_or(0);
+        let n = name.trim();
+        let v = value.trim();
+        if n.eq_ignore_ascii_case("content-length") {
+            content_length = v.parse().unwrap_or(0);
         }
-        if name.trim().eq_ignore_ascii_case("accept-encoding") {
-            accept_gzip = value
-                .split(',')
-                .any(|e| e.trim().eq_ignore_ascii_case("gzip"));
+        if n.eq_ignore_ascii_case("accept-encoding") {
+            accept_gzip = v.split(',').any(|e| e.trim().eq_ignore_ascii_case("gzip"));
         }
-        if name.trim().eq_ignore_ascii_case("cookie") {
+        if n.eq_ignore_ascii_case("x-forwarded-proto")
+            && v.split(',').next().is_some_and(|p| p.trim().eq_ignore_ascii_case("https"))
+        {
+            is_https = true;
+        }
+        if n.eq_ignore_ascii_case("cf-visitor") && v.contains("\"https\"") {
+            is_https = true;
+        }
+        if n.eq_ignore_ascii_case("cookie") {
             if !cookie.is_empty() {
                 cookie.push_str("; ");
             }
-            cookie.push_str(value.trim());
+            cookie.push_str(v);
         }
     }
     if content_length > 8 << 20 {
@@ -122,6 +132,7 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
         cookie,
         body: String::from_utf8_lossy(&body).into_owned(),
         accept_gzip,
+        is_https,
     })
 }
 
@@ -181,25 +192,81 @@ fn json_error(msg: &str) -> String {
     serde_json::to_string(&map).unwrap_or_default()
 }
 
+fn respond_head_only(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    content_len: usize,
+) -> std::io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-store, private\r\nContent-Length: {content_len}\r\nConnection: close\r\n\r\n"
+    );
+    stream.write_all(head.as_bytes())
+}
+
+fn redirect_head_only(stream: &mut TcpStream, location: &str) -> std::io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nCache-Control: no-store\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    );
+    stream.write_all(head.as_bytes())
+}
+
 fn handle(mut stream: TcpStream) -> std::io::Result<()> {
     stream.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
     let Some(req) = read_request(&stream) else {
         return Ok(());
     };
-    match (req.method.as_str(), req.path.as_str()) {
+    let is_head = req.method == "HEAD";
+    let method = if is_head { "GET" } else { req.method.as_str() };
+    match (method, req.path.as_str()) {
         // The Rust/WASM editor is the default entry point.
-        ("GET", "/") | ("GET", "/index.html") => redirect(&mut stream, "./wasm/"),
-        ("GET", "/wasm") => redirect(&mut stream, "./wasm/"),
-        ("GET", "/wasm/") => respond(
-            &mut stream,
-            "200 OK",
-            "text/html; charset=utf-8",
-            WASM_EDITOR_HTML,
-        ),
+        ("GET", "/") | ("GET", "/index.html") => {
+            if is_head {
+                redirect_head_only(&mut stream, "./wasm/")
+            } else {
+                redirect(&mut stream, "./wasm/")
+            }
+        }
+        ("GET", "/wasm") => {
+            if is_head {
+                redirect_head_only(&mut stream, "./wasm/")
+            } else {
+                redirect(&mut stream, "./wasm/")
+            }
+        }
+        ("GET", "/wasm/") => {
+            if is_head {
+                respond_head_only(
+                    &mut stream,
+                    "200 OK",
+                    "text/html; charset=utf-8",
+                    WASM_EDITOR_HTML.len(),
+                )
+            } else {
+                respond(
+                    &mut stream,
+                    "200 OK",
+                    "text/html; charset=utf-8",
+                    WASM_EDITOR_HTML,
+                )
+            }
+        }
         // The original Scala.js editor, kept as the codegen reference.
-        ("GET", "/legacy") => redirect(&mut stream, "./legacy/"),
+        ("GET", "/legacy") => {
+            if is_head {
+                redirect_head_only(&mut stream, "./legacy/")
+            } else {
+                redirect(&mut stream, "./legacy/")
+            }
+        }
         ("GET", "/legacy/") => match demo_html() {
-            Some(html) => respond(&mut stream, "200 OK", "text/html; charset=utf-8", &html),
+            Some(html) => {
+                if is_head {
+                    respond_head_only(&mut stream, "200 OK", "text/html; charset=utf-8", html.len())
+                } else {
+                    respond(&mut stream, "200 OK", "text/html; charset=utf-8", &html)
+                }
+            }
             None => respond(
                 &mut stream,
                 "500 Internal Server Error",
@@ -208,21 +275,28 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
             ),
         },
         ("GET", "/playground") => {
-            respond(&mut stream, "200 OK", "text/html; charset=utf-8", page())
+            let p = page();
+            if is_head {
+                respond_head_only(&mut stream, "200 OK", "text/html; charset=utf-8", p.len())
+            } else {
+                respond(&mut stream, "200 OK", "text/html; charset=utf-8", p)
+            }
         }
-        ("GET", "/health") => respond(
-            &mut stream,
-            "200 OK",
-            "application/json",
-            "{\"status\":\"ok\"}",
-        ),
+        ("GET", "/health") => {
+            let body = "{\"status\":\"ok\"}";
+            if is_head {
+                respond_head_only(&mut stream, "200 OK", "application/json", body.len())
+            } else {
+                respond(&mut stream, "200 OK", "application/json", body)
+            }
+        }
         ("GET", "/api/sample") => {
             let body = serde_json::json!({ "program": SAMPLE }).to_string();
             respond(&mut stream, "200 OK", "application/json", &body)
         }
         ("GET", "/api/auth/config") => handle_auth_config(&mut stream),
         ("GET", "/api/auth/me") => handle_auth_me(&mut stream, &req),
-        ("POST", "/api/auth/google") => handle_auth_google_token(&mut stream, &req.body),
+        ("POST", "/api/auth/google") => handle_auth_google_token(&mut stream, &req),
         ("POST", "/api/auth/logout") => handle_auth_logout(&mut stream, &req),
         ("GET", "/auth/google") => handle_oauth_google_start(&mut stream),
         ("GET", "/auth/google/callback") => handle_oauth_google_callback(&mut stream, &req),
@@ -338,7 +412,7 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         }
         _ => {
             // Short share links: /p/<id> or /programs/<id> -> ../wasm/?p=<id>[&view=1]
-            if req.method == "GET" {
+            if method == "GET" {
                 let share_id = req
                     .path
                     .strip_prefix("/p/")
@@ -347,10 +421,7 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 if let Some(id) = share_id {
                     if is_valid_id(id) {
                         let view = req.path.ends_with("/view")
-                            || req
-                                .query
-                                .split('&')
-                                .any(|kv| kv == "view=1" || kv == "readonly=1");
+                            || req.query.split('&').any(|kv| kv == "view=1" || kv == "readonly=1");
                         let depth = req.path.matches('/').count().saturating_sub(1);
                         let up = "../".repeat(depth);
                         let loc = if view {
@@ -358,7 +429,11 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                         } else {
                             format!("{up}wasm/?p={id}")
                         };
-                        return redirect(&mut stream, &loc);
+                        return if is_head {
+                            redirect_head_only(&mut stream, &loc)
+                        } else {
+                            redirect(&mut stream, &loc)
+                        };
                     }
                 }
             }
@@ -377,12 +452,7 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 match req.method.as_str() {
                     "GET" => return handle_get_program(&mut stream, id, user.as_ref()),
                     "PUT" => {
-                        return handle_save_program(
-                            &mut stream,
-                            Some(id),
-                            &req.body,
-                            user.as_ref(),
-                        );
+                        return handle_save_program(&mut stream, Some(id), &req.body, user.as_ref());
                     }
                     "PATCH" => {
                         return handle_patch_program(&mut stream, id, &req.body, user.as_ref());
@@ -637,10 +707,7 @@ fn generate_random_hex(num_bytes: usize) -> String {
         .and_then(|mut f| f.read_exact(&mut bytes))
         .is_ok();
     if !filled {
-        let mut x = now_secs()
-            ^ ID_SEQ
-                .fetch_add(1, Ordering::Relaxed)
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut x = now_secs() ^ ID_SEQ.fetch_add(1, Ordering::Relaxed).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         for b in &mut bytes {
             x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
             x ^= x >> 27;
@@ -784,21 +851,9 @@ fn load_session_in(root: &Path, token: &str) -> Option<AuthUser> {
         return None;
     }
     let sub = v.get("sub").and_then(|x| x.as_str())?.to_string();
-    let email = v
-        .get("email")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
-    let name = v
-        .get("name")
-        .and_then(|x| x.as_str())
-        .unwrap_or(&email)
-        .to_string();
-    let picture = v
-        .get("picture")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
+    let email = v.get("email").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let name = v.get("name").and_then(|x| x.as_str()).unwrap_or(&email).to_string();
+    let picture = v.get("picture").and_then(|x| x.as_str()).unwrap_or("").to_string();
     Some(AuthUser {
         sub,
         email,
@@ -812,14 +867,18 @@ fn current_user(req: &Request) -> Option<AuthUser> {
     load_session_in(&data_root(), tok)
 }
 
-fn session_cookie_header(token: &str) -> String {
+fn session_cookie_header(token: &str, is_https: bool) -> String {
+    let sec = if is_https { "; Secure" } else { "" };
     format!(
-        "Set-Cookie: {SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SECS}\r\n"
+        "Set-Cookie: {SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax{sec}; Max-Age={SESSION_TTL_SECS}\r\n"
     )
 }
 
-fn clear_session_cookie_header() -> String {
-    format!("Set-Cookie: {SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0\r\n")
+fn clear_session_cookie_header(is_https: bool) -> String {
+    let sec = if is_https { "; Secure" } else { "" };
+    format!(
+        "Set-Cookie: {SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax{sec}; Max-Age=0\r\n"
+    )
 }
 
 fn verify_google_id_token(id_token: &str, expected_client_id: &str) -> Result<AuthUser, String> {
@@ -843,10 +902,7 @@ fn verify_google_id_token(id_token: &str, expected_client_id: &str) -> Result<Au
     let v: serde_json::Value =
         serde_json::from_str(&body).map_err(|_| "respons Google tidak valid".to_string())?;
     if let Some(err) = v.get("error_description").or_else(|| v.get("error")) {
-        return Err(format!(
-            "token Google ditolak: {}",
-            err.as_str().unwrap_or("invalid")
-        ));
+        return Err(format!("token Google ditolak: {}", err.as_str().unwrap_or("invalid")));
     }
     let aud = v.get("aud").and_then(|x| x.as_str()).unwrap_or("");
     if aud != expected_client_id {
@@ -858,11 +914,7 @@ fn verify_google_id_token(id_token: &str, expected_client_id: &str) -> Result<Au
     }
     let exp = v
         .get("exp")
-        .and_then(|x| {
-            x.as_str()
-                .and_then(|s| s.parse::<u64>().ok())
-                .or_else(|| x.as_u64())
-        })
+        .and_then(|x| x.as_str().and_then(|s| s.parse::<u64>().ok()).or_else(|| x.as_u64()))
         .unwrap_or(0);
     if exp <= now_secs() {
         return Err("token Google sudah kedaluwarsa".into());
@@ -939,7 +991,8 @@ fn handle_auth_me(stream: &mut TcpStream, req: &Request) -> std::io::Result<()> 
     respond(stream, "200 OK", "application/json", &body)
 }
 
-fn handle_auth_google_token(stream: &mut TcpStream, body: &str) -> std::io::Result<()> {
+fn handle_auth_google_token(stream: &mut TcpStream, req: &Request) -> std::io::Result<()> {
+    let body = &req.body;
     let cfg = load_oauth_config();
     let Some(client_id) = cfg.google_client_id.as_deref() else {
         return respond(
@@ -971,12 +1024,7 @@ fn handle_auth_google_token(stream: &mut TcpStream, body: &str) -> std::io::Resu
     let user = match verify_google_id_token(credential, client_id) {
         Ok(u) => u,
         Err(msg) => {
-            return respond(
-                stream,
-                "401 Unauthorized",
-                "application/json",
-                &json_error(&msg),
-            );
+            return respond(stream, "401 Unauthorized", "application/json", &json_error(&msg));
         }
     };
     let token = match create_session_in(&data_root(), &user) {
@@ -999,7 +1047,7 @@ fn handle_auth_google_token(stream: &mut TcpStream, body: &str) -> std::io::Resu
         stream,
         "200 OK",
         "application/json",
-        &session_cookie_header(&token),
+        &session_cookie_header(&token, req.is_https),
         &resp_body,
     )
 }
@@ -1014,7 +1062,7 @@ fn handle_auth_logout(stream: &mut TcpStream, req: &Request) -> std::io::Result<
         stream,
         "200 OK",
         "application/json",
-        &clear_session_cookie_header(),
+        &clear_session_cookie_header(req.is_https),
         "{\"authenticated\":false}",
     )
 }
@@ -1115,7 +1163,7 @@ fn handle_oauth_google_callback(stream: &mut TcpStream, req: &Request) -> std::i
     redirect_extra(
         stream,
         "../../wasm/?login=ok",
-        &session_cookie_header(&session_token),
+        &session_cookie_header(&session_token, req.is_https),
     )
 }
 
@@ -1310,11 +1358,7 @@ fn handle_save_program(
     };
 
     if let Some(ref ex) = existing {
-        if let Some(owner) = ex
-            .get("ownerSub")
-            .and_then(|x| x.as_str())
-            .filter(|s| !s.is_empty())
-        {
+        if let Some(owner) = ex.get("ownerSub").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
             let req_sub = user.map(|u| u.sub.as_str());
             if req_sub != Some(owner) {
                 return respond(
@@ -1433,11 +1477,7 @@ fn handle_patch_program(
             &json_error("corrupt program record"),
         );
     };
-    if let Some(owner) = record
-        .get("ownerSub")
-        .and_then(|x| x.as_str())
-        .filter(|s| !s.is_empty())
-    {
+    if let Some(owner) = record.get("ownerSub").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
         if user.map(|u| u.sub.as_str()) != Some(owner) {
             return respond(
                 stream,
@@ -1550,11 +1590,7 @@ fn handle_delete_program(
         );
     };
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
-        if let Some(owner) = v
-            .get("ownerSub")
-            .and_then(|x| x.as_str())
-            .filter(|s| !s.is_empty())
-        {
+        if let Some(owner) = v.get("ownerSub").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
             if user.map(|u| u.sub.as_str()) != Some(owner) {
                 return respond(
                     stream,
@@ -1841,5 +1877,15 @@ mod tests {
         assert_eq!(load_session_in(&dir, "../etc/passwd"), None);
         assert_eq!(load_session_in(&dir, &"0".repeat(64)), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_cookie_respects_https_flag() {
+        let h_https = session_cookie_header("abc", true);
+        assert!(h_https.contains("HttpOnly"));
+        assert!(h_https.contains("; Secure;"));
+        let h_http = session_cookie_header("abc", false);
+        assert!(!h_http.contains("Secure"));
+        assert!(clear_session_cookie_header(true).contains("; Secure;"));
     }
 }

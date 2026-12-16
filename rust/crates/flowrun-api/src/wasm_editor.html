@@ -164,6 +164,38 @@
         .flowrun-debug-vars {
             right: 0.65rem;
             bottom: 0.65rem;
+            z-index: 8;
+        }
+
+        .flowrun-debug-vars table {
+            border-collapse: separate;
+            border-spacing: 0;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #cfe3ea;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1);
+            overflow: hidden;
+            font-size: 12px;
+        }
+
+        .flowrun-debug-vars th {
+            background: #eef7fa;
+            color: var(--flowrun-blue);
+            font-weight: 700;
+            text-align: left;
+            padding: 4px 10px;
+            border-bottom: 1px solid #cfe3ea;
+        }
+
+        .flowrun-debug-vars td {
+            padding: 3px 10px;
+            color: #16323f;
+            border-bottom: 1px solid #edf4f7;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .flowrun-debug-vars tr:last-child td {
+            border-bottom: none;
         }
 
         /* Draggable splitters between panels/docks */
@@ -1644,6 +1676,207 @@
             gap: 0.5rem;
             margin-top: 0.5rem;
         }
+
+        /* Output panel wrapping: prevent long timestamps/lines from clipping horizontally */
+        .flowrun-output .flowrun-scratchpad {
+            overflow-x: hidden;
+            overflow-y: auto;
+            padding-right: 0.25rem;
+            min-width: 0;
+        }
+
+        .flowrun-output-runtime,
+        .flowrun-output-syntax,
+        .flowrun-output-help,
+        .flowrun-run-chunk {
+            max-width: 100%;
+            min-width: 0;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .flowrun-output-runtime samp,
+        .flowrun-output-syntax samp {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        /* Floating canvas zoom controls (bottom-left, clear of debug vars on bottom-right) */
+        .flowrun-zoom-controls {
+            position: absolute;
+            left: 0.65rem;
+            bottom: 0.65rem;
+            z-index: 8;
+            display: inline-flex;
+            align-items: center;
+            gap: 1px;
+            padding: 2px !important;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid #cfe3ea;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+            backdrop-filter: blur(4px);
+            user-select: none;
+        }
+
+        .flowrun-zoom-controls button {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            height: 24px;
+            min-width: 24px;
+            padding: 0 4px !important;
+            border-radius: 5px;
+            color: var(--flowrun-blue) !important;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            transition: background-color 120ms ease;
+        }
+
+        .flowrun-zoom-controls button:hover {
+            background: #e6f5fb !important;
+        }
+
+        .flowrun-zoom-controls .flowrun-zoom-pct {
+            min-width: 40px;
+            font-variant-numeric: tabular-nums;
+            color: #16323f !important;
+        }
+
+        /* Responsive toolbar + mobile stacked workspace */
+        @media screen and (max-width: 999px) {
+            .flowrun-diagram {
+                grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+                grid-template-rows: auto auto minmax(0, 1fr);
+                grid-template-areas:
+                    "flowrun-diagram-info  flowrun-diagram-info"
+                    "flowrun-draw-io-btns  flowrun-draw-exec-btns"
+                    "flowrun-draw          flowrun-draw";
+            }
+
+            .flowrun-diagram-info {
+                justify-content: flex-start !important;
+                gap: 4px;
+                width: 100%;
+                min-width: 0;
+            }
+
+            .flowrun-diagram-info > span {
+                display: none;
+            }
+
+            .flowrun-program-name {
+                flex: 1 1 auto;
+                min-width: 0;
+                width: auto !important;
+                max-width: none !important;
+            }
+
+            .flowrun-draw-io-btns,
+            .flowrun-draw-exec-btns {
+                min-width: 0;
+                overflow-x: auto;
+                scrollbar-width: none;
+            }
+
+            .flowrun-draw-io-btns::-webkit-scrollbar,
+            .flowrun-draw-exec-btns::-webkit-scrollbar {
+                display: none;
+            }
+        }
+
+        @media screen and (max-width: 767px) {
+            .flowrun-instance {
+                padding: 4px;
+            }
+
+            .flowrun-instance .flowrun--panel {
+                padding: 0.4rem;
+            }
+
+            .flowrun-diagram {
+                gap: 0.28rem;
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto minmax(0, 1fr);
+                grid-template-areas:
+                    "flowrun-diagram-info"
+                    "flowrun-draw-io-btns"
+                    "flowrun-draw-exec-btns"
+                    "flowrun-draw";
+            }
+
+            .flowrun-draw-io-btns {
+                justify-content: flex-start !important;
+                gap: 4px;
+            }
+
+            .flowrun-draw-exec-btns {
+                justify-content: flex-start !important;
+                gap: 4px;
+            }
+
+            .flowrun-draw-io-btns button,
+            .flowrun-draw-exec-btns button:not(.flowrun-btn-auth),
+            .flowrun-diagram-info button {
+                min-width: 30px;
+                min-height: 28px;
+                padding: 2px !important;
+            }
+
+            .flowrun-btn-auth {
+                margin-left: auto;
+                padding: 2px 8px !important;
+                font-size: 11px !important;
+                height: 26px !important;
+            }
+
+            .flowrun-auth-sep {
+                display: none;
+            }
+
+            .flowrun-canvas-shell {
+                position: relative;
+            }
+
+            .flowrun-palette.is-collapsed {
+                flex: 0 0 36px;
+                width: 36px;
+            }
+
+            .flowrun-palette.is-collapsed .flowrun-palette-item {
+                width: 28px;
+                padding: 4px 2px !important;
+            }
+
+            .flowrun-palette:not(.is-collapsed) {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                z-index: 25;
+                width: 142px;
+                box-shadow: 4px 0 18px rgba(15, 23, 42, 0.18);
+            }
+
+            .flowrun-panel-dockbar {
+                display: none !important;
+            }
+
+            .flowrun-zoom-controls {
+                left: 0.4rem;
+                bottom: 0.4rem;
+            }
+
+            .flowrun-debug-vars {
+                right: 0.4rem;
+                bottom: 0.4rem;
+                max-width: 55%;
+            }
+        }
     </style>
 </head>
 
@@ -1673,10 +1906,10 @@
             <div class="flowrun-draw-exec-btns">
                 <button class="flowrun-btn-undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan"> <span class="material-icons">undo</span> </button>
                 <button class="flowrun-btn-redo" title="Ulangi (Ctrl+Shift+Z)" aria-label="Ulangi"> <span class="material-icons">redo</span> </button>
-                <button class="flowrun-btn-run" title="Jalankan"> <span class="material-icons">play_arrow</span> </button>
-                <button class="flowrun-btn-run-step" title="Jalankan per langkah"> <span class="material-icons">skip_next</span> </button>
+                <button class="flowrun-btn-run" title="Jalankan (F5)"> <span class="material-icons">play_arrow</span> </button>
+                <button class="flowrun-btn-run-step" title="Jalankan per langkah (F10)"> <span class="material-icons">skip_next</span> </button>
                 <button class="flowrun-btn-breakpoint" title="Pasang atau hapus breakpoint" aria-label="Breakpoint"> <span class="material-icons">fiber_manual_record</span> </button>
-                <button class="flowrun-btn-stop flowrun--disabled" title="Hentikan"> <span class="material-icons">stop</span> </button>
+                <button class="flowrun-btn-stop flowrun--disabled" title="Hentikan (Esc)"> <span class="material-icons">stop</span> </button>
                 <span class="flowrun-auth-sep"></span>
                 <button type="button" class="flowrun-btn-auth" title="Masuk dengan Google"> </button>
             </div>
@@ -1695,6 +1928,11 @@
                     <div class="flowrun-draw"> </div>
                     <div class="flowrun-drop-layer"></div>
                     <div class="flowrun-trash-zone"><span class="material-icons" style="font-size:17px">delete</span><span>Lepas untuk hapus</span></div>
+                    <div class="flowrun-zoom-controls" aria-label="Kontrol zoom">
+                        <button type="button" class="flowrun-zoom-out" title="Perkecil (Ctrl+-)"><span class="material-icons" style="font-size:15px">remove</span></button>
+                        <button type="button" class="flowrun-zoom-pct" title="Reset zoom (Ctrl+0)">100%</button>
+                        <button type="button" class="flowrun-zoom-in" title="Perbesar (Ctrl+=)"><span class="material-icons" style="font-size:15px">add</span></button>
+                    </div>
                     <div class="flowrun-debug-vars"></div>
                 </div>
             </div>
@@ -1727,12 +1965,12 @@
             <input class="flowrun-input-text" type="text" size="10">
             <input type="radio" class="flowrun-input-radio">
             <input type="checkbox" class="flowrun-input-checkbox">
-            <button class="flowrun-btn-enter"> <span class="material-icons">input</span> Enter</button>
+            <button class="flowrun-btn-enter"> <span class="material-icons">input</span> Kirim</button>
         </div>
 
         <!-- context menus -->
         <div class="flowrun-edge-context-menu flowrun-context-menu">
-            <button class="flowrun-paste-stmt"> <span class="material-icons">content_paste</span> Paste</button>
+            <button class="flowrun-paste-stmt"> <span class="material-icons">content_paste</span> Tempel</button>
             <button class="flowrun-add-declare"> <span class="material-icons">post_add</span> Declare</button>
             <button class="flowrun-add-assign"> <span class="material-icons">sync_alt</span> Assign</button>
             <button class="flowrun-add-input"> <span class="material-icons">keyboard</span> Input</button>
@@ -1873,7 +2111,7 @@
         function defaultProgram() {
             return {
                 id: uid(),
-                name: 'New Program',
+                name: 'Program Baru',
                 config: {
                     lang: 'java',
                     showFunctions: false,
@@ -1926,7 +2164,7 @@
                 body: { id: uid(), statements: [] },
             }),
             Call: () => ({ '@type': 'Call', id: uid(), value: 'fun1()' }),
-            Comment: () => ({ '@type': 'Comment', id: uid(), text: 'a comment' }),
+            Comment: () => ({ '@type': 'Comment', id: uid(), text: 'komentar' }),
             Return: () => ({ '@type': 'Return', id: uid(), maybeValue: null }),
         };
 
@@ -1962,6 +2200,10 @@
         })();
         let lastCodeText = '';
         let gv = null;
+        let baseZoomK = 1;
+        let mobilePaletteManual = null;
+        let lastWasMobile = window.innerWidth < 768;
+        const isMobileViewport = () => window.innerWidth < 768;
         let currentCloudId = null;
         let currentCloudVisibility = 'public';
         let currentCloudIsOwner = true;
@@ -2411,11 +2653,14 @@
 
         function updateLayout() {
             if (!dockDom) return;
+            const mobile = isMobileViewport();
             const buckets = { left: [], right: [], top: [], bottom: [] };
             for (const key of ['functions', 'output', 'code']) {
                 const panel = panelElemOf(key);
                 if (isPanelVisible(key)) {
-                    const side = DOCK_SIDES.includes(dockState.docks[key]) ? dockState.docks[key] : 'right';
+                    let side = DOCK_SIDES.includes(dockState.docks[key]) ? dockState.docks[key] : 'right';
+                    // Pada layar HP (< 768px), tumpuk panel samping ke bawah agar kanvas flowchart tetap lebar penuh
+                    if (mobile && (side === 'left' || side === 'right')) side = 'bottom';
                     buckets[side].push(key);
                 } else {
                     panel.classList.add('flowrun--hidden');
@@ -2449,7 +2694,10 @@
 
                 dockElem.classList.remove('flowrun--hidden');
                 spElem.classList.remove('flowrun--hidden');
-                dockElem.style.flexBasis = dockState.sizes[side] + '%';
+                const sizePct = (mobile && side === 'bottom')
+                    ? Math.min(42, Math.max(26, dockState.sizes.bottom || 34))
+                    : dockState.sizes[side];
+                dockElem.style.flexBasis = sizePct + '%';
 
                 const sig = keys.join(',');
                 if (dockElem.dataset.sig !== sig) {
@@ -2601,9 +2849,35 @@
         }
 
         /* ================= flowchart presenter (mirrors FlowchartPresenter.scala) ================= */
+        function updateZoomBadge() {
+            if (!el.zoomPctBtn) return;
+            const svg = el.drawArea.querySelector('svg');
+            if (!svg || !window.d3) { el.zoomPctBtn.textContent = '100%'; return; }
+            const t = d3.zoomTransform(svg);
+            const k = (t && t.k && baseZoomK > 0) ? (t.k / baseZoomK) : 1;
+            const pct = Math.max(10, Math.min(800, Math.round(k * 100)));
+            el.zoomPctBtn.textContent = pct + '%';
+        }
+
+        function zoomCanvasBy(factor) {
+            if (!gv) return;
+            const zb = gv.zoomBehavior && gv.zoomBehavior();
+            const zSel = gv.zoomSelection && gv.zoomSelection();
+            if (!zb || !zSel || zSel.empty()) return;
+            zb.scaleBy(zSel.transition().duration(130), factor);
+            setTimeout(updateZoomBadge, 150);
+        }
+
+        function resetCanvasZoom() {
+            if (!gv) return;
+            gv.resetZoom();
+            setTimeout(updateZoomBadge, 60);
+        }
+
         function getGraphviz() {
             if (!gv) {
                 gv = d3.select(el.drawArea).graphviz({ zoom: true, fit: true });
+                gv.on('zoom', updateZoomBadge);
                 gv.on('end', function () {
                     const zb = this.zoomBehavior && this.zoomBehavior();
                     if (zb) {
@@ -2618,7 +2892,17 @@
                             return true;
                         });
                     }
-                    this.zoomSelection().on('dblclick.zoom', null);
+                    const zSel = this.zoomSelection && this.zoomSelection();
+                    if (zSel && !zSel.empty()) {
+                        zSel.on('dblclick.zoom', null);
+                        const orig = this._originalTransform;
+                        if (orig && orig.k) baseZoomK = orig.k;
+                        else {
+                            const t = d3.zoomTransform(zSel.node());
+                            if (t && t.k) baseZoomK = t.k;
+                        }
+                    }
+                    updateZoomBadge();
                 });
             }
             return gv;
@@ -2789,7 +3073,7 @@
         function showSyntaxError(msg) {
             el.syntaxOutput.innerText = '';
             const s = document.createElement('samp');
-            s.textContent = 'Syntax Error: ' + msg;
+            s.textContent = 'Kesalahan sintaks: ' + msg;
             el.syntaxOutput.append(s);
             el.syntaxOutput.classList.add('flowrun--error');
         }
@@ -2834,15 +3118,17 @@
         function showRuntimeError(msg, stopped) {
             clearStmt();
             clearSyntax();
+            trailingOutputSamp = null;
             const d = document.createElement('div');
             d.className = 'flowrun-output-help';
             const a = document.createElement('samp');
-            a.textContent = '[Error: ' + msg + ']';
+            a.textContent = '[Galat: ' + msg + ']';
             const b = document.createElement('samp');
-            b.textContent = `[Finished (${stopped ? 'stopped' : 'failed'}) at: ${fmtTime(new Date())}]`;
+            b.textContent = `[Selesai (${stopped ? 'dihentikan' : 'gagal'}): ${fmtTime(new Date())}]`;
             d.append(a, document.createElement('br'), b);
             el.runtimeOutput.append(d);
             el.runtimeOutput.classList.add('flowrun--error');
+            scrollOutputToBottom();
         }
 
         function clearDebugVars() {
@@ -2854,8 +3140,8 @@
             if (!vars || !vars.length) return;
             const table = document.createElement('table');
             const hdr = document.createElement('tr');
-            const th1 = document.createElement('th'); th1.textContent = 'Name';
-            const th2 = document.createElement('th'); th2.textContent = 'Value';
+            const th1 = document.createElement('th'); th1.textContent = 'Variabel';
+            const th2 = document.createElement('th'); th2.textContent = 'Nilai';
             hdr.append(th1, th2);
             table.append(hdr);
             for (const v of vars) {
@@ -2871,12 +3157,12 @@
         /* ================= statement editor (mirrors StatementEditor.scala) ================= */
         function validateIdentifier(ident) {
             const s = ident.trim();
-            if (!s) return 'Name must not be empty';
-            if (s.length > 30) return 'Name can be longer than 30 characters';
-            if (!/^[A-Za-z]/.test(s)) return 'Name must start with a letter';
-            if (/\s/.test(s)) return 'Name must not contain spaces';
-            if (!/^[A-Za-z0-9_]+$/.test(s)) return 'Name must contain only letters, numbers or underscore.';
-            if (RESERVED.has(s)) return 'Name must not be a reserved word';
+            if (!s) return 'Nama tidak boleh kosong';
+            if (s.length > 30) return 'Nama maksimal 30 karakter';
+            if (!/^[A-Za-z]/.test(s)) return 'Nama harus diawali huruf';
+            if (/\s/.test(s)) return 'Nama tidak boleh mengandung spasi';
+            if (!/^[A-Za-z0-9_]+$/.test(s)) return 'Nama hanya boleh huruf, angka, atau garis bawah (_)';
+            if (RESERVED.has(s)) return 'Nama tidak boleh menggunakan kata kunci';
             return null;
         }
 
@@ -3055,7 +3341,7 @@
 
                 el.stmtOutput.innerText = '';
                 const hdr = document.createElement('div');
-                hdr.append(document.createElement('br'), Object.assign(document.createElement('small'), { textContent: 'Parameters:' }));
+                hdr.append(document.createElement('br'), Object.assign(document.createElement('small'), { textContent: 'Parameter:' }));
                 const addWrap = document.createElement('div');
                 addWrap.append(addParam);
                 el.stmtOutput.append(stmtWrap(nameInp, tpeSel), hdr, paramsDiv, addWrap);
@@ -3067,7 +3353,7 @@
                 case 'Return': {
                     if (fun.rawId === 'main') { clearStmt(); return; }
                     if (fun.tpe === 'Void') {
-                        toast('Void function does not return any value.', '#ffd166');
+                        toast('Fungsi Void tidak mengembalikan nilai.', '#ffd166');
                         clearStmt();
                         return;
                     }
@@ -3090,9 +3376,9 @@
                     const len2 = makeExprInput(10, s.lengthValue2 ?? '', '5', v => { s.lengthValue2 = v; });
                     el.stmtOutput.innerText = '';
                     if (s.tpe.endsWith('Array')) {
-                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' of length ', len1));
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' panjang ', len1));
                     } else if (s.tpe.endsWith('Matrix')) {
-                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' of rows ', len1, ' and cols ', len2));
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' baris ', len1, ' kolom ', len2));
                     } else {
                         el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' = ', initInp));
                     }
@@ -3109,7 +3395,7 @@
                 }
                 case 'Input': {
                     const nameInp = makeNameInput(10, s.name, 'x', false, v => { s.name = v; });
-                    const promptInp = makeInputText(20, s.prompt ?? '', 'Please enter x');
+                    const promptInp = makeInputText(20, s.prompt ?? '', 'Masukkan nilai x');
                     promptInp.oninput = () => {
                         recordTextEdit();
                         const snap = snapshot();
@@ -3121,7 +3407,7 @@
                     };
                     el.stmtOutput.innerText = '';
                     if (program.config.useInputPrompt) {
-                        el.stmtOutput.append(stmtWrap(nameInp, ' Prompt:', promptInp));
+                        el.stmtOutput.append(stmtWrap(nameInp, ' Pesan:', promptInp));
                     } else {
                         el.stmtOutput.append(stmtWrap(nameInp));
                     }
@@ -3129,8 +3415,8 @@
                     break;
                 }
                 case 'Output': {
-                    const exprInp = makeExprInput(30, s.value, '"Hello!"', v => { s.value = v; });
-                    const nl = makeCheckbox(s.newline, 'New line', v => { s.newline = v; });
+                    const exprInp = makeExprInput(30, s.value, '"Halo!"', v => { s.value = v; });
+                    const nl = makeCheckbox(s.newline, 'Baris baru', v => { s.newline = v; });
                     el.stmtOutput.innerText = '';
                     el.stmtOutput.append(stmtWrap(exprInp, nl));
                     exprInp.focus();
@@ -3163,7 +3449,7 @@
                     break;
                 }
                 case 'Comment': {
-                    const inp = makeNameInput(20, s.text, 'a comment', false, v => { s.text = v; });
+                    const inp = makeNameInput(20, s.text, 'komentar', false, v => { s.text = v; });
                     el.stmtOutput.innerText = '';
                     el.stmtOutput.append(stmtWrap(inp));
                     inp.focus();
@@ -3740,14 +4026,22 @@
             }
 
             const syncCollapsed = () => {
-                const collapsed = !!dockState.paletteCollapsed;
+                const collapsed = isMobileViewport()
+                    ? (mobilePaletteManual !== null ? mobilePaletteManual : true)
+                    : !!dockState.paletteCollapsed;
                 el.palette.classList.toggle('is-collapsed', collapsed);
                 el.paletteToggle.querySelector('.material-icons').textContent = collapsed ? 'chevron_right' : 'chevron_left';
             };
+            window.__syncPaletteCollapsed = syncCollapsed;
             syncCollapsed();
             el.paletteToggle.onclick = () => {
-                dockState.paletteCollapsed = !dockState.paletteCollapsed;
-                saveDockState();
+                if (isMobileViewport()) {
+                    const cur = el.palette.classList.contains('is-collapsed');
+                    mobilePaletteManual = !cur;
+                } else {
+                    dockState.paletteCollapsed = !dockState.paletteCollapsed;
+                    saveDockState();
+                }
                 syncCollapsed();
                 setTimeout(loadCurrentFunction, 180);
             };
@@ -3847,7 +4141,7 @@
             endEditGroup();
 
             startedAt = new Date();
-            appendHelpLine(`[Started at: ${fmtTime(startedAt)}]`);
+            appendHelpLine(`[Dimulai: ${fmtTime(startedAt)}]`);
             setRunningState(true, stepMode ? 'STEP' : 'AUTO');
 
             try {
@@ -3954,8 +4248,8 @@
                 clearRunTimer();
                 const finishedAt = new Date();
                 const sec = ((finishedAt - startedAt) / 1000).toFixed(3);
-                appendHelpLine(`[Finished at: ${fmtTime(finishedAt)}]`);
-                appendHelpLine(`[Execution time: ${sec}S]`);
+                appendHelpLine(`[Selesai: ${fmtTime(finishedAt)}]`);
+                appendHelpLine(`[Waktu eksekusi: ${sec} dtk]`);
                 finishCleanup();
                 return;
             }
@@ -3963,7 +4257,7 @@
             if (status.status === 'error') {
                 clearRunTimer();
                 if (status.nodeId) highlightError(status.nodeId);
-                showRuntimeError(status.prompt || status.output || 'Execution error', false);
+                showRuntimeError(status.prompt || status.output || 'Kesalahan eksekusi', false);
                 finishCleanup();
             }
         }
@@ -3988,7 +4282,7 @@
             label.className = 'flowrun-user-inputs';
             if (program.config.useInputPrompt) {
                 const samp = document.createElement('samp');
-                samp.textContent = status.prompt || `Please enter '${name}': `;
+                samp.textContent = status.prompt || `Masukkan nilai '${name}': `;
                 label.append(samp);
             }
             label.append(valueInputElem, valueBtnElem);
@@ -4005,7 +4299,7 @@
                     trailingOutputSamp = null;
                     const d = document.createElement('div');
                     const s = document.createElement('samp');
-                    s.textContent = `You entered ${name} = ${raw}`;
+                    s.textContent = `Nilai ${name} = ${raw}`;
                     d.append(s);
                     el.runtimeOutput.append(d);
                     scrollOutputToBottom();
@@ -4030,12 +4324,12 @@
             const actions = document.createElement('div');
             actions.className = 'actions';
             const cancel = document.createElement('button');
-            cancel.textContent = onConfirm ? 'Cancel' : 'Close';
+            cancel.textContent = onConfirm ? 'Batal' : 'Tutup';
             cancel.onclick = () => dlg.close();
             actions.append(cancel);
             if (onConfirm) {
                 const ok = document.createElement('button');
-                ok.textContent = 'Load';
+                ok.textContent = 'Muat';
                 ok.onclick = () => { dlg.close(); onConfirm(ta.value); };
                 actions.append(ok);
             }
@@ -5601,6 +5895,9 @@
                 closeConfigButton: q('.flowrun-btn-config-close'),
                 configDialog: q('.flowrun-config'),
                 zoomResetButton: q('.flowrun-btn-zoom-reset'),
+                zoomInBtn: q('.flowrun-zoom-in'),
+                zoomOutBtn: q('.flowrun-zoom-out'),
+                zoomPctBtn: q('.flowrun-zoom-pct'),
                 clearOutputBtn: q('.flowrun-btn-clear-output'),
             };
 
@@ -5629,9 +5926,9 @@
             el.output.append(makePanelDockBar('output', 'Output'));
             const fnHdr = document.createElement('span');
             fnHdr.className = 'flowrun-functions-header-label';
-            fnHdr.textContent = 'FUNCTIONS';
-            el.functionsList.append(fnHdr, makePanelDockBar('functions', 'Functions'));
-            el.genCodeBtns.prepend(makePanelDockBar('code', 'Generated Code'));
+            fnHdr.textContent = 'FUNGSI';
+            el.functionsList.append(fnHdr, makePanelDockBar('functions', 'Fungsi'));
+            el.genCodeBtns.prepend(makePanelDockBar('code', 'Kode Sumber'));
 
             // Assemble 4-dock + resizable splitter skeleton around permanent el.diagram
             const docks = {};
@@ -6009,18 +6306,148 @@
                 updateBreakpointMarkers();
             };
 
-            // Undo / Redo + keyboard shortcuts
+            // Undo / Redo + complete keyboard shortcuts (Delete, Ctrl+C/V, F5/Ctrl+Enter, F10, Esc, Zoom)
+            function deleteStatementById(id) {
+                if (!id || isRunning || readOnlyMode) return false;
+                const stmt = findStmt(id);
+                if (!stmt || !DELETEABLE_TYPES.has(stmt['@type'])) return false;
+                const loc = findLocation(id, viewFun);
+                if (!loc) return false;
+                endEditGroup();
+                const snap = snapshot();
+                loc.list.splice(loc.index, 1);
+                commitChange(snap, undefined, null);
+                clearStmt();
+                clearSyntax();
+                loadCurrentFunction();
+                renderCode();
+                updateBreakpointMarkers();
+                toast('Blok dihapus', '#258139');
+                return true;
+            }
+
+            function copyStatementById(id) {
+                if (!id) return false;
+                const s = findStmt(id);
+                if (!s || !DELETEABLE_TYPES.has(s['@type'])) return false;
+                copiedStmt = JSON.parse(JSON.stringify(s));
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(JSON.stringify(s)).catch(() => {});
+                }
+                toast('Blok disalin', '#258139');
+                return true;
+            }
+
+            async function pasteStatementNearSelection() {
+                if (isRunning || readOnlyMode) return false;
+                let stmt = copiedStmt ? JSON.parse(JSON.stringify(copiedStmt)) : null;
+                if (!stmt && navigator.clipboard && navigator.clipboard.readText) {
+                    try {
+                        const parsed = JSON.parse(await navigator.clipboard.readText());
+                        if (parsed && parsed['@type']) stmt = parsed;
+                    } catch (_) {}
+                }
+                if (!stmt || !DELETEABLE_TYPES.has(stmt['@type'])) return false;
+                reid(stmt);
+                endEditGroup();
+                const snap = snapshot();
+                const loc = selectedStmtId ? findLocation(selectedStmtId, viewFun) : null;
+                if (loc) {
+                    const insertAt = Math.min(loc.list.length, loc.index + 1);
+                    // Jangan sisipkan setelah Return terakhir pada blok fungsi
+                    const last = loc.list[loc.list.length - 1];
+                    const safeIdx = (last && last['@type'] === 'Return' && insertAt === loc.list.length)
+                        ? loc.list.length - 1
+                        : insertAt;
+                    loc.list.splice(safeIdx, 0, stmt);
+                } else {
+                    const stmts = currFun().statements;
+                    const idx = Math.max(1, stmts.length - 1);
+                    stmts.splice(idx, 0, stmt);
+                }
+                commitChange(snap, undefined, stmt.id);
+                loadCurrentFunction();
+                editStatement(stmt.id);
+                renderCode();
+                updateBreakpointMarkers();
+                toast('Blok ditempel', '#258139');
+                return true;
+            }
+
             el.undoButton.onclick = () => restoreHistory(false);
             el.redoButton.onclick = () => restoreHistory(true);
             mountElem.tabIndex = 0;
             el.drawArea.setAttribute('tabindex', '0');
-            mountElem.addEventListener('keydown', event => {
-                if (!isTextField(event.target) && !event.defaultPrevented && !event.altKey && (event.ctrlKey || event.metaKey)) {
-                    const key = event.key.toLowerCase();
-                    if (key === 'z' || (key === 'y' && event.ctrlKey)) {
+            document.addEventListener('keydown', event => {
+                if (event.defaultPrevented) return;
+                if (document.querySelector('dialog[open]')) return;
+                const key = event.key;
+                const low = key.toLowerCase();
+                const mod = event.ctrlKey || event.metaKey;
+
+                // Execution shortcuts work anywhere (even after editing an input!)
+                if (key === 'F5' && !event.shiftKey) {
+                    event.preventDefault();
+                    el.runButton.click();
+                    return;
+                }
+                if (key === 'F5' && event.shiftKey) {
+                    if (isRunning) { event.preventDefault(); el.stopButton.click(); }
+                    return;
+                }
+                if (mod && key === 'Enter') {
+                    event.preventDefault();
+                    el.runButton.click();
+                    return;
+                }
+                if (key === 'F10') {
+                    event.preventDefault();
+                    el.runStepButton.click();
+                    return;
+                }
+                if (key === 'Escape' && isRunning && !activeDrag && runMode !== 'waiting_input') {
+                    event.preventDefault();
+                    el.stopButton.click();
+                    return;
+                }
+
+                // Canvas & statement shortcuts only when not typing in a text field
+                if (isTextField(event.target)) return;
+
+                if (mod && !event.altKey) {
+                    if (low === 'z' || (low === 'y' && event.ctrlKey)) {
                         event.preventDefault();
-                        restoreHistory(event.shiftKey || key === 'y');
+                        restoreHistory(event.shiftKey || low === 'y');
+                        return;
                     }
+                    if (low === 'c' && selectedStmtId) {
+                        if (copyStatementById(selectedStmtId)) event.preventDefault();
+                        return;
+                    }
+                    if (low === 'v' && (copiedStmt || selectedStmtId)) {
+                        event.preventDefault();
+                        pasteStatementNearSelection();
+                        return;
+                    }
+                    if (key === '=' || key === '+') {
+                        event.preventDefault();
+                        zoomCanvasBy(1.2);
+                        return;
+                    }
+                    if (key === '-') {
+                        event.preventDefault();
+                        zoomCanvasBy(1 / 1.2);
+                        return;
+                    }
+                    if (key === '0') {
+                        event.preventDefault();
+                        resetCanvasZoom();
+                        return;
+                    }
+                }
+
+                if ((key === 'Delete' || key === 'Backspace') && selectedStmtId && !mod && !event.altKey) {
+                    if (deleteStatementById(selectedStmtId)) event.preventDefault();
                 }
             });
             mountElem.addEventListener('focusout', () => endEditGroup());
@@ -6065,7 +6492,7 @@
             el.stopButton.onclick = () => {
                 if (!isRunning) return;
                 clearRunTimer();
-                showRuntimeError('Program stopped', true);
+                showRuntimeError('Program dihentikan', true);
                 finishCleanup();
             };
 
@@ -6163,11 +6590,30 @@
             let resizeTimer = null;
             window.addEventListener('resize', () => {
                 clearTimeout(resizeTimer);
-                resizeTimer = setTimeout(loadCurrentFunction, 120);
+                resizeTimer = setTimeout(() => {
+                    const nowMobile = isMobileViewport();
+                    if (nowMobile !== lastWasMobile) {
+                        lastWasMobile = nowMobile;
+                        if (typeof window.__syncPaletteCollapsed === 'function') window.__syncPaletteCollapsed();
+                        updateLayout();
+                    }
+                    loadCurrentFunction();
+                }, 120);
             });
 
-            // Zoom reset & clear output
-            el.zoomResetButton.onclick = () => { if (gv) gv.resetZoom(); };
+            // Unsaved changes guard when leaving page
+            window.addEventListener('beforeunload', e => {
+                if (isDirty && !readOnlyMode) {
+                    e.preventDefault();
+                    e.returnValue = '';
+                }
+            });
+
+            // Zoom controls (+ / % / - & reset) + clear output
+            el.zoomResetButton.onclick = () => resetCanvasZoom();
+            if (el.zoomPctBtn) el.zoomPctBtn.onclick = () => resetCanvasZoom();
+            if (el.zoomInBtn) el.zoomInBtn.onclick = () => zoomCanvasBy(1.2);
+            if (el.zoomOutBtn) el.zoomOutBtn.onclick = () => zoomCanvasBy(1 / 1.2);
             el.clearOutputBtn.onclick = clearRuntime;
 
             // Language selector
