@@ -285,15 +285,8 @@ impl<'a> Gen<'a> {
                     by = ny + 1;
                 }
                 let max_branch_y = by;
-                let loop_shape = if theme.symbol_style == SymbolStyle::Iso5807
-                    && matches!(stmt, Statement::ForLoop { .. })
-                {
-                    "hexagon"
-                } else {
-                    "diamond"
-                };
                 let dot = format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"{loop_shape}\" {}]\n\n\
+                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
                      true_dummy_up_{id} [{} shape=point width=0]\n\
                      false_dummy_up_{id} [{} shape=point width=0]\n\n\
                      {body}\n\n\
