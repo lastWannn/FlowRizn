@@ -79,6 +79,27 @@ impl CodeGen for Scala {
             Builtin::StringToReal => format!("({}).toDouble", arg(args, 0)),
             Builtin::BoolToString => format!("({}).toString", arg(args, 0)),
             Builtin::Fixed => format!("String.format(s\"%.${{{}}}f\", ({}).toDouble.asInstanceOf[AnyRef])", arg(args, 1), arg(args, 0)),
+            // <vector>
+            Builtin::PushBack => format!("{}.append({})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("{v}.remove({v}.length - 1)", v=arg(args, 0)),
+            Builtin::VecInsert => format!("{}.insert({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecErase => format!("{}.remove({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecClear => format!("{}.clear()", arg(args, 0)),
+            Builtin::VecResize => format!("vecResize({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("{}.length", arg(args, 0)),
+            Builtin::VecEmpty => format!("{}.isEmpty", arg(args, 0)),
+            Builtin::VecFront => format!("{}.head", arg(args, 0)),
+            Builtin::VecBack => format!("{}.last", arg(args, 0)),
+            Builtin::VecAt => format!("{}({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("{}.sortInPlace()", arg(args, 0)),
+            Builtin::VecReverse => format!("{}.reverseInPlace()", arg(args, 0)),
+            Builtin::VecFind => format!("{}.indexOf({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecContains => format!("{}.contains({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSwap => format!("vecSwap({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSum => format!("{}.sum", arg(args, 0)),
+            Builtin::VecMin => format!("{}.min", arg(args, 0)),
+            Builtin::VecMax => format!("{}.max", arg(args, 0)),
+            Builtin::VecJoin => format!("{}.mkString({})", arg(args, 0), arg(args, 1)),
         }
     }
 }

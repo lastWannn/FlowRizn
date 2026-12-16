@@ -71,6 +71,27 @@ impl CodeGen for CSharp {
             Builtin::StringToReal => format!("Convert.ToDouble({})", arg(args, 0)),
             Builtin::BoolToString => format!("({}).ToString().ToLower()", arg(args, 0)),
             Builtin::Fixed => format!("((double)({})).ToString(\"F\" + ({}))", arg(args, 0), arg(args, 1)),
+            // <vector>
+            Builtin::PushBack => format!("{}.Add({})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("{v}[{v}.Count - 1]; {v}.RemoveAt({v}.Count - 1)", v=arg(args, 0)),
+            Builtin::VecInsert => format!("{}.Insert({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecErase => format!("{}.RemoveAt({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecClear => format!("{}.Clear()", arg(args, 0)),
+            Builtin::VecResize => format!("VecResize({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("{}.Count", arg(args, 0)),
+            Builtin::VecEmpty => format!("({}.Count == 0)", arg(args, 0)),
+            Builtin::VecFront => format!("{}[0]", arg(args, 0)),
+            Builtin::VecBack => format!("{v}[{v}.Count - 1]", v=arg(args, 0)),
+            Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("{}.Sort()", arg(args, 0)),
+            Builtin::VecReverse => format!("{}.Reverse()", arg(args, 0)),
+            Builtin::VecFind => format!("{}.IndexOf({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecContains => format!("{}.Contains({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSwap => format!("({v}[{i}], {v}[{j}]) = ({v}[{j}], {v}[{i}])", v=arg(args, 0), i=arg(args, 1), j=arg(args, 2)),
+            Builtin::VecSum => format!("{}.Sum()", arg(args, 0)),
+            Builtin::VecMin => format!("{}.Min()", arg(args, 0)),
+            Builtin::VecMax => format!("{}.Max()", arg(args, 0)),
+            Builtin::VecJoin => format!("string.Join({}, {})", arg(args, 1), arg(args, 0)),
         }
     }
 

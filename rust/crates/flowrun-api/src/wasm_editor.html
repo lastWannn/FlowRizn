@@ -2276,6 +2276,11 @@
             background: #ede9fe;
             color: #5b21b6;
         }
+        .flowrun-stdlib-hdr.is-vector {
+            background: #e0e7ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+        }
         .flowrun-stdlib-ret {
             font-size: 10px;
             font-weight: 600;
@@ -2751,7 +2756,7 @@
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
                 <button class="flowrun-btn-structs" title="Kelola Tipe Data Struct"><span class="material-icons">data_object</span></button>
-                <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
+                <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
                 <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
                 <button class="flowrun-btn-config" title="Pengaturan"><span class="material-icons">settings</span></button>
                 <button class="flowrun-btn-zoom-reset" title="Reset zoom"><span class="material-icons">zoom_out_map</span></button>
@@ -2919,7 +2924,7 @@
             languages,
             check_expr,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261216n';
+        } from './wasm/flowrun_wasm.js?v=20261216o';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -8049,7 +8054,7 @@
                 <div class="flowrun-stdlib-head">
                     <div>
                         <h3><span class="material-icons">functions</span> Pustaka Fungsi Bawaan (${items.length})</h3>
-                        <p class="flowrun-stdlib-sub">Mendukung fungsi ala C++ (&lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;numeric&gt;, &lt;string&gt;, &lt;iomanip&gt;) langsung di simulator &amp; codegen.</p>
+                        <p class="flowrun-stdlib-sub">Mendukung pustaka ala C++ (&lt;vector&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;numeric&gt;, &lt;string&gt;, &lt;iomanip&gt;) langsung di simulator &amp; codegen.</p>
                     </div>
                     <button class="flowrun-modal-close" title="Tutup"><span class="material-icons">close</span></button>
                 </div>
@@ -8069,6 +8074,7 @@
             const bodyEl = dlg.querySelector('.flowrun-stdlib-body');
 
             function hdrClass(h) {
+                if (h === '<vector>') return 'is-vector';
                 if (h === '<ctime>') return 'is-ctime';
                 if (h === '<algorithm>' || h === '<numeric>') return 'is-algo';
                 if (h === '<cmath>') return 'is-math';
@@ -8165,7 +8171,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216n');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216o');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

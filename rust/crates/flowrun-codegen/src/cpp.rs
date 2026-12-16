@@ -113,6 +113,68 @@ impl CodeGen for CPlusPlus {
                 arg(args, 0),
                 arg(args, 1)
             ),
+            // <vector>
+            Builtin::PushBack => format!("{}.push_back({})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("{}.pop_back()", arg(args, 0)),
+            Builtin::VecInsert => format!(
+                "{}.insert({}.begin() + {}, {})",
+                arg(args, 0),
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::VecErase => format!(
+                "{}.erase({}.begin() + {})",
+                arg(args, 0),
+                arg(args, 0),
+                arg(args, 1)
+            ),
+            Builtin::VecClear => format!("{}.clear()", arg(args, 0)),
+            Builtin::VecResize => format!("{}.resize({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("(int){}.size()", arg(args, 0)),
+            Builtin::VecEmpty => format!("{}.empty()", arg(args, 0)),
+            Builtin::VecFront => format!("{}.front()", arg(args, 0)),
+            Builtin::VecBack => format!("{}.back()", arg(args, 0)),
+            Builtin::VecAt => format!("{}.at({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("sort({}.begin(), {}.end())", arg(args, 0), arg(args, 0)),
+            Builtin::VecReverse => {
+                format!("reverse({}.begin(), {}.end())", arg(args, 0), arg(args, 0))
+            }
+            Builtin::VecFind => {
+                let v = arg(args, 0);
+                let x = arg(args, 1);
+                format!(
+                    "([&](){{ auto it = find({v}.begin(), {v}.end(), {x}); return it == {v}.end() ? -1 : (int)(it - {v}.begin()); }})()"
+                )
+            }
+            Builtin::VecContains => {
+                let v = arg(args, 0);
+                let x = arg(args, 1);
+                format!("(find({v}.begin(), {v}.end(), {x}) != {v}.end())")
+            }
+            Builtin::VecSwap => {
+                let v = arg(args, 0);
+                format!("swap({v}[{}], {v}[{}])", arg(args, 1), arg(args, 2))
+            }
+            Builtin::VecSum => {
+                let v = arg(args, 0);
+                format!("accumulate({v}.begin(), {v}.end(), 0)")
+            }
+            Builtin::VecMin => {
+                let v = arg(args, 0);
+                format!("(*min_element({v}.begin(), {v}.end()))")
+            }
+            Builtin::VecMax => {
+                let v = arg(args, 0);
+                format!("(*max_element({v}.begin(), {v}.end()))")
+            }
+            Builtin::VecJoin => {
+                let v = arg(args, 0);
+                let sep = arg(args, 1);
+                format!(
+                    "([&](){{ ostringstream os; for (size_t i = 0; i < {v}.size(); ++i) {{ if (i) os << {sep}; os << {v}[i]; }} return os.str(); }})()"
+                )
+            }
         }
     }
 }
@@ -124,6 +186,12 @@ impl Brace for CPlusPlus {
         g.add_line("#include <stdbool.h>");
         g.add_line("#include <cmath>");
         g.add_line("#include <iostream>");
+        let uses_vector = g
+            .program
+            .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS);
+        if uses_vector {
+            g.add_line("#include <vector>");
+        }
         if g.program.uses_any_builtin(&[
             Builtin::Clock,
             Builtin::ClocksPerSec,
@@ -142,10 +210,19 @@ impl Brace for CPlusPlus {
             Builtin::Clamp,
             Builtin::ToUpper,
             Builtin::ToLower,
+            Builtin::VecSort,
+            Builtin::VecReverse,
+            Builtin::VecFind,
+            Builtin::VecContains,
+            Builtin::VecMin,
+            Builtin::VecMax,
+            Builtin::VecSwap,
         ]) {
             g.add_line("#include <algorithm>");
         }
-        if g.program.uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm]) {
+        if g.program
+            .uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm, Builtin::VecSum])
+        {
             g.add_line("#include <numeric>");
         }
         if g.program
@@ -158,7 +235,8 @@ impl Brace for CPlusPlus {
                 .iter()
                 .any(|f| f.tpe == ExpressionType::String)
         });
-        if struct_has_string
+        if uses_vector
+            || struct_has_string
             || g.program.uses_any_builtin(&[
             Builtin::Substring,
             Builtin::IndexOf,
@@ -171,11 +249,14 @@ impl Brace for CPlusPlus {
             Builtin::RealToString,
             Builtin::StringToReal,
             Builtin::Fixed,
+            Builtin::VecJoin,
         ]) {
             g.add_line("#include <string>");
         }
         if g.program.uses_builtin(Builtin::Fixed) {
             g.add_line("#include <iomanip>");
+            g.add_line("#include <sstream>");
+        } else if g.program.uses_builtin(Builtin::VecJoin) {
             g.add_line("#include <sstream>");
         }
         Ok(())
@@ -213,11 +294,31 @@ impl Brace for CPlusPlus {
         vec!["return 0;".to_string()]
     }
 
-    fn function_header(&self, _g: &Gen<'_>, f: &Function) -> String {
+    fn function_header(&self, g: &Gen<'_>, f: &Function) -> String {
+        use crate::ProgramExt;
+        let uses_vec = g
+            .program
+            .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS);
         let params = f
             .parameters
             .iter()
-            .map(|p| format!("{} {}", gen_type_named(p.tpe, p.struct_name.as_deref()), p.name))
+            .map(|p| {
+                let ty = if uses_vec && p.tpe.is_array() {
+                    match p.tpe {
+                        ExpressionType::IntegerArray => "vector<int>&".to_string(),
+                        ExpressionType::RealArray => "vector<double>&".to_string(),
+                        ExpressionType::StringArray => "vector<string>&".to_string(),
+                        ExpressionType::BooleanArray => "vector<bool>&".to_string(),
+                        ExpressionType::StructArray => {
+                            format!("vector<{}>&", p.struct_name.as_deref().unwrap_or("Struct"))
+                        }
+                        other => gen_type_named(other, p.struct_name.as_deref()),
+                    }
+                } else {
+                    gen_type_named(p.tpe, p.struct_name.as_deref())
+                };
+                format!("{ty} {}", p.name)
+            })
             .collect::<Vec<_>>()
             .join(", ");
         format!(
@@ -302,6 +403,56 @@ impl Brace for CPlusPlus {
         } else {
             self.parse_gen_expr(g, len2)?
         };
+
+        let uses_vec = {
+            use crate::ProgramExt;
+            g.program
+                .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
+        };
+        if uses_vec {
+            let is_zero = d1.trim().is_empty() || d1.trim() == "0";
+            match tpe {
+                ExpressionType::IntegerArray => {
+                    return Ok(if is_zero {
+                        format!("vector<int> {name};")
+                    } else {
+                        format!("vector<int> {name}({d1}, 0);")
+                    });
+                }
+                ExpressionType::RealArray => {
+                    return Ok(if is_zero {
+                        format!("vector<double> {name};")
+                    } else {
+                        format!("vector<double> {name}({d1}, 0.0);")
+                    });
+                }
+                ExpressionType::StringArray => {
+                    return Ok(if is_zero {
+                        format!("vector<string> {name};")
+                    } else {
+                        format!("vector<string> {name}({d1}, \"\");")
+                    });
+                }
+                ExpressionType::BooleanArray => {
+                    return Ok(if is_zero {
+                        format!("vector<bool> {name};")
+                    } else {
+                        format!("vector<bool> {name}({d1}, false);")
+                    });
+                }
+                ExpressionType::StructArray => {
+                    let sname = g
+                        .var_struct_name(name)
+                        .unwrap_or_else(|| "Struct".to_string());
+                    return Ok(if is_zero {
+                        format!("vector<{sname}> {name};")
+                    } else {
+                        format!("vector<{sname}> {name}({d1});")
+                    });
+                }
+                _ => {}
+            }
+        }
 
         let init = |g: &mut Gen<'_>, d: &str| self.parse_gen_expr(g, init_value.unwrap_or(d));
         Ok(match tpe {

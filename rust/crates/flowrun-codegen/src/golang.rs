@@ -78,6 +78,27 @@ impl CodeGen for Golang {
             Builtin::StringToReal => format!("parseFloat({})", arg(args, 0)),
             Builtin::BoolToString => format!("strconv.FormatBool({})", arg(args, 0)),
             Builtin::Fixed => format!("fmt.Sprintf(\"%.*f\", {}, float64({}))", arg(args, 1), arg(args, 0)),
+            // <vector>
+            Builtin::PushBack => format!("{v} = append({v}, {x})", v=arg(args, 0), x=arg(args, 1)),
+            Builtin::PopBack => format!("{v} = {v}[:len({v})-1]", v=arg(args, 0)),
+            Builtin::VecInsert => format!("{v} = slices.Insert({v}, {i}, {x})", v=arg(args, 0), i=arg(args, 1), x=arg(args, 2)),
+            Builtin::VecErase => format!("{v} = slices.Delete({v}, {i}, {i}+1)", v=arg(args, 0), i=arg(args, 1)),
+            Builtin::VecClear => format!("{v} = {v}[:0]", v=arg(args, 0)),
+            Builtin::VecResize => format!("vecResize(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("len({})", arg(args, 0)),
+            Builtin::VecEmpty => format!("(len({}) == 0)", arg(args, 0)),
+            Builtin::VecFront => format!("{}[0]", arg(args, 0)),
+            Builtin::VecBack => format!("{v}[len({v})-1]", v=arg(args, 0)),
+            Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("slices.Sort({})", arg(args, 0)),
+            Builtin::VecReverse => format!("slices.Reverse({})", arg(args, 0)),
+            Builtin::VecFind => format!("slices.Index({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecContains => format!("slices.Contains({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSwap => format!("{v}[{i}], {v}[{j}] = {v}[{j}], {v}[{i}]", v=arg(args, 0), i=arg(args, 1), j=arg(args, 2)),
+            Builtin::VecSum => format!("vecSum({})", arg(args, 0)),
+            Builtin::VecMin => format!("slices.Min({})", arg(args, 0)),
+            Builtin::VecMax => format!("slices.Max({})", arg(args, 0)),
+            Builtin::VecJoin => format!("vecJoin({}, {})", arg(args, 0), arg(args, 1)),
         }
     }
 }
@@ -223,6 +244,27 @@ impl Brace for Golang {
                     self.parse_gen_expr(g, len1)?
                 };
                 Ok(format!("make([]{sname}, {d1})"))
+            }
+            other if {
+                use crate::ProgramExt;
+                other.is_array()
+                    && g.program
+                        .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
+            } =>
+            {
+                let d1 = if len1.trim().is_empty() {
+                    "0".to_string()
+                } else {
+                    self.parse_gen_expr(g, len1)?
+                };
+                let elem = match other {
+                    ExpressionType::IntegerArray => "int",
+                    ExpressionType::RealArray => "float64",
+                    ExpressionType::StringArray => "string",
+                    ExpressionType::BooleanArray => "bool",
+                    _ => "any",
+                };
+                Ok(format!("make([]{elem}, {d1})"))
             }
             _ => Err("No default value for array or matrix".to_string()),
         }

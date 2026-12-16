@@ -108,6 +108,27 @@ impl CodeGen for Javascript {
             Builtin::StringToReal => format!("parseFloat({})", a(0)),
             Builtin::BoolToString => format!("String({})", a(0)),
             Builtin::Fixed => format!("Number({}).toFixed({})", a(0), a(1)),
+            // <vector>
+            Builtin::PushBack => format!("{}.push({})", a(0), a(1)),
+            Builtin::PopBack => format!("{}.pop()", a(0)),
+            Builtin::VecInsert => format!("{}.splice({}, 0, {})", a(0), a(1), a(2)),
+            Builtin::VecErase => format!("{}.splice({}, 1)[0]", a(0), a(1)),
+            Builtin::VecClear => format!("({}.length = 0)", a(0)),
+            Builtin::VecResize => format!("({}.length = {})", a(0), a(1)),
+            Builtin::VecSize => format!("{}.length", a(0)),
+            Builtin::VecEmpty => format!("({}.length === 0)", a(0)),
+            Builtin::VecFront => format!("{}[0]", a(0)),
+            Builtin::VecBack => format!("{v}[{v}.length - 1]", v=a(0)),
+            Builtin::VecAt => format!("{}[{}]", a(0), a(1)),
+            Builtin::VecSort => format!("{}.sort((a, b) => a - b)", a(0)),
+            Builtin::VecReverse => format!("{}.reverse()", a(0)),
+            Builtin::VecFind => format!("{}.indexOf({})", a(0), a(1)),
+            Builtin::VecContains => format!("{}.includes({})", a(0), a(1)),
+            Builtin::VecSwap => format!("[{v}[{i}], {v}[{j}]] = [{v}[{j}], {v}[{i}]]", v=a(0), i=a(1), j=a(2)),
+            Builtin::VecSum => format!("{}.reduce((a, b) => a + b, 0)", a(0)),
+            Builtin::VecMin => format!("Math.min(...{})", a(0)),
+            Builtin::VecMax => format!("Math.max(...{})", a(0)),
+            Builtin::VecJoin => format!("{}.join({})", a(0), a(1)),
         }
     }
 }

@@ -90,6 +90,27 @@ impl CodeGen for Ruby {
             Builtin::StringToReal => format!("({}).to_f", arg(args, 0)),
             Builtin::BoolToString => format!("({}).to_s", arg(args, 0)),
             Builtin::Fixed => format!("format(\"%.*f\", {}, {})", arg(args, 1), arg(args, 0)),
+            // <vector>
+            Builtin::PushBack => format!("{}.push({})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("{}.pop", arg(args, 0)),
+            Builtin::VecInsert => format!("{}.insert({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecErase => format!("{}.delete_at({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecClear => format!("{}.clear", arg(args, 0)),
+            Builtin::VecResize => format!("vec_resize({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("{}.length", arg(args, 0)),
+            Builtin::VecEmpty => format!("{}.empty?", arg(args, 0)),
+            Builtin::VecFront => format!("{}.first", arg(args, 0)),
+            Builtin::VecBack => format!("{}.last", arg(args, 0)),
+            Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("{}.sort!", arg(args, 0)),
+            Builtin::VecReverse => format!("{}.reverse!", arg(args, 0)),
+            Builtin::VecFind => format!("({}.index({}) || -1)", arg(args, 0), arg(args, 1)),
+            Builtin::VecContains => format!("{}.include?({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSwap => format!("{v}[{i}], {v}[{j}] = {v}[{j}], {v}[{i}]", v=arg(args, 0), i=arg(args, 1), j=arg(args, 2)),
+            Builtin::VecSum => format!("{}.sum", arg(args, 0)),
+            Builtin::VecMin => format!("{}.min", arg(args, 0)),
+            Builtin::VecMax => format!("{}.max", arg(args, 0)),
+            Builtin::VecJoin => format!("{}.join({})", arg(args, 0), arg(args, 1)),
         }
     }
 }

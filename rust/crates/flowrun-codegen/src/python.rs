@@ -151,6 +151,27 @@ impl CodeGen for Python {
             Builtin::StringToReal => format!("float({})", a(0)),
             Builtin::BoolToString => format!("str({}).lower()", a(0)),
             Builtin::Fixed => format!("f\"{{{}:.{{{}}}f}}\"", a(0), a(1)),
+            // <vector>
+            Builtin::PushBack => format!("{}.append({})", a(0), a(1)),
+            Builtin::PopBack => format!("{}.pop()", a(0)),
+            Builtin::VecInsert => format!("{}.insert({}, {})", a(0), a(1), a(2)),
+            Builtin::VecErase => format!("{}.pop({})", a(0), a(1)),
+            Builtin::VecClear => format!("{}.clear()", a(0)),
+            Builtin::VecResize => format!("{v}[:] = ({v} + [0] * max(0, ({n}) - len({v})))[:({n})]", v=a(0), n=a(1)),
+            Builtin::VecSize => format!("len({})", a(0)),
+            Builtin::VecEmpty => format!("(len({}) == 0)", a(0)),
+            Builtin::VecFront => format!("{}[0]", a(0)),
+            Builtin::VecBack => format!("{}[-1]", a(0)),
+            Builtin::VecAt => format!("{}[{}]", a(0), a(1)),
+            Builtin::VecSort => format!("{}.sort()", a(0)),
+            Builtin::VecReverse => format!("{}.reverse()", a(0)),
+            Builtin::VecFind => format!("({v}.index({x}) if {x} in {v} else -1)", v=a(0), x=a(1)),
+            Builtin::VecContains => format!("({} in {})", a(1), a(0)),
+            Builtin::VecSwap => format!("{v}[{i}], {v}[{j}] = {v}[{j}], {v}[{i}]", v=a(0), i=a(1), j=a(2)),
+            Builtin::VecSum => format!("sum({})", a(0)),
+            Builtin::VecMin => format!("min({})", a(0)),
+            Builtin::VecMax => format!("max({})", a(0)),
+            Builtin::VecJoin => format!("{}.join(map(str, {}))", a(1), a(0)),
         }
     }
 }

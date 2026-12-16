@@ -99,6 +99,27 @@ impl CodeGen for C {
             Builtin::StringToReal => format!("atof({})", arg(args, 0)),
             Builtin::BoolToString => format!("(({}) ? \"true\" : \"false\")", arg(args, 0)),
             Builtin::Fixed => format!("fixed({}, {})", arg(args, 0), arg(args, 1)),
+            // <vector>
+            Builtin::PushBack => format!("vec_push_back(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("vec_pop_back(&{})", arg(args, 0)),
+            Builtin::VecInsert => format!("vec_insert(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecErase => format!("vec_erase(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecClear => format!("vec_clear(&{})", arg(args, 0)),
+            Builtin::VecResize => format!("vec_resize(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("vec_size(&{})", arg(args, 0)),
+            Builtin::VecEmpty => format!("vec_empty(&{})", arg(args, 0)),
+            Builtin::VecFront => format!("{}[0]", arg(args, 0)),
+            Builtin::VecBack => format!("vec_back(&{})", arg(args, 0)),
+            Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("vec_sort(&{})", arg(args, 0)),
+            Builtin::VecReverse => format!("vec_reverse(&{})", arg(args, 0)),
+            Builtin::VecFind => format!("vec_find(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecContains => format!("(vec_find(&{}, {}) >= 0)", arg(args, 0), arg(args, 1)),
+            Builtin::VecSwap => format!("vec_swap(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSum => format!("vec_sum(&{})", arg(args, 0)),
+            Builtin::VecMin => format!("vec_min(&{})", arg(args, 0)),
+            Builtin::VecMax => format!("vec_max(&{})", arg(args, 0)),
+            Builtin::VecJoin => format!("vec_join(&{}, {})", arg(args, 0), arg(args, 1)),
         }
     }
 }

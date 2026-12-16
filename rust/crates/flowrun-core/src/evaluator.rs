@@ -1297,6 +1297,346 @@ pub fn call_builtin(
             }
             Ok(Value::String(format!("{:.*}", digits as usize, num)))
         }
+        // --- <vector> — dynamic array operations (in-place via Rc<RefCell<Vec<...>>>) ---
+        Builtin::PushBack => {
+            let elem = &args[1];
+            match &args[0] {
+                Value::IntegerArray(v) => {
+                    let Value::Integer(x) = *elem else {
+                        return Err(eval_error(node_id, format!("pushBack: expected Integer, got '{}'", elem.value_and_type_string())));
+                    };
+                    let mut b = v.borrow_mut();
+                    b.push(x);
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::RealArray(v) => {
+                    let x = match *elem {
+                        Value::Real(r) => r,
+                        Value::Integer(i) => i as f64,
+                        _ => return Err(eval_error(node_id, format!("pushBack: expected Real/Integer, got '{}'", elem.value_and_type_string()))),
+                    };
+                    let mut b = v.borrow_mut();
+                    b.push(x);
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::StringArray(v) => {
+                    let Value::String(s) = elem else {
+                        return Err(eval_error(node_id, format!("pushBack: expected String, got '{}'", elem.value_and_type_string())));
+                    };
+                    let mut b = v.borrow_mut();
+                    b.push(s.clone());
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::BooleanArray(v) => {
+                    let Value::Boolean(x) = *elem else {
+                        return Err(eval_error(node_id, format!("pushBack: expected Boolean, got '{}'", elem.value_and_type_string())));
+                    };
+                    let mut b = v.borrow_mut();
+                    b.push(x);
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::StructArray { type_name, items } => {
+                    let Value::Struct(sv) = elem else {
+                        return Err(eval_error(node_id, format!("pushBack: expected Struct '{type_name}', got '{}'", elem.value_and_type_string())));
+                    };
+                    if sv.borrow().type_name != *type_name {
+                        return Err(eval_error(node_id, format!("pushBack: expected Struct '{type_name}', got '{}'", sv.borrow().type_name)));
+                    }
+                    let mut b = items.borrow_mut();
+                    b.push(std::rc::Rc::new(std::cell::RefCell::new(sv.borrow().deep_clone())));
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                other => Err(eval_error(node_id, format!("pushBack: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            }
+        }
+        Builtin::PopBack => match &args[0] {
+            Value::IntegerArray(v) => v.borrow_mut().pop().map(Value::Integer).ok_or_else(|| eval_error(node_id, "popBack: vector is empty")),
+            Value::RealArray(v) => v.borrow_mut().pop().map(Value::Real).ok_or_else(|| eval_error(node_id, "popBack: vector is empty")),
+            Value::StringArray(v) => v.borrow_mut().pop().map(Value::String).ok_or_else(|| eval_error(node_id, "popBack: vector is empty")),
+            Value::BooleanArray(v) => v.borrow_mut().pop().map(Value::Boolean).ok_or_else(|| eval_error(node_id, "popBack: vector is empty")),
+            Value::StructArray { items, .. } => items.borrow_mut().pop().map(Value::Struct).ok_or_else(|| eval_error(node_id, "popBack: vector is empty")),
+            other => Err(eval_error(node_id, format!("popBack: argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecInsert => {
+            let Value::Integer(idx) = args[1] else {
+                return Err(eval_error(node_id, format!("vecInsert: index must be Integer, got '{}'", args[1].value_and_type_string())));
+            };
+            let elem = &args[2];
+            let check_idx = |len: usize| -> Result<usize, FlowRunError> {
+                if idx < 0 || (idx as usize) > len {
+                    Err(eval_error(node_id, format!("vecInsert: index {idx} out of bounds (0..={len})")))
+                } else {
+                    Ok(idx as usize)
+                }
+            };
+            match &args[0] {
+                Value::IntegerArray(v) => {
+                    let Value::Integer(x) = *elem else {
+                        return Err(eval_error(node_id, format!("vecInsert: expected Integer, got '{}'", elem.value_and_type_string())));
+                    };
+                    let mut b = v.borrow_mut();
+                    let pos = check_idx(b.len())?;
+                    b.insert(pos, x);
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::RealArray(v) => {
+                    let x = match *elem {
+                        Value::Real(r) => r,
+                        Value::Integer(i) => i as f64,
+                        _ => return Err(eval_error(node_id, format!("vecInsert: expected Real/Integer, got '{}'", elem.value_and_type_string()))),
+                    };
+                    let mut b = v.borrow_mut();
+                    let pos = check_idx(b.len())?;
+                    b.insert(pos, x);
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::StringArray(v) => {
+                    let Value::String(s) = elem else {
+                        return Err(eval_error(node_id, format!("vecInsert: expected String, got '{}'", elem.value_and_type_string())));
+                    };
+                    let mut b = v.borrow_mut();
+                    let pos = check_idx(b.len())?;
+                    b.insert(pos, s.clone());
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::BooleanArray(v) => {
+                    let Value::Boolean(x) = *elem else {
+                        return Err(eval_error(node_id, format!("vecInsert: expected Boolean, got '{}'", elem.value_and_type_string())));
+                    };
+                    let mut b = v.borrow_mut();
+                    let pos = check_idx(b.len())?;
+                    b.insert(pos, x);
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                Value::StructArray { type_name, items } => {
+                    let Value::Struct(sv) = elem else {
+                        return Err(eval_error(node_id, format!("vecInsert: expected Struct '{type_name}', got '{}'", elem.value_and_type_string())));
+                    };
+                    if sv.borrow().type_name != *type_name {
+                        return Err(eval_error(node_id, format!("vecInsert: expected Struct '{type_name}', got '{}'", sv.borrow().type_name)));
+                    }
+                    let mut b = items.borrow_mut();
+                    let pos = check_idx(b.len())?;
+                    b.insert(pos, std::rc::Rc::new(std::cell::RefCell::new(sv.borrow().deep_clone())));
+                    Ok(Value::Integer(b.len() as i32))
+                }
+                other => Err(eval_error(node_id, format!("vecInsert: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            }
+        }
+        Builtin::VecErase => {
+            let Value::Integer(idx) = args[1] else {
+                return Err(eval_error(node_id, format!("vecErase: index must be Integer, got '{}'", args[1].value_and_type_string())));
+            };
+            let check_idx = |len: usize| -> Result<usize, FlowRunError> {
+                if idx < 0 || (idx as usize) >= len {
+                    Err(eval_error(node_id, format!("vecErase: index {idx} out of bounds (0..{len})")))
+                } else {
+                    Ok(idx as usize)
+                }
+            };
+            match &args[0] {
+                Value::IntegerArray(v) => { let mut b = v.borrow_mut(); let p = check_idx(b.len())?; Ok(Value::Integer(b.remove(p))) }
+                Value::RealArray(v) => { let mut b = v.borrow_mut(); let p = check_idx(b.len())?; Ok(Value::Real(b.remove(p))) }
+                Value::StringArray(v) => { let mut b = v.borrow_mut(); let p = check_idx(b.len())?; Ok(Value::String(b.remove(p))) }
+                Value::BooleanArray(v) => { let mut b = v.borrow_mut(); let p = check_idx(b.len())?; Ok(Value::Boolean(b.remove(p))) }
+                Value::StructArray { items, .. } => { let mut b = items.borrow_mut(); let p = check_idx(b.len())?; Ok(Value::Struct(b.remove(p))) }
+                other => Err(eval_error(node_id, format!("vecErase: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            }
+        }
+        Builtin::VecClear => {
+            match &args[0] {
+                Value::IntegerArray(v) => v.borrow_mut().clear(),
+                Value::RealArray(v) => v.borrow_mut().clear(),
+                Value::StringArray(v) => v.borrow_mut().clear(),
+                Value::BooleanArray(v) => v.borrow_mut().clear(),
+                Value::StructArray { items, .. } => items.borrow_mut().clear(),
+                other => return Err(eval_error(node_id, format!("vecClear: argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            }
+            Ok(Value::Integer(0))
+        }
+        Builtin::VecResize => {
+            let Value::Integer(n) = args[1] else {
+                return Err(eval_error(node_id, format!("vecResize: size must be Integer, got '{}'", args[1].value_and_type_string())));
+            };
+            if n < 0 {
+                return Err(eval_error(node_id, format!("vecResize: size cannot be negative ({n})")));
+            }
+            let target = n as usize;
+            match &args[0] {
+                Value::IntegerArray(v) => v.borrow_mut().resize(target, 0),
+                Value::RealArray(v) => v.borrow_mut().resize(target, 0.0),
+                Value::StringArray(v) => v.borrow_mut().resize(target, String::new()),
+                Value::BooleanArray(v) => v.borrow_mut().resize(target, false),
+                Value::StructArray { type_name, items } => {
+                    let mut b = items.borrow_mut();
+                    if target <= b.len() {
+                        b.truncate(target);
+                    } else if let Some(template) = b.first().cloned() {
+                        while b.len() < target {
+                            b.push(std::rc::Rc::new(std::cell::RefCell::new(template.borrow().deep_clone())));
+                        }
+                    } else {
+                        return Err(eval_error(
+                            node_id,
+                            format!("vecResize: cannot grow empty Struct '{type_name}' vector without template; use pushBack()"),
+                        ));
+                    }
+                }
+                other => return Err(eval_error(node_id, format!("vecResize: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            }
+            Ok(Value::Integer(n))
+        }
+        Builtin::VecSize => match &args[0] {
+            Value::IntegerArray(v) => Ok(Value::Integer(v.borrow().len() as i32)),
+            Value::RealArray(v) => Ok(Value::Integer(v.borrow().len() as i32)),
+            Value::StringArray(v) => Ok(Value::Integer(v.borrow().len() as i32)),
+            Value::BooleanArray(v) => Ok(Value::Integer(v.borrow().len() as i32)),
+            Value::StructArray { items, .. } => Ok(Value::Integer(items.borrow().len() as i32)),
+            other => Err(eval_error(node_id, format!("vecSize: argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecEmpty => match &args[0] {
+            Value::IntegerArray(v) => Ok(Value::Boolean(v.borrow().is_empty())),
+            Value::RealArray(v) => Ok(Value::Boolean(v.borrow().is_empty())),
+            Value::StringArray(v) => Ok(Value::Boolean(v.borrow().is_empty())),
+            Value::BooleanArray(v) => Ok(Value::Boolean(v.borrow().is_empty())),
+            Value::StructArray { items, .. } => Ok(Value::Boolean(items.borrow().is_empty())),
+            other => Err(eval_error(node_id, format!("vecEmpty: argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecFront => match &args[0] {
+            Value::IntegerArray(v) => v.borrow().first().copied().map(Value::Integer).ok_or_else(|| eval_error(node_id, "vecFront: vector is empty")),
+            Value::RealArray(v) => v.borrow().first().copied().map(Value::Real).ok_or_else(|| eval_error(node_id, "vecFront: vector is empty")),
+            Value::StringArray(v) => v.borrow().first().cloned().map(Value::String).ok_or_else(|| eval_error(node_id, "vecFront: vector is empty")),
+            Value::BooleanArray(v) => v.borrow().first().copied().map(Value::Boolean).ok_or_else(|| eval_error(node_id, "vecFront: vector is empty")),
+            Value::StructArray { items, .. } => items.borrow().first().cloned().map(Value::Struct).ok_or_else(|| eval_error(node_id, "vecFront: vector is empty")),
+            other => Err(eval_error(node_id, format!("vecFront: argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecBack => match &args[0] {
+            Value::IntegerArray(v) => v.borrow().last().copied().map(Value::Integer).ok_or_else(|| eval_error(node_id, "vecBack: vector is empty")),
+            Value::RealArray(v) => v.borrow().last().copied().map(Value::Real).ok_or_else(|| eval_error(node_id, "vecBack: vector is empty")),
+            Value::StringArray(v) => v.borrow().last().cloned().map(Value::String).ok_or_else(|| eval_error(node_id, "vecBack: vector is empty")),
+            Value::BooleanArray(v) => v.borrow().last().copied().map(Value::Boolean).ok_or_else(|| eval_error(node_id, "vecBack: vector is empty")),
+            Value::StructArray { items, .. } => items.borrow().last().cloned().map(Value::Struct).ok_or_else(|| eval_error(node_id, "vecBack: vector is empty")),
+            other => Err(eval_error(node_id, format!("vecBack: argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecAt => {
+            let Value::Integer(idx) = args[1] else {
+                return Err(eval_error(node_id, format!("vecAt: index must be Integer, got '{}'", args[1].value_and_type_string())));
+            };
+            let check = |len: usize| -> Result<usize, FlowRunError> {
+                if idx < 0 || (idx as usize) >= len {
+                    Err(eval_error(node_id, format!("vecAt: index {idx} out of bounds (0..{len})")))
+                } else {
+                    Ok(idx as usize)
+                }
+            };
+            match &args[0] {
+                Value::IntegerArray(v) => { let b = v.borrow(); let i = check(b.len())?; Ok(Value::Integer(b[i])) }
+                Value::RealArray(v) => { let b = v.borrow(); let i = check(b.len())?; Ok(Value::Real(b[i])) }
+                Value::StringArray(v) => { let b = v.borrow(); let i = check(b.len())?; Ok(Value::String(b[i].clone())) }
+                Value::BooleanArray(v) => { let b = v.borrow(); let i = check(b.len())?; Ok(Value::Boolean(b[i])) }
+                Value::StructArray { items, .. } => { let b = items.borrow(); let i = check(b.len())?; Ok(Value::Struct(b[i].clone())) }
+                other => Err(eval_error(node_id, format!("vecAt: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            }
+        }
+        Builtin::VecSort => match &args[0] {
+            Value::IntegerArray(v) => { let mut b = v.borrow_mut(); b.sort(); Ok(Value::Integer(b.len() as i32)) }
+            Value::RealArray(v) => { let mut b = v.borrow_mut(); b.sort_by(|a, c| a.total_cmp(c)); Ok(Value::Integer(b.len() as i32)) }
+            Value::StringArray(v) => { let mut b = v.borrow_mut(); b.sort(); Ok(Value::Integer(b.len() as i32)) }
+            Value::BooleanArray(v) => { let mut b = v.borrow_mut(); b.sort(); Ok(Value::Integer(b.len() as i32)) }
+            other => Err(eval_error(node_id, format!("vecSort: unsupported type '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecReverse => match &args[0] {
+            Value::IntegerArray(v) => { let mut b = v.borrow_mut(); b.reverse(); Ok(Value::Integer(b.len() as i32)) }
+            Value::RealArray(v) => { let mut b = v.borrow_mut(); b.reverse(); Ok(Value::Integer(b.len() as i32)) }
+            Value::StringArray(v) => { let mut b = v.borrow_mut(); b.reverse(); Ok(Value::Integer(b.len() as i32)) }
+            Value::BooleanArray(v) => { let mut b = v.borrow_mut(); b.reverse(); Ok(Value::Integer(b.len() as i32)) }
+            Value::StructArray { items, .. } => { let mut b = items.borrow_mut(); b.reverse(); Ok(Value::Integer(b.len() as i32)) }
+            other => Err(eval_error(node_id, format!("vecReverse: argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecFind | Builtin::VecContains => {
+            let needle = &args[1];
+            let found: Option<usize> = match &args[0] {
+                Value::IntegerArray(v) => match *needle {
+                    Value::Integer(x) => v.borrow().iter().position(|&e| e == x),
+                    _ => None,
+                },
+                Value::RealArray(v) => match *needle {
+                    Value::Real(x) => v.borrow().iter().position(|&e| (e - x).abs() < 1e-12),
+                    Value::Integer(x) => v.borrow().iter().position(|&e| (e - (x as f64)).abs() < 1e-12),
+                    _ => None,
+                },
+                Value::StringArray(v) => match needle {
+                    Value::String(s) => v.borrow().iter().position(|e| e == s),
+                    _ => None,
+                },
+                Value::BooleanArray(v) => match *needle {
+                    Value::Boolean(x) => v.borrow().iter().position(|&e| e == x),
+                    _ => None,
+                },
+                other => {
+                    return Err(eval_error(
+                        node_id,
+                        format!("{name}: unsupported array/vector '{}'", other.value_and_type_string()),
+                    ))
+                }
+            };
+            if builtin == Builtin::VecContains {
+                Ok(Value::Boolean(found.is_some()))
+            } else {
+                Ok(Value::Integer(found.map(|i| i as i32).unwrap_or(-1)))
+            }
+        }
+        Builtin::VecSwap => {
+            let (Value::Integer(i), Value::Integer(j)) = (&args[1], &args[2]) else {
+                return Err(eval_error(node_id, "vecSwap: indices must be Integer"));
+            };
+            let check = |len: usize| -> Result<(usize, usize), FlowRunError> {
+                if *i < 0 || (*i as usize) >= len || *j < 0 || (*j as usize) >= len {
+                    Err(eval_error(node_id, format!("vecSwap: index ({i}, {j}) out of bounds (0..{len})")))
+                } else {
+                    Ok((*i as usize, *j as usize))
+                }
+            };
+            match &args[0] {
+                Value::IntegerArray(v) => { let mut b = v.borrow_mut(); let (a, c) = check(b.len())?; b.swap(a, c); Ok(Value::Integer(b.len() as i32)) }
+                Value::RealArray(v) => { let mut b = v.borrow_mut(); let (a, c) = check(b.len())?; b.swap(a, c); Ok(Value::Integer(b.len() as i32)) }
+                Value::StringArray(v) => { let mut b = v.borrow_mut(); let (a, c) = check(b.len())?; b.swap(a, c); Ok(Value::Integer(b.len() as i32)) }
+                Value::BooleanArray(v) => { let mut b = v.borrow_mut(); let (a, c) = check(b.len())?; b.swap(a, c); Ok(Value::Integer(b.len() as i32)) }
+                Value::StructArray { items, .. } => { let mut b = items.borrow_mut(); let (a, c) = check(b.len())?; b.swap(a, c); Ok(Value::Integer(b.len() as i32)) }
+                other => Err(eval_error(node_id, format!("vecSwap: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            }
+        }
+        Builtin::VecSum => match &args[0] {
+            Value::IntegerArray(v) => Ok(Value::Integer(v.borrow().iter().copied().fold(0i32, i32::wrapping_add))),
+            Value::RealArray(v) => Ok(Value::Real(v.borrow().iter().copied().sum())),
+            other => Err(eval_error(node_id, format!("vecSum: expected numeric vector, got '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecMin => match &args[0] {
+            Value::IntegerArray(v) => v.borrow().iter().copied().min().map(Value::Integer).ok_or_else(|| eval_error(node_id, "vecMin: vector is empty")),
+            Value::RealArray(v) => v.borrow().iter().copied().min_by(|a, b| a.total_cmp(b)).map(Value::Real).ok_or_else(|| eval_error(node_id, "vecMin: vector is empty")),
+            Value::StringArray(v) => v.borrow().iter().min().cloned().map(Value::String).ok_or_else(|| eval_error(node_id, "vecMin: vector is empty")),
+            other => Err(eval_error(node_id, format!("vecMin: unsupported type '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecMax => match &args[0] {
+            Value::IntegerArray(v) => v.borrow().iter().copied().max().map(Value::Integer).ok_or_else(|| eval_error(node_id, "vecMax: vector is empty")),
+            Value::RealArray(v) => v.borrow().iter().copied().max_by(|a, b| a.total_cmp(b)).map(Value::Real).ok_or_else(|| eval_error(node_id, "vecMax: vector is empty")),
+            Value::StringArray(v) => v.borrow().iter().max().cloned().map(Value::String).ok_or_else(|| eval_error(node_id, "vecMax: vector is empty")),
+            other => Err(eval_error(node_id, format!("vecMax: unsupported type '{}'", other.value_and_type_string()))),
+        },
+        Builtin::VecJoin => {
+            let Value::String(sep) = &args[1] else {
+                return Err(eval_error(node_id, format!("vecJoin: separator must be String, got '{}'", args[1].value_and_type_string())));
+            };
+            let joined = match &args[0] {
+                Value::IntegerArray(v) => v.borrow().iter().map(|x| x.to_string()).collect::<Vec<_>>().join(sep),
+                Value::RealArray(v) => v.borrow().iter().map(|x| x.to_string()).collect::<Vec<_>>().join(sep),
+                Value::StringArray(v) => v.borrow().join(sep),
+                Value::BooleanArray(v) => v.borrow().iter().map(|x| x.to_string()).collect::<Vec<_>>().join(sep),
+                Value::StructArray { items, .. } => items.borrow().iter().map(|sv| Value::Struct(sv.clone()).value_string()).collect::<Vec<_>>().join(sep),
+                other => return Err(eval_error(node_id, format!("vecJoin: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
+            };
+            Ok(Value::String(joined))
+        }
     }
 }
 

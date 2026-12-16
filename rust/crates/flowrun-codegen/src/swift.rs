@@ -74,6 +74,27 @@ impl CodeGen for Swift {
             Builtin::StringToReal => format!("(Double({}) ?? 0.0)", arg(args, 0)),
             Builtin::BoolToString => format!("String({})", arg(args, 0)),
             Builtin::Fixed => format!("String(format: \"%.*f\", {}, Double({}))", arg(args, 1), arg(args, 0)),
+            // <vector>
+            Builtin::PushBack => format!("{}.append({})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("{}.removeLast()", arg(args, 0)),
+            Builtin::VecInsert => format!("{}.insert({}, at: {})", arg(args, 0), arg(args, 2), arg(args, 1)),
+            Builtin::VecErase => format!("{}.remove(at: {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecClear => format!("{}.removeAll()", arg(args, 0)),
+            Builtin::VecResize => format!("vecResize(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("{}.count", arg(args, 0)),
+            Builtin::VecEmpty => format!("{}.isEmpty", arg(args, 0)),
+            Builtin::VecFront => format!("{}.first!", arg(args, 0)),
+            Builtin::VecBack => format!("{}.last!", arg(args, 0)),
+            Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("{}.sort()", arg(args, 0)),
+            Builtin::VecReverse => format!("{}.reverse()", arg(args, 0)),
+            Builtin::VecFind => format!("({}.firstIndex(of: {}) ?? -1)", arg(args, 0), arg(args, 1)),
+            Builtin::VecContains => format!("{}.contains({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSwap => format!("{}.swapAt({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSum => format!("{}.reduce(0, +)", arg(args, 0)),
+            Builtin::VecMin => format!("{}.min()!", arg(args, 0)),
+            Builtin::VecMax => format!("{}.max()!", arg(args, 0)),
+            Builtin::VecJoin => format!("{}.map {{ String(describing: $0) }}.joined(separator: {})", arg(args, 0), arg(args, 1)),
         }
     }
 

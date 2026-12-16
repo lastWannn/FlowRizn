@@ -93,6 +93,27 @@ impl CodeGen for Php {
             Builtin::StringToReal => format!("floatval({})", arg(args, 0)),
             Builtin::BoolToString => format!("(({}) ? \"true\" : \"false\")", arg(args, 0)),
             Builtin::Fixed => format!("number_format({}, {}, \".\", \"\")", arg(args, 0), arg(args, 1)),
+            // <vector>
+            Builtin::PushBack => format!("array_push({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("array_pop({})", arg(args, 0)),
+            Builtin::VecInsert => format!("array_splice({}, {}, 0, [{}])", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecErase => format!("array_splice({}, {}, 1)[0]", arg(args, 0), arg(args, 1)),
+            Builtin::VecClear => format!("({} = [])", arg(args, 0)),
+            Builtin::VecResize => format!("({v} = array_pad(array_slice({v}, 0, {n}), {n}, 0))", v=arg(args, 0), n=arg(args, 1)),
+            Builtin::VecSize => format!("count({})", arg(args, 0)),
+            Builtin::VecEmpty => format!("(count({}) === 0)", arg(args, 0)),
+            Builtin::VecFront => format!("{}[0]", arg(args, 0)),
+            Builtin::VecBack => format!("{v}[count({v}) - 1]", v=arg(args, 0)),
+            Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("sort({})", arg(args, 0)),
+            Builtin::VecReverse => format!("({v} = array_reverse({v}))", v=arg(args, 0)),
+            Builtin::VecFind => format!("(($i = array_search({}, {}, true)) === false ? -1 : $i)", arg(args, 1), arg(args, 0)),
+            Builtin::VecContains => format!("in_array({}, {}, true)", arg(args, 1), arg(args, 0)),
+            Builtin::VecSwap => format!("vec_swap({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSum => format!("array_sum({})", arg(args, 0)),
+            Builtin::VecMin => format!("min({})", arg(args, 0)),
+            Builtin::VecMax => format!("max({})", arg(args, 0)),
+            Builtin::VecJoin => format!("implode({}, {})", arg(args, 1), arg(args, 0)),
         }
     }
 }

@@ -74,6 +74,27 @@ impl CodeGen for Kotlin {
             Builtin::StringToReal => format!("({}).toDouble()", arg(args, 0)),
             Builtin::BoolToString => format!("({}).toString()", arg(args, 0)),
             Builtin::Fixed => format!("String.format(\"%.${{{}}}f\", ({}).toDouble())", arg(args, 1), arg(args, 0)),
+            // <vector>
+            Builtin::PushBack => format!("{}.add({})", arg(args, 0), arg(args, 1)),
+            Builtin::PopBack => format!("{}.removeLast()", arg(args, 0)),
+            Builtin::VecInsert => format!("{}.add({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecErase => format!("{}.removeAt({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecClear => format!("{}.clear()", arg(args, 0)),
+            Builtin::VecResize => format!("vecResize({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSize => format!("{}.size", arg(args, 0)),
+            Builtin::VecEmpty => format!("{}.isEmpty()", arg(args, 0)),
+            Builtin::VecFront => format!("{}.first()", arg(args, 0)),
+            Builtin::VecBack => format!("{}.last()", arg(args, 0)),
+            Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
+            Builtin::VecSort => format!("{}.sort()", arg(args, 0)),
+            Builtin::VecReverse => format!("{}.reverse()", arg(args, 0)),
+            Builtin::VecFind => format!("{}.indexOf({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecContains => format!("{}.contains({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSwap => format!("java.util.Collections.swap({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSum => format!("{}.sum()", arg(args, 0)),
+            Builtin::VecMin => format!("{}.min()", arg(args, 0)),
+            Builtin::VecMax => format!("{}.max()", arg(args, 0)),
+            Builtin::VecJoin => format!("{}.joinToString({})", arg(args, 0), arg(args, 1)),
         }
     }
 }

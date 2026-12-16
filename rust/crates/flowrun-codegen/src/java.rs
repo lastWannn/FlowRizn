@@ -127,6 +127,27 @@ impl CodeGen for Java {
             Builtin::StringToReal => format!("Double.parseDouble({})", a(0)),
             Builtin::BoolToString => format!("String.valueOf({})", a(0)),
             Builtin::Fixed => format!("String.format(\"%.\" + ({}) + \"f\", (double)({}))", a(1), a(0)),
+            // <vector>
+            Builtin::PushBack => format!("{}.add({})", a(0), a(1)),
+            Builtin::PopBack => format!("{v}.remove({v}.size() - 1)", v=a(0)),
+            Builtin::VecInsert => format!("{}.add({}, {})", a(0), a(1), a(2)),
+            Builtin::VecErase => format!("{}.remove((int)({}))", a(0), a(1)),
+            Builtin::VecClear => format!("{}.clear()", a(0)),
+            Builtin::VecResize => format!("vecResize({}, {})", a(0), a(1)),
+            Builtin::VecSize => format!("{}.size()", a(0)),
+            Builtin::VecEmpty => format!("{}.isEmpty()", a(0)),
+            Builtin::VecFront => format!("{}.get(0)", a(0)),
+            Builtin::VecBack => format!("{v}.get({v}.size() - 1)", v=a(0)),
+            Builtin::VecAt => format!("{}.get({})", a(0), a(1)),
+            Builtin::VecSort => format!("Collections.sort({})", a(0)),
+            Builtin::VecReverse => format!("Collections.reverse({})", a(0)),
+            Builtin::VecFind => format!("{}.indexOf({})", a(0), a(1)),
+            Builtin::VecContains => format!("{}.contains({})", a(0), a(1)),
+            Builtin::VecSwap => format!("Collections.swap({}, {}, {})", a(0), a(1), a(2)),
+            Builtin::VecSum => format!("{}.stream().mapToDouble(Number::doubleValue).sum()", a(0)),
+            Builtin::VecMin => format!("Collections.min({})", a(0)),
+            Builtin::VecMax => format!("Collections.max({})", a(0)),
+            Builtin::VecJoin => format!("{}.stream().map(String::valueOf).collect(Collectors.joining({}))", a(0), a(1)),
         }
     }
 }
