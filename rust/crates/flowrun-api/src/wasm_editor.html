@@ -1588,7 +1588,17 @@
             border-radius: 4px;
             font-family: var(--flowrun-font-monospace), monospace;
             font-size: 11.5px;
-            word-break: break-all;
+            overflow-wrap: break-word;
+            white-space: nowrap;
+        }
+
+        .auth-setup-note ol {
+            margin: 8px 0 0;
+            padding-left: 18px;
+        }
+
+        .auth-setup-note li {
+            margin-bottom: 5px;
         }
 
         .fm-vis-row {
@@ -4805,16 +4815,17 @@
             } else {
                 const origin = location.origin;
                 const redir = authConfig.redirectUri || (shareBaseUrl() + '/auth/google/callback');
-                gsiSlot.innerHTML = '';
+                gsiSlot.style.display = 'none';
+                extraSlot.style.width = '100%';
                 extraSlot.innerHTML = `
                     <div class="auth-setup-note">
-                        <strong>Login Google siap — tinggal pasang Google Client ID di server.</strong><br><br>
-                        1. Buat OAuth Client ID (Web application) di Google Cloud Console.<br>
-                        2. Tambahkan Authorized JavaScript origin:<br>
-                        <code>${origin}</code><br>
-                        3. (Opsional untuk redirect) Authorized redirect URI:<br>
-                        <code>${redir}</code><br>
-                        4. Simpan <code>GOOGLE_CLIENT_ID</code> ke server (<code>data/oauth.json</code> atau env <code>flowrun-api.service</code>).
+                        <strong>Login Google siap — tinggal pasang Google Client ID di server.</strong>
+                        <ol>
+                            <li>Buat OAuth Client ID (<em>Web application</em>) di Google Cloud Console.</li>
+                            <li>Tambahkan Authorized JavaScript origin:<br><code>${origin}</code></li>
+                            <li>(Opsional) Authorized redirect URI:<br><code>${redir}</code></li>
+                            <li>Simpan <code>GOOGLE_CLIENT_ID</code> ke server (<code>data/oauth.json</code> atau env systemd).</li>
+                        </ol>
                     </div>
                 `;
                 dlg.showModal();
