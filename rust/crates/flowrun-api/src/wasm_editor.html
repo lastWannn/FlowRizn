@@ -647,9 +647,9 @@
         .flowrun-drop-dot .drop-tag {
             display: none;
             position: absolute;
-            left: calc(100% + 7px);
-            top: 50%;
-            transform: translateY(-50%);
+            left: 50%;
+            top: calc(100% + 6px);
+            transform: translateX(-50%);
             white-space: nowrap;
             background: var(--flowrun-green-darker);
             color: #fff;
@@ -692,17 +692,18 @@
             position: fixed;
             z-index: 2500;
             pointer-events: none;
-            transform: translate(-50%, -50%);
+            transform: translate(16px, -42px);
             display: inline-flex;
             align-items: center;
             gap: 7px;
-            padding: 6px 11px;
+            padding: 5px 10px;
             border-radius: 7px;
-            background: #ffffff;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(4px);
             border: 2px solid var(--flowrun-blue);
-            box-shadow: 0 10px 26px rgba(0, 42, 58, 0.26);
+            box-shadow: 0 10px 26px rgba(0, 42, 58, 0.24);
             font-family: 'Open Sans', sans-serif;
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 700;
             color: #16323f;
             white-space: nowrap;
@@ -710,6 +711,11 @@
             overflow: hidden;
             text-overflow: ellipsis;
             transition: border-color 110ms ease, background-color 110ms ease;
+        }
+
+        .flowrun-palette-item.is-dragging {
+            opacity: 0.45;
+            border-style: dashed;
         }
 
         .flowrun-drag-ghost.is-snapped {
@@ -2382,7 +2388,27 @@
             return ids;
         }
 
-        function buildDropTargets(excludedIds) {
+        function findNoOpEdgeKey(stmtId) {
+            const f = currFun();
+            let result = null;
+            const check = (list, blockId, parentId) => {
+                const idx = list.findIndex(s => s.id === stmtId);
+                if (idx >= 0) {
+                    const prevId = idx > 0 ? list[idx - 1].id : parentId;
+                    if (prevId) result = `${prevId}@${blockId}`;
+                    return;
+                }
+                for (const s of list) {
+                    for (const k of ['trueBlock', 'falseBlock', 'body']) {
+                        if (s[k]) check(s[k].statements, s[k].id, s.id);
+                    }
+                }
+            };
+            check(f.statements, 'fun-' + f.rawId, null);
+            return result;
+        }
+
+        function buildDropTargets(excludedIds, noOpKey) {
             const drawWrapRect = el.drawWrap.getBoundingClientRect();
             const groups = new Map();
             el.drawArea.querySelectorAll('g.edge').forEach(edgeEl => {
@@ -2392,6 +2418,7 @@
                 const afterId = normalizeAfterId(parts[0]);
                 const blockId = parts[1];
                 if (excludedIds && (excludedIds.has(afterId) || excludedIds.has(blockId))) return;
+                if (noOpKey && `${afterId}@${blockId}` === noOpKey) return;
                 if (!insertLocFor(blockId, afterId)) return;
 
                 const path = edgeEl.querySelector('path');
@@ -2500,6 +2527,7 @@
             clearActiveTargetVisual(d);
             if (d.ghostEl) d.ghostEl.remove();
             if (d.sourceNodeEl) d.sourceNodeEl.classList.remove('flowrun-node--dragging');
+            if (d.sourcePaletteEl) d.sourcePaletteEl.classList.remove('is-dragging');
             el.dropLayer.innerText = '';
             el.trashZone.classList.remove('is-visible', 'is-over');
             document.body.classList.remove('flowrun-dragging');
@@ -2521,7 +2549,8 @@
             cancelDrag();
 
             const excludedIds = opts.kind === 'move' ? collectSubtreeIds(opts.stmt) : null;
-            const targets = buildDropTargets(excludedIds);
+            const noOpKey = opts.kind === 'move' && opts.stmt ? findNoOpEdgeKey(opts.stmt.id) : null;
+            const targets = buildDropTargets(excludedIds, noOpKey);
 
             const ghost = document.createElement('div');
             ghost.className = 'flowrun-drag-ghost';
@@ -2533,6 +2562,7 @@
             document.body.appendChild(ghost);
 
             if (opts.sourceNodeEl) opts.sourceNodeEl.classList.add('flowrun-node--dragging');
+            if (opts.sourcePaletteEl) opts.sourcePaletteEl.classList.add('is-dragging');
             if (opts.kind === 'move') el.trashZone.classList.add('is-visible');
             document.body.classList.add('flowrun-dragging');
 
@@ -2541,6 +2571,7 @@
                 stmtType: opts.stmtType,
                 stmt: opts.stmt || null,
                 sourceNodeEl: opts.sourceNodeEl || null,
+                sourcePaletteEl: opts.sourcePaletteEl || null,
                 targets,
                 ghostEl: ghost,
                 activeTarget: null,
@@ -2694,6 +2725,7 @@
                                 kind: 'new',
                                 stmtType: item.type,
                                 ghostLabel: item.label,
+                                sourcePaletteEl: btn,
                                 startX: ev.clientX,
                                 startY: ev.clientY,
                             });
