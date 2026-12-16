@@ -133,8 +133,259 @@
 
         .flowrun-instance .flowrun-functions-list {
             position: relative;
-            padding-top: 1.85rem;
-            overflow: auto;
+            display: flex;
+            flex-direction: column;
+            padding: 0 !important;
+            overflow: hidden;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        .flowrun-functions-header {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 8px 6px 10px !important;
+            border-bottom: 1px solid #e4eff2;
+            background: #f4fafc;
+            min-height: 32px;
+        }
+
+        .flowrun-functions-title-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .flowrun-functions-header-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--flowrun-blue);
+            letter-spacing: 0.06em;
+            user-select: none;
+        }
+
+        .flowrun-functions-count {
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+            padding: 2px 6px !important;
+            border-radius: 999px;
+            background: #dff1f8;
+            color: var(--flowrun-blue);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .flowrun-functions-header > .flowrun-panel-dockbar {
+            position: static;
+            flex: 0 0 auto;
+            opacity: 0.85;
+        }
+
+        .flowrun-instance .flowrun-fun-chooser {
+            flex: 0 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 8px 8px 6px 8px !important;
+            margin: 0 !important;
+        }
+
+        .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2px;
+            min-width: 0;
+            overflow: hidden;
+            padding: 0 !important;
+            border-radius: 8px;
+            border: 1px solid #d5e4eb;
+            background: #ffffff;
+            transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+        }
+
+        .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row:hover {
+            background: #f4fafd;
+            border-color: #9ec5d1;
+        }
+
+        .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row.is-active {
+            background: #eaf6fd;
+            border-color: #4aa3cc;
+            box-shadow: inset 3px 0 0 var(--flowrun-blue), 0 1px 4px rgba(1, 86, 146, 0.11);
+        }
+
+        .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row > label.flowrun-fun-main {
+            flex: 1 1 0;
+            min-width: 0;
+            width: auto !important;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 7px 9px 7px 11px !important;
+            cursor: pointer;
+        }
+
+        .flowrun-fun-top {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .flowrun-fun-name {
+            flex: 1 1 auto;
+            min-width: 0;
+            font-family: var(--flowrun-font-monospace), monospace;
+            font-size: 12.5px !important;
+            font-weight: 600;
+            color: #15303d;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
+        }
+
+        .flowrun-fun-row.is-active .flowrun-fun-name {
+            font-weight: 700;
+            color: #014678;
+        }
+
+        .flowrun-fun-badge {
+            flex: 0 0 auto;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            font-size: 9.5px;
+            font-weight: 600;
+            line-height: 1.2;
+            padding: 2px 6px !important;
+            border-radius: 4px;
+            background: #edf5f8;
+            color: #496778;
+            letter-spacing: 0.01em;
+        }
+
+        .flowrun-fun-row.is-active .flowrun-fun-badge {
+            background: #cdeaf9;
+            color: var(--flowrun-blue);
+        }
+
+        .flowrun-fun-params {
+            font-family: var(--flowrun-font-monospace), monospace;
+            font-size: 11px !important;
+            font-weight: 400 !important;
+            color: #5b7482;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
+        }
+
+        .flowrun-fun-actions {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px 5px 2px 12px !important;
+        }
+
+        @media (min-width: 768px) {
+            .flowrun-fun-actions {
+                position: absolute;
+                right: 2px;
+                top: 50%;
+                transform: translateY(-50%);
+                opacity: 0;
+                pointer-events: none;
+                border-radius: 6px;
+                background: linear-gradient(90deg, rgba(244, 250, 253, 0) 0%, rgba(244, 250, 253, 0.96) 24%, #f4fafd 100%);
+                transition: opacity 130ms ease;
+            }
+
+            .flowrun-fun-row.is-active .flowrun-fun-actions {
+                background: linear-gradient(90deg, rgba(234, 246, 253, 0) 0%, rgba(234, 246, 253, 0.96) 24%, #eaf6fd 100%);
+            }
+
+            .flowrun-fun-row:hover .flowrun-fun-actions,
+            .flowrun-fun-row:focus-within .flowrun-fun-actions {
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
+
+        .flowrun-instance .flowrun-fun-actions > button {
+            width: 24px;
+            height: 24px;
+            margin: 0 !important;
+            padding: 0 !important;
+            border-radius: 5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 120ms ease, color 120ms ease;
+        }
+
+        .flowrun-instance .flowrun-fun-actions .material-icons {
+            font-size: 15px !important;
+            color: #5a7484 !important;
+        }
+
+        .flowrun-instance .flowrun-fun-actions .flowrun-btn-duplicate-fun:hover {
+            background: #d9effa !important;
+        }
+
+        .flowrun-instance .flowrun-fun-actions .flowrun-btn-duplicate-fun:hover .material-icons {
+            color: var(--flowrun-blue) !important;
+        }
+
+        .flowrun-instance .flowrun-fun-actions .flowrun-btn-fun-delete:hover {
+            background: #fee2e2 !important;
+        }
+
+        .flowrun-instance .flowrun-fun-actions .flowrun-btn-fun-delete:hover .material-icons {
+            color: #c62828 !important;
+        }
+
+        .flowrun-functions-footer {
+            flex: 0 0 auto;
+            padding: 4px 8px 8px 8px !important;
+            background: transparent;
+        }
+
+        .flowrun-instance .flowrun-functions-list .flowrun-btn-fun-add {
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 6px 10px !important;
+            border-radius: 7px;
+            border: 1px dashed #8bbdd0;
+            background: #f4fafc;
+            color: var(--flowrun-blue);
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+        }
+
+        .flowrun-instance .flowrun-functions-list .flowrun-btn-fun-add .material-icons {
+            font-size: 16px !important;
+            color: var(--flowrun-blue) !important;
+        }
+
+        .flowrun-instance .flowrun-functions-list .flowrun-btn-fun-add:hover {
+            background: #e1f3fb !important;
+            border-style: solid;
+            border-color: var(--flowrun-blue);
         }
 
         .flowrun-btn-clear-output {
@@ -290,25 +541,6 @@
             top: 0.38rem;
             right: 2.2rem;
             z-index: 5;
-        }
-
-        .flowrun-functions-list > .flowrun-panel-dockbar {
-            position: absolute;
-            top: 0.32rem;
-            right: 0.4rem;
-            z-index: 5;
-        }
-
-        .flowrun-functions-header-label {
-            position: absolute;
-            top: 0.42rem;
-            left: 0.55rem;
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--flowrun-blue);
-            opacity: 0.7;
-            letter-spacing: 0.02em;
-            pointer-events: none;
         }
 
         .flowrun-dock-btn {
@@ -1884,8 +2116,19 @@
 
     <template id="flowrun-template">
         <div class="flowrun-functions-list flowrun--panel">
+            <div class="flowrun-functions-header">
+                <div class="flowrun-functions-title-wrap">
+                    <span class="flowrun-functions-header-label">FUNGSI</span>
+                    <span class="flowrun-functions-count">1</span>
+                </div>
+            </div>
             <div class="flowrun-fun-chooser"></div>
-            <button class="flowrun-btn-fun-add" title="Tambah fungsi"> <span class="material-icons">add</span> </button>
+            <div class="flowrun-functions-footer">
+                <button class="flowrun-btn-fun-add" title="Tambah fungsi baru">
+                    <span class="material-icons">add</span>
+                    <span>Tambah Fungsi</span>
+                </button>
+            </div>
         </div>
 
         <div class="flowrun-diagram flowrun--panel">
@@ -1957,7 +2200,7 @@
 
         <!-- this whole div will be deleted -->
         <div class="flowrun-template-transient">
-            <button class="flowrun-btn-fun-delete" title="Hapus fungsi"> <span class="material-icons">remove</span> </button>
+            <button class="flowrun-btn-fun-delete" title="Hapus fungsi"> <span class="material-icons">delete_outline</span> </button>
             <button class="flowrun-btn-duplicate-fun" title="Duplikat fungsi" aria-label="Duplikat fungsi"> <span class="material-icons">content_copy</span> </button>
             <button class="flowrun-btn-fun-add-param" title="Tambah parameter"> <span class="material-icons">add</span> </button>
             <button class="flowrun-btn-fun-delete-param" title="Hapus parameter"> <span class="material-icons">remove</span> </button>
@@ -2747,15 +2990,39 @@
         }
 
         /* ================= functions selector (mirrors FunctionsSelector.scala) ================= */
+        function shortTypeLabel(tpe) {
+            const map = {
+                Void: 'Void',
+                Integer: 'Int',
+                Real: 'Real',
+                String: 'Str',
+                Boolean: 'Bool',
+                IntegerArray: 'Int[]',
+                RealArray: 'Real[]',
+                StringArray: 'Str[]',
+                BooleanArray: 'Bool[]',
+                IntegerMatrix: 'Int[][]',
+                RealMatrix: 'Real[][]',
+                StringMatrix: 'Str[][]',
+                BooleanMatrix: 'Bool[][]',
+            };
+            return map[tpe] || tpe || 'Void';
+        }
+
         function loadFunctions() {
+            const funs = FUNS();
             el.functionsChooser.innerText = '';
-            for (const f of FUNS()) {
+            const countBadge = el.functionsList.querySelector('.flowrun-functions-count');
+            if (countBadge) countBadge.textContent = String(funs.length);
+
+            for (const f of funs) {
+                const isActive = f.rawId === viewFun;
                 const fId = 'fun-' + f.rawId;
                 const radio = tpl.inputRadio.cloneNode(true);
                 radio.id = fId;
                 radio.value = f.rawId;
                 radio.name = `${program.id}-currentFunction`;
-                radio.checked = f.rawId === viewFun;
+                radio.checked = isActive;
                 radio.onchange = () => {
                     endEditGroup();
                     viewFun = f.rawId;
@@ -2769,20 +3036,41 @@
                 };
 
                 const lbl = document.createElement('label');
+                lbl.className = 'flowrun-fun-main';
                 lbl.title = funVerboseLabel(f);
-                const span = document.createElement('span');
-                span.textContent = funLabel(f);
-                lbl.append(radio, span);
+
+                const top = document.createElement('div');
+                top.className = 'flowrun-fun-top';
+                const nameEl = document.createElement('span');
+                nameEl.className = 'flowrun-fun-name';
+                nameEl.textContent = f.name;
+                const badge = document.createElement('span');
+                badge.className = 'flowrun-fun-badge';
+                badge.textContent = f.rawId === 'main' ? 'Utama' : shortTypeLabel(f.tpe);
+                top.append(nameEl, badge);
+
+                lbl.append(radio, top);
+
+                if (f.parameters && f.parameters.length > 0) {
+                    const paramsEl = document.createElement('div');
+                    paramsEl.className = 'flowrun-fun-params';
+                    paramsEl.textContent = '(' + f.parameters.map(p => p.name).join(', ') + ')';
+                    lbl.append(paramsEl);
+                }
 
                 const row = document.createElement('div');
+                row.className = 'flowrun-fun-row' + (isActive ? ' is-active' : '');
                 row.append(lbl);
 
                 if (f.rawId !== 'main') {
+                    const actions = document.createElement('div');
+                    actions.className = 'flowrun-fun-actions';
                     const dupBtn = tpl.duplicateFunButton.cloneNode(true);
-                    dupBtn.onclick = () => duplicateFunction(f.rawId);
+                    dupBtn.onclick = e => { e.stopPropagation(); duplicateFunction(f.rawId); };
                     const delBtn = tpl.deleteFunButton.cloneNode(true);
-                    delBtn.onclick = () => deleteFunction(f.rawId);
-                    row.append(dupBtn, delBtn);
+                    delBtn.onclick = e => { e.stopPropagation(); deleteFunction(f.rawId); };
+                    actions.append(dupBtn, delBtn);
+                    row.append(actions);
                 }
 
                 el.functionsChooser.append(row);
@@ -5924,10 +6212,8 @@
 
             // Attach quick per-panel dock switchers
             el.output.append(makePanelDockBar('output', 'Output'));
-            const fnHdr = document.createElement('span');
-            fnHdr.className = 'flowrun-functions-header-label';
-            fnHdr.textContent = 'FUNGSI';
-            el.functionsList.append(fnHdr, makePanelDockBar('functions', 'Fungsi'));
+            const fnHeaderBar = el.functionsList.querySelector('.flowrun-functions-header');
+            if (fnHeaderBar) fnHeaderBar.append(makePanelDockBar('functions', 'Fungsi'));
             el.genCodeBtns.prepend(makePanelDockBar('code', 'Kode Sumber'));
 
             // Assemble 4-dock + resizable splitter skeleton around permanent el.diagram
