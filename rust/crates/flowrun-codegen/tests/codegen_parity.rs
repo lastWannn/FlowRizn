@@ -198,11 +198,10 @@ fn no_golden_languages_still_generate() {
             assert!(!out.trim().is_empty(), "{fx}/{lang_key} empty");
         }
     }
-    let err = generate(&load_fixture("fx_arrays"), Language::Golang).unwrap_err();
-    assert!(
-        err.contains("No default value for array or matrix"),
-        "golang array refusal must match the Scala generator: {err}"
-    );
+    let go_arr = generate(&load_fixture("fx_arrays"), Language::Golang)
+        .expect("golang supports array & matrix slice allocation")
+        .text();
+    assert!(go_arr.contains("make([]"), "expected Go slice make([]):\n{go_arr}");
 }
 
 #[test]

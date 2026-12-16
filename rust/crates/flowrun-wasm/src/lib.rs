@@ -66,6 +66,464 @@ pub fn check_expr(text: &str) -> Result<String, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Static program linter: checks every statement and expression across `main`
+/// and all user functions before Run, returning `{count, errors: [{id, fnId, fnName, message}]}`.
+pub fn validate_program(json: &str) -> String {
+    let program = match Program::from_json(json) {
+        Ok(p) => p,
+        Err(e) => {
+            return serde_json::json!({
+                "count": 1,
+                "errors": [{
+                    "id": "",
+                    "fnId": "main",
+                    "fnName": "main",
+                    "message": e.to_string()
+                }]
+            })
+            .to_string();
+        }
+    };
+
+    use flowrun_core::ast::Function;
+    use flowrun_core::builtins::{arity as core_builtin_arity, lookup as lookup_builtin, Builtin};
+    use flowrun_core::expression::{parse_expression, Atom, Expression};
+    use std::collections::HashMap;
+
+    #[derive(Clone)]
+    struct VarInfo {
+        tpe: ExpressionType,
+        struct_name: Option<String>,
+    }
+
+    struct LintCtx<'a> {
+        program: &'a Program,
+        fn_id: &'a str,
+        fn_name: &'a str,
+        errors: Vec<serde_json::Value>,
+    }
+
+    impl<'a> LintCtx<'a> {
+        fn push(&mut self, stmt_id: &str, msg: impl Into<String>) {
+            self.errors.push(serde_json::json!({
+                "id": stmt_id,
+                "fnId": self.fn_id,
+                "fnName": self.fn_name,
+                "message": msg.into(),
+            }));
+        }
+    }
+
+    fn builtin_arity(b: Builtin) -> (usize, usize) {
+        match core_builtin_arity(b) {
+            Some(n) => (n, n),
+            None => (0, 1), // variadic (e.g. readInput([prompt]))
+        }
+    }
+
+    fn lookup_var<'a>(scopes: &'a [HashMap<String, VarInfo>], name: &str) -> Option<&'a VarInfo> {
+        scopes.iter().rev().find_map(|s| s.get(name))
+    }
+
+    fn resolve_atom_type(
+        atom: &Atom,
+        scopes: &[HashMap<String, VarInfo>],
+        program: &Program,
+    ) -> Option<(ExpressionType, Option<String>)> {
+        match atom {
+            Atom::Identifier(name) => lookup_var(scopes, name).map(|v| (v.tpe, v.struct_name.clone())),
+            Atom::ArrayIndexAccess { name, .. } => {
+                lookup_var(scopes, name).map(|v| (v.tpe.element(), v.struct_name.clone()))
+            }
+            Atom::MatrixIndexAccess { name, .. } => {
+                lookup_var(scopes, name).map(|v| (v.tpe.element(), None))
+            }
+            Atom::FieldAccess { target, field } => {
+                let (_, sname) = resolve_atom_type(target, scopes, program)?;
+                let def = program.struct_def(sname.as_deref()?)?;
+                let fdef = def.fields.iter().find(|f| f.name == *field)?;
+                Some((fdef.tpe, fdef.struct_name.clone()))
+            }
+            Atom::IndexExpr { target, .. } => {
+                let (tpe, sname) = resolve_atom_type(target, scopes, program)?;
+                Some((tpe.element(), sname))
+            }
+            Atom::FunctionCall { name, .. } => {
+                if let Some(f) = program.all_functions().into_iter().find(|f| f.name == *name) {
+                    return Some((f.tpe, f.return_struct_name.clone()));
+                }
+                if program.struct_def(name).is_some() {
+                    return Some((ExpressionType::Struct, Some(name.clone())));
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    fn check_atom(
+        ctx: &mut LintCtx<'_>,
+        stmt_id: &str,
+        atom: &Atom,
+        scopes: &[HashMap<String, VarInfo>],
+    ) {
+        match atom {
+            Atom::IntegerLit(_)
+            | Atom::RealLit(_)
+            | Atom::StringLit(_)
+            | Atom::TrueLit
+            | Atom::FalseLit => {}
+            Atom::Identifier(name) => {
+                if lookup_var(scopes, name).is_none() {
+                    ctx.push(stmt_id, format!("Variabel '{name}' belum dideklarasikan"));
+                }
+            }
+            Atom::ArrayIndexAccess { name, index_expr } => {
+                if lookup_var(scopes, name).is_none() {
+                    ctx.push(stmt_id, format!("Variabel '{name}' belum dideklarasikan"));
+                }
+                check_expr_ast(ctx, stmt_id, index_expr, scopes);
+            }
+            Atom::MatrixIndexAccess {
+                name,
+                index_expr1,
+                index_expr2,
+            } => {
+                if lookup_var(scopes, name).is_none() {
+                    ctx.push(stmt_id, format!("Variabel '{name}' belum dideklarasikan"));
+                }
+                check_expr_ast(ctx, stmt_id, index_expr1, scopes);
+                check_expr_ast(ctx, stmt_id, index_expr2, scopes);
+            }
+            Atom::Parens(inner) => check_expr_ast(ctx, stmt_id, inner, scopes),
+            Atom::IndexExpr { target, index_expr } => {
+                check_atom(ctx, stmt_id, target, scopes);
+                check_expr_ast(ctx, stmt_id, index_expr, scopes);
+            }
+            Atom::FieldAccess { target, field } => {
+                check_atom(ctx, stmt_id, target, scopes);
+                if let Some((tpe, sname)) = resolve_atom_type(target, scopes, ctx.program) {
+                    if tpe == ExpressionType::Struct {
+                        if let Some(sn) = sname.as_deref() {
+                            if let Some(def) = ctx.program.struct_def(sn) {
+                                if !def.fields.iter().any(|f| f.name == *field) {
+                                    ctx.push(
+                                        stmt_id,
+                                        format!("Field '{field}' tidak ditemukan pada struct '{sn}'"),
+                                    );
+                                }
+                            }
+                        }
+                    } else if tpe != ExpressionType::StructArray {
+                        ctx.push(
+                            stmt_id,
+                            format!("Tidak bisa mengakses field '.{field}' pada tipe {tpe:?}"),
+                        );
+                    }
+                }
+            }
+            Atom::FunctionCall { name, arguments } => {
+                for a in arguments {
+                    check_expr_ast(ctx, stmt_id, a, scopes);
+                }
+                if let Some(b) = lookup_builtin(name) {
+                    let (min_a, max_a) = builtin_arity(b);
+                    if arguments.len() < min_a || arguments.len() > max_a {
+                        let expected = if min_a == max_a {
+                            format!("{min_a}")
+                        } else {
+                            format!("{min_a}–{max_a}")
+                        };
+                        ctx.push(
+                            stmt_id,
+                            format!(
+                                "Fungsi '{name}' membutuhkan {expected} argumen (diberikan {})",
+                                arguments.len()
+                            ),
+                        );
+                    }
+                } else if let Some(uf) = ctx
+                    .program
+                    .all_functions()
+                    .into_iter()
+                    .find(|f| f.name == *name)
+                {
+                    if arguments.len() != uf.parameters.len() {
+                        ctx.push(
+                            stmt_id,
+                            format!(
+                                "Fungsi '{name}' membutuhkan {} argumen (diberikan {})",
+                                uf.parameters.len(),
+                                arguments.len()
+                            ),
+                        );
+                    }
+                } else if let Some(sd) = ctx.program.struct_def(name) {
+                    if arguments.len() > sd.fields.len() {
+                        ctx.push(
+                            stmt_id,
+                            format!(
+                                "Konstruktor struct '{name}' maksimal {} argumen (diberikan {})",
+                                sd.fields.len(),
+                                arguments.len()
+                            ),
+                        );
+                    }
+                } else {
+                    ctx.push(stmt_id, format!("Fungsi atau struct '{name}' tidak dikenal"));
+                }
+            }
+        }
+    }
+
+    fn check_expr_ast(
+        ctx: &mut LintCtx<'_>,
+        stmt_id: &str,
+        expr: &Expression,
+        scopes: &[HashMap<String, VarInfo>],
+    ) {
+        for atom in expr.collect_atoms() {
+            check_atom(ctx, stmt_id, atom, scopes);
+        }
+    }
+
+    fn check_expr_text(
+        ctx: &mut LintCtx<'_>,
+        stmt_id: &str,
+        text: &str,
+        scopes: &[HashMap<String, VarInfo>],
+    ) {
+        if text.trim().is_empty() {
+            return;
+        }
+        match parse_expression(stmt_id, text) {
+            Ok(ast) => check_expr_ast(ctx, stmt_id, &ast, scopes),
+            Err(e) => ctx.push(
+                stmt_id,
+                format!(
+                    "Sintaks ekspresi salah: {}",
+                    e.to_string().replace("Invalid expression: ", "")
+                ),
+            ),
+        }
+    }
+
+    fn check_target(
+        ctx: &mut LintCtx<'_>,
+        stmt_id: &str,
+        target: &str,
+        scopes: &[HashMap<String, VarInfo>],
+    ) {
+        let t = target.trim();
+        if t.is_empty() {
+            ctx.push(stmt_id, "Nama variabel target tidak boleh kosong");
+            return;
+        }
+        let root = flowrun_core::interpreter::target_root_ident(t);
+        if lookup_var(scopes, root).is_none() {
+            ctx.push(stmt_id, format!("Variabel '{root}' belum dideklarasikan"));
+            return;
+        }
+        // Validate target syntax & field chain by parsing it as an expression
+        if t.contains('.') || t.contains('[') {
+            check_expr_text(ctx, stmt_id, t, scopes);
+        }
+    }
+
+    fn check_stmts(
+        ctx: &mut LintCtx<'_>,
+        stmts: &[Statement],
+        scopes: &mut Vec<HashMap<String, VarInfo>>,
+    ) {
+        for s in stmts {
+            match s {
+                Statement::Begin { .. } | Statement::Comment { .. } => {}
+                Statement::Declare {
+                    id,
+                    name,
+                    tpe,
+                    struct_name,
+                    init_value,
+                    length_value1,
+                    length_value2,
+                    ..
+                } => {
+                    let n = name.trim();
+                    if n.is_empty() {
+                        ctx.push(id, "Nama variabel deklarasi tidak boleh kosong");
+                    } else if scopes.last().is_some_and(|sc| sc.contains_key(n)) {
+                        ctx.push(id, format!("Variabel '{n}' sudah dideklarasikan di blok ini"));
+                    }
+                    if (*tpe == ExpressionType::Struct || *tpe == ExpressionType::StructArray)
+                        && !struct_name
+                            .as_deref()
+                            .is_some_and(|sn| ctx.program.struct_def(sn).is_some())
+                    {
+                        ctx.push(
+                            id,
+                            format!(
+                                "Tipe struct '{}' belum didefinisikan",
+                                struct_name.as_deref().unwrap_or("(kosong)")
+                            ),
+                        );
+                    }
+                    if let Some(init) = init_value.as_deref() {
+                        check_expr_text(ctx, id, init, scopes);
+                    }
+                    if !length_value1.trim().is_empty() {
+                        check_expr_text(ctx, id, length_value1, scopes);
+                    }
+                    if !length_value2.trim().is_empty() {
+                        check_expr_text(ctx, id, length_value2, scopes);
+                    }
+                    if !n.is_empty() {
+                        if let Some(cur) = scopes.last_mut() {
+                            cur.insert(
+                                n.to_string(),
+                                VarInfo {
+                                    tpe: *tpe,
+                                    struct_name: struct_name.clone(),
+                                },
+                            );
+                        }
+                    }
+                }
+                Statement::Assign { id, name, value } => {
+                    check_target(ctx, id, name, scopes);
+                    if value.trim().is_empty() {
+                        ctx.push(id, "Nilai ekspresi pada Assign tidak boleh kosong");
+                    } else {
+                        check_expr_text(ctx, id, value, scopes);
+                    }
+                }
+                Statement::Input { id, name, .. } => {
+                    check_target(ctx, id, name, scopes);
+                }
+                Statement::Output { id, value, .. } => {
+                    if value.trim().is_empty() {
+                        ctx.push(id, "Ekspresi pada Output tidak boleh kosong");
+                    } else {
+                        check_expr_text(ctx, id, value, scopes);
+                    }
+                }
+                Statement::Call { id, value } => {
+                    if value.trim().is_empty() {
+                        ctx.push(id, "Pemanggilan pada Call tidak boleh kosong");
+                    } else {
+                        check_expr_text(ctx, id, value, scopes);
+                    }
+                }
+                Statement::If {
+                    id,
+                    condition,
+                    true_block,
+                    false_block,
+                } => {
+                    if condition.trim().is_empty() {
+                        ctx.push(id, "Kondisi If tidak boleh kosong");
+                    } else {
+                        check_expr_text(ctx, id, condition, scopes);
+                    }
+                    scopes.push(HashMap::new());
+                    check_stmts(ctx, &true_block.statements, scopes);
+                    scopes.pop();
+                    scopes.push(HashMap::new());
+                    check_stmts(ctx, &false_block.statements, scopes);
+                    scopes.pop();
+                }
+                Statement::While {
+                    id,
+                    condition,
+                    body,
+                }
+                | Statement::DoWhile {
+                    id,
+                    condition,
+                    body,
+                } => {
+                    if condition.trim().is_empty() {
+                        ctx.push(id, "Kondisi perulangan tidak boleh kosong");
+                    } else {
+                        check_expr_text(ctx, id, condition, scopes);
+                    }
+                    scopes.push(HashMap::new());
+                    check_stmts(ctx, &body.statements, scopes);
+                    scopes.pop();
+                }
+                Statement::ForLoop {
+                    id,
+                    var_name,
+                    start,
+                    end,
+                    incr,
+                    body,
+                } => {
+                    check_expr_text(ctx, id, start, scopes);
+                    check_expr_text(ctx, id, end, scopes);
+                    check_expr_text(ctx, id, incr, scopes);
+                    scopes.push(HashMap::new());
+                    let vn = var_name.trim();
+                    if vn.is_empty() {
+                        ctx.push(id, "Nama variabel loop For tidak boleh kosong");
+                    } else if let Some(cur) = scopes.last_mut() {
+                        cur.insert(
+                            vn.to_string(),
+                            VarInfo {
+                                tpe: ExpressionType::Integer,
+                                struct_name: None,
+                            },
+                        );
+                    }
+                    check_stmts(ctx, &body.statements, scopes);
+                    scopes.pop();
+                }
+                Statement::Block { statements, .. } => {
+                    scopes.push(HashMap::new());
+                    check_stmts(ctx, statements, scopes);
+                    scopes.pop();
+                }
+                Statement::Return { id, maybe_value } => {
+                    if let Some(v) = maybe_value.as_deref() {
+                        check_expr_text(ctx, id, v, scopes);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut all_errors: Vec<serde_json::Value> = Vec::new();
+    let check_fun = |f: &Function, out: &mut Vec<serde_json::Value>| {
+        let mut ctx = LintCtx {
+            program: &program,
+            fn_id: &f.raw_id,
+            fn_name: &f.name,
+            errors: Vec::new(),
+        };
+        let mut scopes: Vec<HashMap<String, VarInfo>> = vec![HashMap::new()];
+        for p in &f.parameters {
+            scopes[0].insert(
+                p.name.clone(),
+                VarInfo {
+                    tpe: p.tpe,
+                    struct_name: p.struct_name.clone(),
+                },
+            );
+        }
+        check_stmts(&mut ctx, &f.statements, &mut scopes);
+        out.extend(ctx.errors);
+    };
+
+    for f in program.all_functions() {
+        check_fun(f, &mut all_errors);
+    }
+
+    serde_json::json!({
+        "count": all_errors.len(),
+        "errors": all_errors,
+    })
+    .to_string()
+}
+
 /// Names of every function in the project, `main` first, comma separated.
 pub fn function_names(json: &str) -> Result<String, String> {
     let program = Program::from_json(json).map_err(|e| e.to_string())?;
@@ -585,6 +1043,11 @@ mod bindings {
     }
 
     #[wasm_bindgen]
+    pub fn validate_program(json: &str) -> String {
+        super::validate_program(json)
+    }
+
+    #[wasm_bindgen]
     pub fn generate_code(json: &str, lang: &str) -> Result<String, JsValue> {
         super::generate_code(json, lang).map_err(|e| JsValue::from_str(&e))
     }
@@ -766,5 +1229,55 @@ mod tests {
         let second = runner.resume("he said \"hi\"");
         // must stay valid JSON even though the raw text contains quotes
         assert!(second.contains("\\\"hi\\\""), "{second}");
+    }
+
+    #[test]
+    fn validate_program_reports_clean_and_errors() {
+        let ok: serde_json::Value = serde_json::from_str(&validate_program(FIB)).unwrap();
+        assert_eq!(ok["count"], 0, "FIB should lint clean: {ok}");
+        let ok2: serde_json::Value = serde_json::from_str(&validate_program(ECHO)).unwrap();
+        assert_eq!(ok2["count"], 0, "ECHO should lint clean: {ok2}");
+
+        let bad_prog = serde_json::json!({
+            "id": "lint_test",
+            "name": "LintTest",
+            "version": "0.3",
+            "revision": 1,
+            "structs": [{
+                "id": "st1",
+                "name": "Mhs",
+                "fields": [{"id": "f1", "name": "nama", "tpe": "String"}]
+            }],
+            "functions": [],
+            "main": {
+                "rawId": "main",
+                "name": "main",
+                "tpe": "Void",
+                "parameters": [],
+                "statements": [
+                    {"@type": "Begin", "id": "b1"},
+                    {"@type": "Declare", "id": "d1", "name": "m", "tpe": "Struct", "structName": "Mhs", "initValue": null, "lengthValue": -1, "lengthValue1": "", "lengthValue2": ""},
+                    {"@type": "Output", "id": "o1", "value": "belumAda + 1", "newline": true},
+                    {"@type": "Output", "id": "o2", "value": "m.fieldSalah", "newline": true},
+                    {"@type": "Call", "id": "c1", "value": "pushBack(m)"},
+                    {"@type": "Call", "id": "c2", "value": "fungsiGaib(123)"},
+                    {"@type": "Return", "id": "r1", "maybeValue": null}
+                ]
+            },
+            "config": {}
+        });
+        let res: serde_json::Value =
+            serde_json::from_str(&validate_program(&bad_prog.to_string())).unwrap();
+        assert_eq!(res["count"], 4, "expected 4 lint errors: {res}");
+        let msgs: Vec<&str> = res["errors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["message"].as_str().unwrap())
+            .collect();
+        assert!(msgs.iter().any(|m| m.contains("belumAda")));
+        assert!(msgs.iter().any(|m| m.contains("fieldSalah")));
+        assert!(msgs.iter().any(|m| m.contains("pushBack")));
+        assert!(msgs.iter().any(|m| m.contains("fungsiGaib")));
     }
 }

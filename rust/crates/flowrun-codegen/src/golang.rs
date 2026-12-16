@@ -121,6 +121,10 @@ impl CodeGen for Golang {
             Builtin::MapKeys => format!("mapKeys({})", arg(args, 0)),
         }
     }
+
+    fn struct_construct(&self, name: &str, args: &[String]) -> String {
+        format!("{name}{{{}}}", args.join(", "))
+    }
 }
 
 impl Brace for Golang {
@@ -138,13 +142,22 @@ impl Brace for Golang {
         if program_needs_math(g.program) {
             imports.push("\"math\"");
         }
-        if ProgramExt::uses_builtin(g.program, Builtin::RandomInteger) {
+        if ProgramExt::uses_any_builtin(g.program, &[Builtin::RandomInteger, Builtin::RandomRange, Builtin::RandomReal]) {
             imports.push("\"math/rand\"");
         }
         if ProgramExt::has_inputs(g.program)
-            || ProgramExt::uses_builtin(g.program, Builtin::StringToInteger)
+            || ProgramExt::uses_any_builtin(g.program, &[Builtin::StringToInteger, Builtin::IntToString, Builtin::BoolToString])
         {
             imports.push("\"strconv\"");
+        }
+        if ProgramExt::uses_any_builtin(g.program, &[Builtin::Clock, Builtin::Time, Builtin::NowMs, Builtin::NowUs, Builtin::ElapsedMs, Builtin::ElapsedSec]) {
+            imports.push("\"time\"");
+        }
+        if ProgramExt::uses_any_builtin(g.program, &[Builtin::IndexOf, Builtin::Contains, Builtin::ToUpper, Builtin::ToLower, Builtin::Trim, Builtin::Replace]) {
+            imports.push("\"strings\"");
+        }
+        if ProgramExt::uses_any_builtin(g.program, &[Builtin::VecInsert, Builtin::VecErase, Builtin::VecSort, Builtin::VecReverse, Builtin::VecFind, Builtin::VecContains, Builtin::VecMin, Builtin::VecMax]) {
+            imports.push("\"slices\"");
         }
         g.add_line(&format!(
             "import (
@@ -173,14 +186,20 @@ impl Brace for Golang {
         let params = f
             .parameters
             .iter()
-            .map(|p| format!("{} {}", p.name, gen_type(p.tpe)))
+            .map(|p| format!("{} {}", p.name, gen_type_named(p.tpe, p.struct_name.as_deref())))
             .collect::<Vec<_>>()
             .join(", ");
-        format!("func {}({}) {} {{", f.name, params, gen_type(f.tpe))
+        let ret = gen_type_named(f.tpe, f.return_struct_name.as_deref());
+        if ret.is_empty() {
+            format!("func {}({}) {{", f.name, params)
+        } else {
+            format!("func {}({}) {} {{", f.name, params, ret)
+        }
     }
 
-    fn declare_line(&self, _g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
-        format!("var {} {} = {}", name, gen_type(tpe), init)
+    fn declare_line(&self, g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
+        let sname = g.var_struct_name(name);
+        format!("var {} {} = {}", name, gen_type_named(tpe, sname.as_deref()), init)
     }
 
     fn assign_line(&self, name: &str, value: &str) -> String {
@@ -241,7 +260,7 @@ impl Brace for Golang {
         tpe: ExpressionType,
         init_value: Option<&str>,
         len1: &str,
-        _len2: &str,
+        len2: &str,
     ) -> Result<String, String> {
         match tpe {
             ExpressionType::Void => Err("No default value for Void".to_string()),
@@ -266,20 +285,16 @@ impl Brace for Golang {
                 Ok(format!("make([]{sname}, {d1})"))
             }
             ExpressionType::Map => Ok("make(map[string]any)".to_string()),
-            other if {
-                use crate::ProgramExt;
-                other.is_array()
-                    && (g.program.uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
-                        || g.program.uses_any_builtin(flowrun_core::builtins::STACK_BUILTINS)
-                        || g.program.uses_any_builtin(flowrun_core::builtins::QUEUE_BUILTINS))
-            } =>
-            {
+            ExpressionType::IntegerArray
+            | ExpressionType::RealArray
+            | ExpressionType::StringArray
+            | ExpressionType::BooleanArray => {
                 let d1 = if len1.trim().is_empty() {
                     "0".to_string()
                 } else {
                     self.parse_gen_expr(g, len1)?
                 };
-                let elem = match other {
+                let elem = match tpe {
                     ExpressionType::IntegerArray => "int",
                     ExpressionType::RealArray => "float64",
                     ExpressionType::StringArray => "string",
@@ -288,7 +303,31 @@ impl Brace for Golang {
                 };
                 Ok(format!("make([]{elem}, {d1})"))
             }
-            _ => Err("No default value for array or matrix".to_string()),
+            ExpressionType::IntegerMatrix
+            | ExpressionType::RealMatrix
+            | ExpressionType::StringMatrix
+            | ExpressionType::BooleanMatrix => {
+                let d1 = if len1.trim().is_empty() {
+                    "0".to_string()
+                } else {
+                    self.parse_gen_expr(g, len1)?
+                };
+                let d2 = if len2.trim().is_empty() {
+                    "0".to_string()
+                } else {
+                    self.parse_gen_expr(g, len2)?
+                };
+                let elem = match tpe {
+                    ExpressionType::IntegerMatrix => "int",
+                    ExpressionType::RealMatrix => "float64",
+                    ExpressionType::StringMatrix => "string",
+                    ExpressionType::BooleanMatrix => "bool",
+                    _ => "any",
+                };
+                Ok(format!(
+                    "func() [][]{elem} {{ m := make([][]{elem}, {d1}); for i := range m {{ m[i] = make([]{elem}, {d2}) }}; return m }}()"
+                ))
+            }
         }
     }
 
@@ -299,14 +338,7 @@ impl Brace for Golang {
             g.add_line(&format!("type {} struct {{", s.name));
             g.incr_indent();
             for f in &s.fields {
-                let ft = match f.tpe {
-                    ExpressionType::Integer => "int".to_string(),
-                    ExpressionType::Real => "float64".to_string(),
-                    ExpressionType::String => "string".to_string(),
-                    ExpressionType::Boolean => "bool".to_string(),
-                    ExpressionType::Struct => f.struct_name.clone().unwrap_or_else(|| "any".into()),
-                    _ => "any".to_string(),
-                };
+                let ft = gen_type_named(f.tpe, f.struct_name.as_deref());
                 g.add_line(&format!("{} {ft}", f.name));
             }
             g.decr_indent();
@@ -315,16 +347,25 @@ impl Brace for Golang {
     }
 }
 
-fn gen_type(tpe: ExpressionType) -> String {
+fn gen_type_named(tpe: ExpressionType, sname: Option<&str>) -> String {
     match tpe {
-        ExpressionType::Void => "",
-        ExpressionType::Integer => "int",
-        ExpressionType::Real => "float64",
-        ExpressionType::String => "string",
-        ExpressionType::Boolean => "bool",
-        _ => "",
+        ExpressionType::Void => String::new(),
+        ExpressionType::Integer => "int".to_string(),
+        ExpressionType::Real => "float64".to_string(),
+        ExpressionType::String => "string".to_string(),
+        ExpressionType::Boolean => "bool".to_string(),
+        ExpressionType::IntegerArray => "[]int".to_string(),
+        ExpressionType::RealArray => "[]float64".to_string(),
+        ExpressionType::StringArray => "[]string".to_string(),
+        ExpressionType::BooleanArray => "[]bool".to_string(),
+        ExpressionType::IntegerMatrix => "[][]int".to_string(),
+        ExpressionType::RealMatrix => "[][]float64".to_string(),
+        ExpressionType::StringMatrix => "[][]string".to_string(),
+        ExpressionType::BooleanMatrix => "[][]bool".to_string(),
+        ExpressionType::Struct => sname.unwrap_or("any").to_string(),
+        ExpressionType::StructArray => format!("[]{}", sname.unwrap_or("any")),
+        ExpressionType::Map => "map[string]any".to_string(),
     }
-    .to_string()
 }
 
 fn read_function(tpe: Option<ExpressionType>) -> String {

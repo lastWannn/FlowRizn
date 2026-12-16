@@ -1917,7 +1917,13 @@
         }
 
         /* Output panel wrapping: prevent long timestamps/lines from clipping horizontally */
+        .flowrun-output {
+            display: flex;
+            flex-direction: column;
+        }
         .flowrun-output .flowrun-scratchpad {
+            flex: 1 1 0;
+            min-height: 0;
             overflow-x: hidden;
             overflow-y: auto;
             padding-right: 0.25rem;
@@ -2720,6 +2726,379 @@
             opacity: 0.45;
             cursor: not-allowed;
         }
+
+        /* ================= Prioritas 3 & 4: Lint, Autocomplete, Batch Input, Fit Width & Compact Tabs ================= */
+        .flowrun-lint-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 9px !important;
+            height: 24px;
+            border-radius: 999px;
+            border: 1px solid #fecaca !important;
+            background: #fef2f2 !important;
+            color: #b91c1c !important;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 140ms ease, transform 120ms ease;
+        }
+        .flowrun-lint-pill.flowrun--hidden { display: none !important; }
+        .flowrun-lint-pill .material-icons {
+            font-size: 14px !important;
+            color: #dc2626 !important;
+        }
+        .flowrun-lint-pill:hover {
+            background: #fee2e2 !important;
+        }
+        .flowrun-lint-popover {
+            position: fixed;
+            z-index: 90;
+            width: min(360px, 92vw);
+            max-height: 300px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid #fecaca;
+            border-radius: 10px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+            display: none;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+        .flowrun-lint-popover.active { display: block; }
+        .flowrun-lint-pop-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #fef2f2;
+            border-bottom: 1px solid #fee2e2;
+            color: #991b1b;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .flowrun-lint-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #f1f5f9;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #1e293b;
+        }
+        .flowrun-lint-row:last-child { border-bottom: none; }
+        .flowrun-lint-row:hover { background: #fff5f5; }
+        .flowrun-lint-row .material-icons {
+            font-size: 15px;
+            color: #dc2626;
+            margin-top: 1px;
+            flex-shrink: 0;
+        }
+        .flowrun-lint-fn {
+            display: inline-block;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #991b1b;
+            background: #fee2e2;
+            padding: 1px 5px;
+            border-radius: 4px;
+            margin-right: 5px;
+        }
+        .node.flowrun--lint-error path,
+        .node.flowrun--lint-error polygon,
+        .node.flowrun--lint-error ellipse {
+            stroke: #dc2626 !important;
+            stroke-width: 2.6px !important;
+            filter: drop-shadow(0 0 4px rgba(220, 38, 38, 0.4));
+        }
+        .flowrun-stmt-lint-banner {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            margin-top: 6px;
+            padding: 6px 9px;
+            border-radius: 7px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+            font-size: 11.5px;
+            line-height: 1.35;
+        }
+        .flowrun-stmt-lint-banner .material-icons {
+            font-size: 15px;
+            color: #dc2626;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        /* Autocomplete popup for expression inputs */
+        .flowrun-ac-popup {
+            position: fixed;
+            z-index: 95;
+            min-width: 250px;
+            max-width: min(380px, 92vw);
+            max-height: 230px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #bdd7e4;
+            border-radius: 9px;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+            padding: 4px;
+            display: none;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+        .flowrun-ac-popup.active { display: block; }
+        .flowrun-ac-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #133240;
+        }
+        .flowrun-ac-item:hover,
+        .flowrun-ac-item.is-active {
+            background: #e6f4fb;
+            color: #014373;
+        }
+        .flowrun-ac-main {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .flowrun-ac-meta {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .flowrun-ac-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #eef6fa;
+            color: #295061;
+            border: 1px solid #d4e6ef;
+        }
+        .flowrun-ac-badge.is-field { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+        .flowrun-ac-badge.is-var { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .flowrun-ac-badge.is-struct { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+        .flowrun-ac-badge.is-fn { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+
+        /* Stdlib Sisipkan + Salin button pair */
+        .flowrun-stdlib-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .flowrun-stdlib-insert {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 4px 9px;
+            border-radius: 6px;
+            border: 1px solid #015692;
+            background: #015692;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 130ms ease;
+        }
+        .flowrun-stdlib-insert .material-icons {
+            font-size: 13px;
+            color: #fff;
+        }
+        .flowrun-stdlib-insert:hover {
+            background: #014373;
+        }
+
+        /* Input Batch (Pre-fill Input) bar in Output panel */
+        .flowrun-batch-wrap {
+            flex: 0 0 auto;
+            margin: 0 0 6px 0;
+            padding-right: 122px;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+        .flowrun-batch-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .flowrun-batch-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px !important;
+            border-radius: 6px;
+            border: 1px solid #cde0e9;
+            background: #f4fafc;
+            color: #1c4d63;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 120ms ease, border-color 120ms ease;
+        }
+        .flowrun-batch-toggle:hover {
+            background: #e6f4fb;
+            border-color: #8cc2d8;
+        }
+        .flowrun-batch-toggle.has-lines {
+            background: #e0f2fe;
+            border-color: #7dd3fc;
+            color: #0369a1;
+        }
+        .flowrun-batch-toggle .material-icons { font-size: 14px; }
+        .flowrun-batch-clear {
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 11px;
+            cursor: pointer;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+        .flowrun-batch-clear:hover { background: #f1f5f9; color: #b91c1c; }
+        .flowrun-batch-body {
+            display: none;
+            margin-top: 6px;
+            padding: 7px 8px;
+            border: 1px solid #cde0e9;
+            border-radius: 8px;
+            background: #f8fbfd;
+        }
+        .flowrun-batch-body.open { display: block; }
+        .flowrun-batch-textarea {
+            width: 100%;
+            box-sizing: border-box;
+            min-height: 62px;
+            max-height: 140px;
+            resize: vertical;
+            border: 1px solid #cbdce6;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #0f2a38;
+            background: #fff;
+            outline: none;
+        }
+        .flowrun-batch-textarea:focus {
+            border-color: var(--flowrun-blue);
+            box-shadow: 0 0 0 2px rgba(1, 86, 146, 0.12);
+        }
+        .flowrun-batch-hint {
+            margin-top: 4px;
+            font-size: 11px;
+            color: #547282;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .flowrun-batch-echo {
+            display: block;
+            color: #0369a1;
+            font-size: 0.92em;
+            opacity: 0.9;
+        }
+
+        /* Zoom Fit-Width button & clean bottom margin */
+        .flowrun-zoom-controls .flowrun-zoom-fitw {
+            border-left: 1px solid #d7e7ee;
+            margin-left: 2px;
+            padding-left: 5px;
+            border-radius: 0 5px 5px 0;
+        }
+
+        /* ================= Responsive Mobile / Tablet Tabs (<= 900px) ================= */
+        .flowrun-mobile-tabs {
+            display: none;
+            flex: 0 0 auto;
+            background: #ffffff;
+            border-top: 1px solid #d2e4ec;
+            padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+            gap: 4px;
+            z-index: 30;
+            box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+        }
+        .flowrun-mobile-tab {
+            flex: 1 1 0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            padding: 5px 4px !important;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: #4b6978;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 140ms ease, color 140ms ease;
+        }
+        .flowrun-mobile-tab .material-icons {
+            font-size: 19px !important;
+            color: inherit !important;
+        }
+        .flowrun-mobile-tab.active {
+            background: #e6f4fb;
+            color: var(--flowrun-blue);
+        }
+        .flowrun-mobile-tab-dot {
+            display: none;
+            position: absolute;
+            top: 4px;
+            right: calc(50% - 14px);
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #16a34a;
+            box-shadow: 0 0 0 2px #fff;
+        }
+        .flowrun-mobile-tab.has-dot .flowrun-mobile-tab-dot { display: block; }
+
+        .flowrun-instance.flowrun-compact-tabs .flowrun-mobile-tabs {
+            display: flex;
+        }
+        .flowrun-instance.flowrun-compact-tabs .flowrun-panel-dockbar,
+        .flowrun-instance.flowrun-compact-tabs .flowrun-splitter {
+            display: none !important;
+        }
+        .flowrun-instance.flowrun-compact-tabs .flowrun-dock-bottom {
+            flex: 1 1 0 !important;
+            flex-basis: auto !important;
+            width: 100%;
+            min-height: 0;
+        }
+        .flowrun-instance.flowrun-compact-tabs .flowrun-dock-bottom > .flowrun--panel {
+            width: 100%;
+            height: 100%;
+        }
+        .flowrun-instance.flowrun-compact-tabs .flowrun-batch-wrap {
+            padding-right: 36px;
+        }
+        .flowrun-instance.flowrun-compact-tabs .flowrun-gen-code pre,
+        .flowrun-instance.flowrun-compact-tabs .flowrun-gen-code code {
+            font-size: 12.5px !important;
+            line-height: 1.48 !important;
+        }
     </style>
 </head>
 
@@ -2765,6 +3144,7 @@
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
+                <button type="button" class="flowrun-lint-pill flowrun--hidden" title="Lihat daftar peringatan / kesalahan program"><span class="material-icons">error_outline</span><span class="flowrun-lint-pill-txt">0</span></button>
                 <button class="flowrun-btn-structs" title="Kelola Tipe Data Struct"><span class="material-icons">data_object</span></button>
                 <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;stack&gt;, &lt;queue&gt;, &lt;map&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
                 <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
@@ -2798,8 +3178,9 @@
                     <div class="flowrun-trash-zone"><span class="material-icons" style="font-size:17px">delete</span><span>Lepas untuk hapus</span></div>
                     <div class="flowrun-zoom-controls" aria-label="Kontrol zoom">
                         <button type="button" class="flowrun-zoom-out" title="Perkecil (Ctrl+-)"><span class="material-icons" style="font-size:15px">remove</span></button>
-                        <button type="button" class="flowrun-zoom-pct" title="Reset zoom (Ctrl+0)">100%</button>
+                        <button type="button" class="flowrun-zoom-pct" title="Pas semua (Ctrl+0)">100%</button>
                         <button type="button" class="flowrun-zoom-in" title="Perbesar (Ctrl+=)"><span class="material-icons" style="font-size:15px">add</span></button>
+                        <button type="button" class="flowrun-zoom-fitw" title="Sesuaikan lebar agar teks terbaca"><span class="material-icons" style="font-size:15px">fit_screen</span></button>
                     </div>
                     <div class="flowrun-debug-vars"></div>
                 </div>
@@ -2807,6 +3188,22 @@
         </div>
 
         <div class="flowrun-output flowrun--panel">
+            <div class="flowrun-batch-wrap">
+                <div class="flowrun-batch-bar">
+                    <button type="button" class="flowrun-batch-toggle" title="Isi daftar baris input terlebih dahulu sebelum menjalankan program">
+                        <span class="material-icons">playlist_play</span>
+                        <span class="flowrun-batch-label">Input Batch</span>
+                    </button>
+                    <button type="button" class="flowrun-batch-clear flowrun--hidden" title="Kosongkan Input Batch">Bersihkan</button>
+                </div>
+                <div class="flowrun-batch-body">
+                    <textarea class="flowrun-batch-textarea" rows="3" placeholder="Tempel baris input di sini (1 baris = 1 blok Input) sebelum klik Jalankan…"></textarea>
+                    <div class="flowrun-batch-hint">
+                        <span class="flowrun-batch-status">Kosong — program akan meminta input manual</span>
+                        <span>1 baris = 1 Input</span>
+                    </div>
+                </div>
+            </div>
             <div class="flowrun-scratchpad">
                 <div class="flowrun-output-statement"></div>
                 <div class="flowrun-output-syntax"></div>
@@ -2933,8 +3330,9 @@
             normalise,
             languages,
             check_expr,
+            validate_program,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261216s';
+        } from './wasm/flowrun_wasm.js?v=20261216t';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -3549,8 +3947,76 @@
             if (cbC) cbC.checked = !!program.config.showGenCode;
         }
 
+        function isCompactViewport() {
+            return window.innerWidth <= 900;
+        }
+        let activeMobileTab = 'diagram';
+        let mobileTabsBar = null;
+
+        function setMobileTab(tab) {
+            activeMobileTab = tab;
+            if (mobileTabsBar) {
+                mobileTabsBar.querySelectorAll('.flowrun-mobile-tab').forEach(b => {
+                    b.classList.toggle('active', b.dataset.tab === tab);
+                    if (b.dataset.tab === tab) b.classList.remove('has-dot');
+                });
+            }
+            updateLayout();
+            if (tab === 'diagram') setTimeout(loadCurrentFunction, 30);
+            if (tab === 'code') renderCode();
+        }
+
+        function markMobileTabDot(tab) {
+            if (!isCompactViewport() || activeMobileTab === tab || !mobileTabsBar) return;
+            const b = mobileTabsBar.querySelector(`.flowrun-mobile-tab[data-tab="${tab}"]`);
+            if (b) b.classList.add('has-dot');
+        }
+
         function updateLayout() {
             if (!dockDom) return;
+            const compact = isCompactViewport();
+            mountElem.classList.toggle('flowrun-compact-tabs', compact);
+
+            if (compact) {
+                for (const side of ['top', 'left', 'right']) {
+                    dockDom.docks[side].classList.add('flowrun--hidden');
+                    dockDom.docks[side].dataset.sig = '';
+                    dockDom.splitters[side].classList.add('flowrun--hidden');
+                }
+                dockDom.splitters.bottom.classList.add('flowrun--hidden');
+                if (activeMobileTab === 'diagram') {
+                    dockDom.middleRow.classList.remove('flowrun--hidden');
+                    el.diagram.classList.remove('flowrun--hidden');
+                    dockDom.docks.bottom.classList.add('flowrun--hidden');
+                    dockDom.docks.bottom.dataset.sig = '';
+                } else {
+                    dockDom.middleRow.classList.add('flowrun--hidden');
+                    const panel = panelElemOf(activeMobileTab);
+                    const bDock = dockDom.docks.bottom;
+                    bDock.classList.remove('flowrun--hidden');
+                    bDock.style.flexBasis = '';
+                    if (bDock.dataset.sig !== ('tab:' + activeMobileTab)) {
+                        bDock.dataset.sig = 'tab:' + activeMobileTab;
+                        bDock.innerText = '';
+                        panel.classList.remove('flowrun--hidden');
+                        panel.style.flexGrow = '1';
+                        panel.style.flexBasis = '0';
+                        bDock.append(panel);
+                    }
+                    panel.classList.remove('flowrun--hidden');
+                }
+                el.debugVariables.classList.toggle('flowrun--hidden', !program.config.showDebugVars);
+                el.flowrunDrawIoBtns.classList.toggle('flowrun--hidden', !program.config.showIoBtns);
+                if (mobileTabsBar) {
+                    mobileTabsBar.querySelectorAll('.flowrun-mobile-tab').forEach(b => {
+                        b.classList.toggle('active', b.dataset.tab === activeMobileTab);
+                    });
+                }
+                return;
+            }
+
+            dockDom.middleRow.classList.remove('flowrun--hidden');
+            el.diagram.classList.remove('flowrun--hidden');
             const mobile = isMobileViewport();
             const buckets = { left: [], right: [], top: [], bottom: [] };
             for (const key of ['functions', 'output', 'code']) {
@@ -4271,6 +4737,31 @@
             setTimeout(updateZoomBadge, 60);
         }
 
+        function fitDiagramWidth() {
+            if (!gv || !window.d3) return;
+            const svg = el.drawArea.querySelector('svg');
+            const zb = gv.zoomBehavior && gv.zoomBehavior();
+            const zSel = gv.zoomSelection && gv.zoomSelection();
+            const g0 = svg && svg.querySelector('g.graph');
+            if (!svg || !zb || !zSel || zSel.empty() || !g0) return;
+            const areaRect = el.drawArea.getBoundingClientRect();
+            const gRect = g0.getBoundingClientRect();
+            const bbox = g0.getBBox();
+            const curT = d3.zoomTransform(svg);
+            if (!bbox || bbox.width <= 0 || gRect.width <= 0 || areaRect.width <= 0) return;
+            const targetPxW = Math.min(areaRect.width * 0.84, Math.max(420, bbox.width * 1.12));
+            const ratio = targetPxW / gRect.width;
+            const newK = Math.max(baseZoomK * 0.9, Math.min(baseZoomK * 3.8, curT.k * ratio));
+            const scaleFactor = newK / curT.k;
+            // Center horizontally & place top of diagram near top edge of canvas
+            const curCenterX = (gRect.left + gRect.right) / 2 - areaRect.left;
+            const curTopY = gRect.top - areaRect.top;
+            const tx = areaRect.width / 2 - (curCenterX - curT.x) * scaleFactor;
+            const ty = 22 - (curTopY - curT.y) * scaleFactor;
+            zSel.transition().duration(180).call(zb.transform, d3.zoomIdentity.translate(tx, ty).scale(newK));
+            setTimeout(updateZoomBadge, 210);
+        }
+
         function getGraphviz() {
             if (!gv) {
                 gv = d3.select(el.drawArea).graphviz({ zoom: true, fit: true });
@@ -4344,7 +4835,139 @@
                     });
                     highlightExecuting(dbgCurrent);
                     updateBreakpointMarkers();
+                    runProgramLint();
                 });
+        }
+
+        /* ================= Static Canvas Linter ================= */
+        let lastLintErrors = [];
+        let lintByStmtId = new Map();
+        let lintPopover = null;
+
+        let lintTimer = null;
+        function scheduleLint() {
+            clearTimeout(lintTimer);
+            lintTimer = setTimeout(runProgramLint, 100);
+        }
+
+        function runProgramLint() {
+            if (!wasmReady) return;
+            let res;
+            try {
+                res = JSON.parse(validate_program(JSON.stringify(program)));
+            } catch (_) {
+                return;
+            }
+            lastLintErrors = Array.isArray(res.errors) ? res.errors : [];
+            lintByStmtId = new Map();
+            for (const err of lastLintErrors) {
+                if (!err.id) continue;
+                if (!lintByStmtId.has(err.id)) lintByStmtId.set(err.id, []);
+                lintByStmtId.get(err.id).push(err);
+            }
+            if (el.lintPill) {
+                const n = lastLintErrors.length;
+                el.lintPill.classList.toggle('flowrun--hidden', n === 0);
+                const txt = el.lintPill.querySelector('.flowrun-lint-pill-txt');
+                if (txt) txt.textContent = `Masalah (${n})`;
+            }
+            applyLintMarkers();
+            // Refresh inline lint banner if a statement is open in editor
+            if (selectedStmtId && el.stmtOutput) {
+                el.stmtOutput.querySelectorAll('.flowrun-stmt-lint-banner').forEach(b => b.remove());
+                const stmtErrs = lintByStmtId.get(selectedStmtId);
+                if (stmtErrs && stmtErrs.length) {
+                    const ban = document.createElement('div');
+                    ban.className = 'flowrun-stmt-lint-banner';
+                    const ic = document.createElement('span');
+                    ic.className = 'material-icons';
+                    ic.textContent = 'error_outline';
+                    const txt = document.createElement('div');
+                    stmtErrs.forEach((e, idx) => {
+                        if (idx > 0) txt.append(document.createElement('br'));
+                        txt.append(document.createTextNode(e.message));
+                    });
+                    ban.append(ic, txt);
+                    el.stmtOutput.append(ban);
+                }
+            }
+            if (lintPopover && lintPopover.classList.contains('active')) renderLintPopover();
+        }
+
+        function applyLintMarkers() {
+            el.drawArea.querySelectorAll('.node').forEach(n => {
+                const id = (n.id || '').split('#')[0];
+                const errs = lintByStmtId.get(id);
+                if (errs && errs.length) {
+                    n.classList.add('flowrun--lint-error');
+                    let t = n.querySelector('title');
+                    if (!t) {
+                        t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+                        n.prepend(t);
+                    }
+                    t.textContent = errs.map(e => '⚠ ' + e.message).join('\n');
+                } else {
+                    n.classList.remove('flowrun--lint-error');
+                }
+            });
+        }
+
+        function renderLintPopover() {
+            if (!lintPopover) return;
+            lintPopover.innerHTML = '';
+            const head = document.createElement('div');
+            head.className = 'flowrun-lint-pop-head';
+            head.innerHTML = `<span>Daftar Masalah (${lastLintErrors.length})</span><span style="font-weight:500;font-size:11px">Klik untuk lompat</span>`;
+            lintPopover.append(head);
+            if (!lastLintErrors.length) {
+                const ok = document.createElement('div');
+                ok.style.cssText = 'padding:12px;font-size:12px;color:#15803d;';
+                ok.textContent = 'Tidak ada masalah terdeteksi.';
+                lintPopover.append(ok);
+                return;
+            }
+            for (const err of lastLintErrors) {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'flowrun-lint-row';
+                const ic = document.createElement('span');
+                ic.className = 'material-icons';
+                ic.textContent = 'error_outline';
+                const body = document.createElement('div');
+                const fnTag = document.createElement('span');
+                fnTag.className = 'flowrun-lint-fn';
+                fnTag.textContent = err.fnName || err.fnId || 'main';
+                const msg = document.createElement('span');
+                msg.textContent = err.message;
+                body.append(fnTag, msg);
+                row.append(ic, body);
+                row.onclick = () => {
+                    lintPopover.classList.remove('active');
+                    if (err.fnId && err.fnId !== currFunId) {
+                        currFunId = err.fnId;
+                        loadFunctions();
+                    }
+                    selectedStmtId = err.id || null;
+                    loadCurrentFunction();
+                    if (err.id) {
+                        editStatement(err.id);
+                        if (isCompactViewport()) setMobileTab('output');
+                    }
+                };
+                lintPopover.append(row);
+            }
+        }
+
+        function toggleLintPopover() {
+            if (!lintPopover || !el.lintPill) return;
+            const willOpen = !lintPopover.classList.contains('active');
+            hideAllMenus();
+            if (!willOpen) return;
+            renderLintPopover();
+            const r = el.lintPill.getBoundingClientRect();
+            lintPopover.style.top = Math.min(window.innerHeight - 240, r.bottom + 6) + 'px';
+            lintPopover.style.left = Math.max(8, Math.min(window.innerWidth - 370, r.left)) + 'px';
+            lintPopover.classList.add('active');
         }
 
         function clearSelected() {
@@ -4573,6 +5196,7 @@
 
         function makeNameInput(size, value, placeholder, validate, onChange) {
             const inp = makeInputText(size, value, placeholder);
+            if (!validate) attachExprAutocomplete(inp);
             inp.oninput = () => {
                 recordTextEdit();
                 const snap = snapshot();
@@ -4587,12 +5211,302 @@
                 }
                 scheduleDiagram();
                 renderCode();
+                scheduleLint();
             };
             return inp;
         }
 
+        let activeExprInput = null;
+        let activeExprSel = { start: 0, end: 0 };
+        let acPopup = null;
+        let acState = { input: null, items: [], index: 0, replaceStart: 0, replaceEnd: 0 };
+
+        function ensureBuiltinsCatalog() {
+            if (!cachedBuiltinsCatalog && wasmReady) {
+                try { cachedBuiltinsCatalog = JSON.parse(builtins_catalog()); }
+                catch (_) { cachedBuiltinsCatalog = []; }
+            }
+            return cachedBuiltinsCatalog || [];
+        }
+
+        function collectScopeVars(fun) {
+            const vars = new Map();
+            if (!fun) return vars;
+            for (const p of (fun.parameters || [])) {
+                if (p.name) vars.set(p.name, { tpe: p.tpe, structName: p.structName || null });
+            }
+            const walk = stmts => {
+                for (const s of (stmts || [])) {
+                    if (s['@type'] === 'Declare' && s.name) {
+                        vars.set(s.name, { tpe: s.tpe, structName: s.structName || null });
+                    } else if (s['@type'] === 'ForLoop' && s.varName) {
+                        if (!vars.has(s.varName)) vars.set(s.varName, { tpe: 'Integer', structName: null });
+                    }
+                    if (s.trueBlock) walk(s.trueBlock.statements);
+                    if (s.falseBlock) walk(s.falseBlock.statements);
+                    if (s.body) walk(s.body.statements);
+                }
+            };
+            walk(fun.statements);
+            return vars;
+        }
+
+        function resolveExprChainStruct(chainText, scopeVars) {
+            const parts = chainText.split('.').map(p => p.trim()).filter(Boolean);
+            if (!parts.length) return null;
+            const rootName = parts[0].replace(/\[.*$/, '');
+            const rootInfo = scopeVars.get(rootName);
+            if (!rootInfo) return null;
+            let curStruct = rootInfo.structName || null;
+            let curType = rootInfo.tpe;
+            if (parts[0].includes('[') && curType === 'StructArray') curType = 'Struct';
+            for (let i = 1; i < parts.length; i++) {
+                if (!curStruct) return null;
+                const def = ensureStructs().find(st => st.name === curStruct);
+                if (!def) return null;
+                const fname = parts[i].replace(/\[.*$/, '');
+                const fdef = (def.fields || []).find(f => f.name === fname);
+                if (!fdef) return null;
+                curType = fdef.tpe;
+                curStruct = fdef.structName || null;
+                if (parts[i].includes('[') && curType === 'StructArray') curType = 'Struct';
+            }
+            if (curType === 'Struct' && curStruct) return curStruct;
+            return null;
+        }
+
+        function hideAutocomplete() {
+            if (acPopup) acPopup.classList.remove('active');
+            acState.items = [];
+        }
+
+        function computeAutocompleteItems(inp, force) {
+            const pos = inp.selectionStart ?? inp.value.length;
+            const before = inp.value.slice(0, pos);
+            const scopeVars = collectScopeVars(currFun());
+
+            // 1. Struct field completion after dot: e.g. m. or daftar[0].n or m.alamat.
+            const dotMatch = before.match(/([A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?(?:\.[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?)*)\.([A-Za-z0-9_]*)$/);
+            if (dotMatch) {
+                const chain = dotMatch[1];
+                const prefix = (dotMatch[2] || '').toLowerCase();
+                const structName = resolveExprChainStruct(chain, scopeVars);
+                if (structName) {
+                    const def = ensureStructs().find(st => st.name === structName);
+                    if (def && def.fields) {
+                        const items = def.fields
+                            .filter(f => !prefix || f.name.toLowerCase().startsWith(prefix) || f.name.toLowerCase().includes(prefix))
+                            .map(f => ({
+                                label: f.name,
+                                insert: f.name,
+                                kind: 'field',
+                                badge: f.tpe === 'Struct' ? (f.structName || 'Struct') : (TYPE_PRETTY[f.tpe] || f.tpe),
+                                cursorOffset: 0,
+                            }));
+                        return { items, replaceStart: pos - dotMatch[2].length, replaceEnd: pos };
+                    }
+                }
+                return { items: [], replaceStart: pos, replaceEnd: pos };
+            }
+
+            // 2. General identifier / builtin / struct constructor completion
+            const wordMatch = before.match(/([A-Za-z_][A-Za-z0-9_]*)$/);
+            const rawWord = wordMatch ? wordMatch[1] : '';
+            if (!force && rawWord.length < 2) return { items: [], replaceStart: pos, replaceEnd: pos };
+            const q = rawWord.toLowerCase();
+
+            const scored = [];
+            const pushMatch = (name, item) => {
+                const nl = name.toLowerCase();
+                if (q && !nl.includes(q)) return;
+                if (q && nl === q && !force) return;
+                const rank = !q ? 2 : (nl.startsWith(q) ? 0 : 1);
+                scored.push({ rank, name, item });
+            };
+
+            for (const [vname, info] of scopeVars.entries()) {
+                pushMatch(vname, {
+                    label: vname,
+                    insert: vname,
+                    kind: 'var',
+                    badge: prettyTypeWithStruct(info.tpe, info.structName),
+                    cursorOffset: 0,
+                });
+            }
+            for (const st of ensureStructs()) {
+                const argsHint = (st.fields || []).map(f => f.name).join(', ');
+                pushMatch(st.name, {
+                    label: `${st.name}(${argsHint})`,
+                    insert: `${st.name}()`,
+                    kind: 'struct',
+                    badge: 'Struct',
+                    cursorOffset: -1,
+                });
+            }
+            for (const f of (program.functions || [])) {
+                const pHint = (f.parameters || []).map(p => p.name).join(', ');
+                pushMatch(f.name, {
+                    label: `${f.name}(${pHint})`,
+                    insert: `${f.name}()`,
+                    kind: 'fn',
+                    badge: 'Fungsi',
+                    cursorOffset: f.parameters?.length ? -1 : 0,
+                });
+            }
+            for (const b of ensureBuiltinsCatalog()) {
+                const hasArgs = /\([^)]+\)/.test(b.signature || '');
+                pushMatch(b.name, {
+                    label: b.signature || (b.name + '()'),
+                    insert: `${b.name}()`,
+                    kind: 'builtin',
+                    badge: b.header || 'Stdlib',
+                    cursorOffset: hasArgs ? -1 : 0,
+                });
+            }
+
+            scored.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+            return {
+                items: scored.slice(0, 10).map(s => s.item),
+                replaceStart: pos - rawWord.length,
+                replaceEnd: pos,
+            };
+        }
+
+        function renderAutocomplete(inp, force = false) {
+            if (!acPopup || !inp || inp.disabled || readOnlyMode) { hideAutocomplete(); return; }
+            const { items, replaceStart, replaceEnd } = computeAutocompleteItems(inp, force);
+            if (!items.length) { hideAutocomplete(); return; }
+            acState = { input: inp, items, index: 0, replaceStart, replaceEnd };
+
+            const drawPopup = () => {
+                acPopup.innerHTML = '';
+                acState.items.forEach((it, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'flowrun-ac-item' + (idx === acState.index ? ' is-active' : '');
+                    const main = document.createElement('span');
+                    main.className = 'flowrun-ac-main';
+                    main.textContent = it.label;
+                    const meta = document.createElement('span');
+                    meta.className = 'flowrun-ac-meta';
+                    const badge = document.createElement('span');
+                    badge.className = 'flowrun-ac-badge' + (it.kind === 'field' ? ' is-field' : it.kind === 'var' ? ' is-var' : it.kind === 'struct' ? ' is-struct' : it.kind === 'fn' ? ' is-fn' : '');
+                    badge.textContent = it.badge;
+                    meta.append(badge);
+                    row.append(main, meta);
+                    row.onmousedown = e => {
+                        e.preventDefault();
+                        applyAutocompleteItem(idx);
+                    };
+                    acPopup.append(row);
+                });
+            };
+            drawPopup();
+
+            const rect = inp.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom;
+            acPopup.style.left = Math.max(8, Math.min(window.innerWidth - 320, rect.left)) + 'px';
+            if (spaceBelow < 180 && rect.top > 200) {
+                acPopup.style.top = Math.max(8, rect.top - Math.min(230, acState.items.length * 30 + 12)) + 'px';
+            } else {
+                acPopup.style.top = (rect.bottom + 4) + 'px';
+            }
+            acPopup.classList.add('active');
+        }
+
+        function applyAutocompleteItem(idx) {
+            const it = acState.items[idx];
+            const inp = acState.input;
+            if (!it || !inp) return;
+            const before = inp.value.slice(0, acState.replaceStart);
+            const after = inp.value.slice(acState.replaceEnd);
+            inp.value = before + it.insert + after;
+            const caret = before.length + it.insert.length + (it.cursorOffset || 0);
+            inp.focus();
+            inp.setSelectionRange(caret, caret);
+            activeExprInput = inp;
+            activeExprSel = { start: caret, end: caret };
+            hideAutocomplete();
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        function attachExprAutocomplete(inp) {
+            inp.classList.add('flowrun-expr-input');
+            const remember = () => {
+                activeExprInput = inp;
+                activeExprSel = { start: inp.selectionStart ?? inp.value.length, end: inp.selectionEnd ?? inp.value.length };
+            };
+            inp.addEventListener('focus', remember);
+            inp.addEventListener('click', remember);
+            inp.addEventListener('keyup', remember);
+            inp.addEventListener('input', () => {
+                remember();
+                renderAutocomplete(inp, false);
+            });
+            inp.addEventListener('blur', () => {
+                setTimeout(() => {
+                    if (acState.input === inp) hideAutocomplete();
+                }, 140);
+            });
+            inp.addEventListener('keydown', e => {
+                if (e.ctrlKey && e.code === 'Space') {
+                    e.preventDefault();
+                    renderAutocomplete(inp, true);
+                    return;
+                }
+                if (!acPopup || !acPopup.classList.contains('active') || acState.input !== inp) return;
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    acState.index = (acState.index + 1) % acState.items.length;
+                    acPopup.querySelectorAll('.flowrun-ac-item').forEach((n, i) => n.classList.toggle('is-active', i === acState.index));
+                    acPopup.querySelector('.flowrun-ac-item.is-active')?.scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    acState.index = (acState.index - 1 + acState.items.length) % acState.items.length;
+                    acPopup.querySelectorAll('.flowrun-ac-item').forEach((n, i) => n.classList.toggle('is-active', i === acState.index));
+                    acPopup.querySelector('.flowrun-ac-item.is-active')?.scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    applyAutocompleteItem(acState.index);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    hideAutocomplete();
+                }
+            });
+        }
+
+        function insertSnippetIntoActiveExpr(snippet) {
+            let target = (activeExprInput && document.contains(activeExprInput) && !activeExprInput.disabled)
+                ? activeExprInput
+                : el.stmtOutput.querySelector('.flowrun-expr-input:not(:disabled)');
+            if (!target) {
+                copyToClipboard(snippet, `Pilih blok ekspresi dulu — disalin: ${snippet}`);
+                return false;
+            }
+            const start = (target === activeExprInput) ? activeExprSel.start : target.value.length;
+            const end = (target === activeExprInput) ? activeExprSel.end : target.value.length;
+            const before = target.value.slice(0, start);
+            const after = target.value.slice(end);
+            target.value = before + snippet + after;
+            target.focus();
+            const openIdx = snippet.indexOf('(');
+            const closeIdx = snippet.lastIndexOf(')');
+            if (openIdx >= 0 && closeIdx > openIdx + 1) {
+                target.setSelectionRange(start + openIdx + 1, start + closeIdx);
+            } else {
+                const endPos = start + snippet.length;
+                target.setSelectionRange(endPos, endPos);
+            }
+            activeExprInput = target;
+            activeExprSel = { start: target.selectionStart, end: target.selectionEnd };
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            hideAutocomplete();
+            toast(`Disisipkan: ${snippet}`, '#015692');
+            return true;
+        }
+
         function makeExprInput(size, value, placeholder, onChange) {
             const inp = makeInputText(size, value, placeholder);
+            attachExprAutocomplete(inp);
             inp.oninput = () => {
                 recordTextEdit();
                 const snap = snapshot();
@@ -4605,6 +5519,7 @@
                 }
                 scheduleDiagram();
                 renderCode();
+                scheduleLint();
             };
             return inp;
         }
@@ -4891,6 +5806,23 @@
                     break;
                 }
             }
+            // Show inline lint banner if this statement has static validation errors
+            const stmtErrs = lintByStmtId.get(stmtId);
+            if (stmtErrs && stmtErrs.length) {
+                const ban = document.createElement('div');
+                ban.className = 'flowrun-stmt-lint-banner';
+                const ic = document.createElement('span');
+                ic.className = 'material-icons';
+                ic.textContent = 'error_outline';
+                const txt = document.createElement('div');
+                stmtErrs.forEach((e, idx) => {
+                    if (idx > 0) txt.append(document.createElement('br'));
+                    txt.append(document.createTextNode(e.message));
+                });
+                ban.append(ic, txt);
+                el.stmtOutput.append(ban);
+            }
+            markMobileTabDot('output');
         }
 
         function deselect() {
@@ -4909,6 +5841,8 @@
             if (layoutPopover) layoutPopover.classList.remove('active');
             if (exportMenu) exportMenu.classList.remove('active');
             if (accountPopover) accountPopover.classList.remove('active');
+            if (lintPopover) lintPopover.classList.remove('active');
+            hideAutocomplete();
         }
 
         function setEdgeIds(edgeId) {
@@ -5563,11 +6497,35 @@
             handleExecStatus(status, false, token, costMs);
         }
 
+        let batchInputQueue = [];
+        function getBatchInputLines() {
+            const raw = el.batchTextarea ? el.batchTextarea.value : '';
+            if (!raw.trim()) return [];
+            const lines = raw.replace(/\r\n/g, '\n').split('\n');
+            while (lines.length && lines[lines.length - 1] === '') lines.pop();
+            return lines;
+        }
+        function syncBatchUI() {
+            if (!el.batchToggle) return;
+            const lines = getBatchInputLines();
+            const n = lines.length;
+            el.batchToggle.classList.toggle('has-lines', n > 0);
+            if (el.batchLabel) el.batchLabel.textContent = n > 0 ? `Input Batch (${n})` : 'Input Batch';
+            if (el.batchClearBtn) el.batchClearBtn.classList.toggle('flowrun--hidden', n === 0);
+            if (el.batchStatus) {
+                el.batchStatus.textContent = n > 0
+                    ? `Siap mengumpan ${n} baris input otomatis saat Jalankan`
+                    : 'Kosong — program akan meminta input manual';
+            }
+        }
+
         function startExecution(stepMode) {
             if (!wasmReady) return;
             clearRunTimer();
             const token = ++runToken;
+            batchInputQueue = getBatchInputLines();
             ensureOutputVisible();
+            markMobileTabDot('output');
             clearAllOutput();
             clearErrorNodes();
             clearSelected();
@@ -5577,6 +6535,9 @@
 
             startedAt = new Date();
             appendHelpLine(`[Dimulai: ${fmtTime(startedAt)}]`);
+            if (batchInputQueue.length) {
+                appendHelpLine(`[Input Batch aktif: ${batchInputQueue.length} baris siap diumpankan]`);
+            }
             setRunningState(true, stepMode ? 'STEP' : 'AUTO');
 
             try {
@@ -5656,7 +6617,7 @@
                 }
                 syncExecButtons();
 
-                askUserInput(status, val => {
+                const submitInputValue = val => {
                     if (token !== runToken || !dbg) return;
                     const next = JSON.parse(dbg.answer(val));
                     if (resumeAuto) {
@@ -5675,12 +6636,34 @@
                         runMode = 'step';
                         handleExecStatus(next, true, token, 0);
                     }
-                });
+                };
+
+                if (batchInputQueue.length > 0) {
+                    const batchVal = batchInputQueue.shift();
+                    const echoEl = document.createElement('span');
+                    echoEl.className = 'flowrun-batch-echo';
+                    echoEl.textContent = `› ${status.name || 'input'} = ${batchVal}`;
+                    el.runtimeOutput.append(echoEl);
+                    scrollOutputToBottom();
+                    if (resumeAuto && execDelayMs > 0) {
+                        runTimer = setTimeout(() => {
+                            runTimer = null;
+                            submitInputValue(batchVal);
+                        }, Math.min(execDelayMs, 30));
+                    } else {
+                        submitInputValue(batchVal);
+                    }
+                    return;
+                }
+
+                if (isCompactViewport()) setMobileTab('output');
+                askUserInput(status, submitInputValue);
                 return;
             }
 
             if (status.status === 'finished') {
                 clearRunTimer();
+                markMobileTabDot('output');
                 const finishedAt = new Date();
                 const sec = ((finishedAt - startedAt) / 1000).toFixed(3);
                 appendHelpLine(`[Selesai: ${fmtTime(finishedAt)}]`);
@@ -7338,7 +8321,15 @@
                 zoomInBtn: q('.flowrun-zoom-in'),
                 zoomOutBtn: q('.flowrun-zoom-out'),
                 zoomPctBtn: q('.flowrun-zoom-pct'),
+                zoomFitWBtn: q('.flowrun-zoom-fitw'),
                 clearOutputBtn: q('.flowrun-btn-clear-output'),
+                lintPill: q('.flowrun-lint-pill'),
+                batchToggle: q('.flowrun-batch-toggle'),
+                batchLabel: q('.flowrun-batch-label'),
+                batchClearBtn: q('.flowrun-batch-clear'),
+                batchBody: q('.flowrun-batch-body'),
+                batchTextarea: q('.flowrun-batch-textarea'),
+                batchStatus: q('.flowrun-batch-status'),
             };
 
             // Clone prototypes from transient container, THEN remove it (exactly like FlowRunElements.scala!)
@@ -7401,9 +8392,35 @@
                 </div>
             `;
 
+            mobileTabsBar = document.createElement('nav');
+            mobileTabsBar.className = 'flowrun-mobile-tabs';
+            mobileTabsBar.setAttribute('aria-label', 'Navigasi Panel');
+            for (const [tabKey, iconName, labelText] of [
+                ['diagram', 'account_tree', 'Diagram'],
+                ['functions', 'data_object', 'Fungsi & Struct'],
+                ['output', 'terminal', 'Output'],
+                ['code', 'code', 'Kode'],
+            ]) {
+                const tb = document.createElement('button');
+                tb.type = 'button';
+                tb.className = 'flowrun-mobile-tab' + (tabKey === activeMobileTab ? ' active' : '');
+                tb.dataset.tab = tabKey;
+                tb.innerHTML = `<span class="material-icons">${iconName}</span><span>${labelText}</span><span class="flowrun-mobile-tab-dot"></span>`;
+                tb.onclick = () => setMobileTab(tabKey);
+                mobileTabsBar.append(tb);
+            }
+
             mountElem.innerText = '';
-            mountElem.append(readonlyBanner, docks.top, splitters.top, middleRow, splitters.bottom, docks.bottom);
+            mountElem.append(readonlyBanner, docks.top, splitters.top, middleRow, splitters.bottom, docks.bottom, mobileTabsBar);
             dockDom = { docks, splitters, middleRow };
+
+            lintPopover = document.createElement('div');
+            lintPopover.className = 'flowrun-lint-popover';
+            document.body.appendChild(lintPopover);
+
+            acPopup = document.createElement('div');
+            acPopup.className = 'flowrun-ac-popup';
+            document.body.appendChild(acPopup);
 
             // Build floating Export dropdown menu
             exportMenu = document.createElement('div');
@@ -8029,12 +9046,15 @@
             wireConfigCheckbox(el.echoEnteredValueCheckbox, 'echoEnteredValue', false, false);
 
             let resizeTimer = null;
+            let lastWasCompact = isCompactViewport();
             window.addEventListener('resize', () => {
                 clearTimeout(resizeTimer);
                 resizeTimer = setTimeout(() => {
                     const nowMobile = isMobileViewport();
-                    if (nowMobile !== lastWasMobile) {
+                    const nowCompact = isCompactViewport();
+                    if (nowMobile !== lastWasMobile || nowCompact !== lastWasCompact) {
                         lastWasMobile = nowMobile;
+                        lastWasCompact = nowCompact;
                         if (typeof window.__syncPaletteCollapsed === 'function') window.__syncPaletteCollapsed();
                         updateLayout();
                     }
@@ -8050,12 +9070,37 @@
                 }
             });
 
-            // Zoom controls (+ / % / - & reset) + clear output
+            // Zoom controls (+ / % / - / fit-width & reset) + clear output + lint + batch input
             el.zoomResetButton.onclick = () => resetCanvasZoom();
             if (el.zoomPctBtn) el.zoomPctBtn.onclick = () => resetCanvasZoom();
             if (el.zoomInBtn) el.zoomInBtn.onclick = () => zoomCanvasBy(1.2);
             if (el.zoomOutBtn) el.zoomOutBtn.onclick = () => zoomCanvasBy(1 / 1.2);
+            if (el.zoomFitWBtn) el.zoomFitWBtn.onclick = () => fitDiagramWidth();
             el.clearOutputBtn.onclick = clearRuntime;
+
+            if (el.lintPill) {
+                el.lintPill.onclick = e => {
+                    e.stopPropagation();
+                    toggleLintPopover();
+                };
+            }
+            if (el.batchToggle && el.batchBody) {
+                el.batchToggle.onclick = () => {
+                    const willOpen = !el.batchBody.classList.contains('open');
+                    el.batchBody.classList.toggle('open', willOpen);
+                    if (willOpen && el.batchTextarea) el.batchTextarea.focus();
+                };
+            }
+            if (el.batchTextarea) {
+                el.batchTextarea.oninput = syncBatchUI;
+            }
+            if (el.batchClearBtn) {
+                el.batchClearBtn.onclick = () => {
+                    if (el.batchTextarea) el.batchTextarea.value = '';
+                    syncBatchUI();
+                };
+            }
+            syncBatchUI();
 
             // Language selector
             el.codeLang.onchange = () => {
@@ -8177,12 +9222,24 @@
                     ex.className = 'flowrun-stdlib-ex';
                     ex.title = fn.example;
                     ex.textContent = fn.example;
+                    const actions = document.createElement('span');
+                    actions.className = 'flowrun-stdlib-actions';
+                    const insertBtn = document.createElement('button');
+                    insertBtn.type = 'button';
+                    insertBtn.className = 'flowrun-stdlib-insert';
+                    insertBtn.title = 'Sisipkan ke ekspresi blok yang sedang aktif';
+                    insertBtn.innerHTML = '<span class="material-icons">add_circle_outline</span>Sisipkan';
+                    insertBtn.onclick = () => {
+                        dlg.close();
+                        insertSnippetIntoActiveExpr(fn.signature || (fn.name + '()'));
+                    };
                     const copyBtn = document.createElement('button');
                     copyBtn.type = 'button';
                     copyBtn.className = 'flowrun-stdlib-copy';
                     copyBtn.innerHTML = '<span class="material-icons">content_copy</span>Salin';
                     copyBtn.onclick = () => copyToClipboard(fn.example, `Disalin: ${fn.example}`);
-                    foot.append(ex, copyBtn);
+                    actions.append(insertBtn, copyBtn);
+                    foot.append(ex, actions);
 
                     card.append(top, desc, foot);
                     bodyEl.append(card);
@@ -8203,7 +9260,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216s');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216t');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;
@@ -8211,11 +9268,27 @@
                 return;
             }
 
+            const LANG_LABELS = {
+                'c++': 'C++17',
+                'java': 'Java',
+                'python': 'Python',
+                'javascript': 'JavaScript',
+                'nodejs': 'Node.js',
+                'golang': 'Go',
+                'c': 'C',
+                'c#': 'C#',
+                'kotlin': 'Kotlin',
+                'swift': 'Swift',
+                'scala': 'Scala',
+                'ruby': 'Ruby',
+                'php': 'PHP',
+            };
+            const allLangs = [...languages().split(',').filter(Boolean), 'golang', 'nodejs'];
             el.codeLang.innerHTML = '';
-            for (const lang of languages().split(',')) {
+            for (const lang of [...new Set(allLangs)]) {
                 const opt = document.createElement('option');
                 opt.value = lang;
-                opt.textContent = lang;
+                opt.textContent = LANG_LABELS[lang] || lang;
                 el.codeLang.append(opt);
             }
 
