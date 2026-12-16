@@ -128,7 +128,141 @@
         }
 
         .flowrun-instance .flowrun-gen-code {
-            padding: 1.95rem 0.4rem 0.4rem 0.4rem;
+            display: flex !important;
+            flex-direction: column !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            container-type: inline-size;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+        .flowrun-instance .flowrun-gen-code > pre.flowrun-code {
+            flex: 1 1 0;
+            min-height: 0;
+            margin: 0 !important;
+            padding: 0.55rem 0.65rem 0.75rem 3.4em !important;
+            border-radius: 0 !important;
+            overflow: auto;
+        }
+
+        .flowrun-instance .flowrun-output {
+            display: flex !important;
+            flex-direction: column !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            container-type: inline-size;
+        }
+        .flowrun-instance .flowrun-output > .flowrun-scratchpad {
+            flex: 1 1 0;
+            min-height: 0;
+            padding: 0.45rem 0.6rem;
+        }
+        .flowrun-instance .flowrun-output > .flowrun-batch-body {
+            margin: 6px 8px 2px 8px;
+            flex: 0 0 auto;
+        }
+
+        /* Unified modern flex header bar for Output & Code panels (never overlaps at any width!) */
+        .flowrun-panel-head {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 5px 8px !important;
+            min-height: 34px;
+            box-sizing: border-box;
+            background: #f4fafc;
+            border-bottom: 1px solid #e2eef3;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .flowrun-panel-head-left,
+        .flowrun-panel-head-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            min-width: 0;
+        }
+        .flowrun-panel-head-left {
+            flex: 1 1 auto;
+            overflow: hidden;
+        }
+        .flowrun-panel-head-right {
+            flex: 0 0 auto;
+        }
+        .flowrun-code-head-ic {
+            font-size: 16px !important;
+            color: var(--flowrun-blue) !important;
+            flex-shrink: 0;
+        }
+        .flowrun-instance .flowrun-panel-head .flowrun-gencode-lang {
+            appearance: none;
+            -webkit-appearance: none;
+            min-width: 0;
+            max-width: 126px;
+            width: auto;
+            height: 25px;
+            padding: 0 22px 0 8px !important;
+            margin: 0 !important;
+            border: 1px solid #c5dbe6 !important;
+            border-radius: 6px !important;
+            background-color: #ffffff !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234b6b78' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 6px center;
+            color: #133240 !important;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            font-size: 12px !important;
+            font-weight: 600;
+            cursor: pointer;
+            text-overflow: ellipsis;
+            transition: border-color 130ms ease, box-shadow 130ms ease;
+        }
+        .flowrun-instance .flowrun-panel-head .flowrun-gencode-lang:hover {
+            border-color: #8bbdd0 !important;
+        }
+        .flowrun-instance .flowrun-panel-head .flowrun-gencode-lang:focus {
+            outline: none;
+            border-color: var(--flowrun-blue) !important;
+            box-shadow: 0 0 0 2px rgba(1, 86, 146, 0.14);
+        }
+        .flowrun-instance .flowrun-panel-head .flowrun-icon-btn {
+            position: static !important;
+            top: auto !important;
+            right: auto !important;
+            width: 26px !important;
+            height: 25px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border-radius: 6px !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            color: #4b6978 !important;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+        }
+        .flowrun-instance .flowrun-panel-head .flowrun-icon-btn .material-icons {
+            font-size: 16px !important;
+            color: inherit !important;
+        }
+        .flowrun-instance .flowrun-panel-head .flowrun-icon-btn:hover {
+            background: #e1f2fa !important;
+            border-color: #c2dfec !important;
+            color: var(--flowrun-blue) !important;
+        }
+        .flowrun-instance .flowrun-panel-head .flowrun-btn-clear-output:hover {
+            background: #fee2e2 !important;
+            border-color: #fecaca !important;
+            color: #b91c1c !important;
+        }
+        @container (max-width: 225px) {
+            .flowrun-code-head-ic { display: none !important; }
+            .flowrun-batch-toggle .flowrun-batch-label-word { display: none; }
+            .flowrun-batch-toggle { padding: 3px 6px !important; }
         }
 
         .flowrun-instance .flowrun-functions-list {
@@ -396,15 +530,18 @@
         }
 
         .flowrun-btn-clear-output {
-            top: 0.4rem;
-            right: 0.45rem;
+            position: static !important;
+            top: auto !important;
+            right: auto !important;
         }
 
         .flowrun-gen-code-btns {
-            top: 4px;
-            right: 0.5rem;
+            position: static !important;
+            top: auto !important;
+            right: auto !important;
+            width: 100%;
             align-items: center;
-            gap: 0.5rem;
+            gap: 6px;
         }
 
         .flowrun-diagram {
@@ -524,54 +661,94 @@
             transform: scaleX(1.35);
         }
 
-        /* Mini per-panel dock switcher strip */
+        /* Compact single-button per-panel dock menu trigger + floating 4-way popover */
         .flowrun-panel-dockbar {
+            position: static !important;
             display: inline-flex;
             align-items: center;
-            gap: 2px;
-            background: rgba(240, 248, 252, 0.92);
-            border: 1px solid #cfe3ea;
-            border-radius: 5px;
-            padding: 1px 2px !important;
-            opacity: 0.55;
-            transition: opacity 150ms ease, border-color 150ms ease;
+            flex-shrink: 0;
         }
 
-        .flowrun--panel:hover .flowrun-panel-dockbar,
-        .flowrun-panel-dockbar:focus-within {
-            opacity: 1;
-            border-color: #9ec5d1;
+        .flowrun-instance .flowrun-dock-trigger {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            width: 26px !important;
+            height: 25px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border-radius: 6px !important;
+            border: 1px solid #d2e4ec !important;
+            background: #ffffff !important;
+            color: #486775 !important;
+            cursor: pointer;
+            transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
         }
 
-        .flowrun-output > .flowrun-panel-dockbar {
-            position: absolute;
-            top: 0.38rem;
-            right: 2.2rem;
-            z-index: 5;
+        .flowrun-instance .flowrun-dock-trigger:hover,
+        .flowrun-instance .flowrun-dock-trigger.active {
+            background: #e1f2fa !important;
+            border-color: #8bbdd0 !important;
+            color: var(--flowrun-blue) !important;
+        }
+
+        .flowrun-dock-menu {
+            position: fixed;
+            z-index: 1210;
+            display: none;
+            background: #ffffff;
+            border: 1px solid #c3dce7;
+            border-radius: 9px;
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+            padding: 6px;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        .flowrun-dock-menu.active {
+            display: block;
+        }
+
+        .flowrun-dock-menu-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #547282;
+            padding: 2px 4px 5px;
+            letter-spacing: 0.03em;
+        }
+
+        .flowrun-dock-menu-grid {
+            display: grid;
+            grid-template-columns: repeat(4, auto);
+            gap: 4px;
         }
 
         .flowrun-dock-btn {
             display: inline-flex !important;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            width: 20px;
-            height: 18px;
-            padding: 0 !important;
-            border: none !important;
-            border-radius: 3px;
-            background: transparent !important;
-            color: #4b6b78 !important;
+            gap: 2px;
+            min-width: 44px;
+            padding: 5px 6px !important;
+            border: 1px solid #dcebf1 !important;
+            border-radius: 6px;
+            background: #f8fbfd !important;
+            color: #3b5b6a !important;
+            font-size: 10px;
+            font-weight: 600;
             cursor: pointer;
-            transition: background-color 120ms ease, color 120ms ease;
+            transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
         }
 
         .flowrun-dock-btn:hover {
-            background: rgba(141, 228, 255, 0.45) !important;
-            color: var(--flowrun-blue-darker) !important;
+            background: #e4f4fc !important;
+            border-color: #8ec5dc !important;
+            color: var(--flowrun-blue) !important;
         }
 
         .flowrun-dock-btn.active {
             background: var(--flowrun-blue) !important;
+            border-color: var(--flowrun-blue) !important;
             color: #fff !important;
         }
 
@@ -2933,52 +3110,66 @@
             background: #014373;
         }
 
-        /* Input Batch (Pre-fill Input) bar in Output panel */
-        .flowrun-batch-wrap {
-            flex: 0 0 auto;
-            margin: 0 0 6px 0;
-            padding-right: 122px;
-            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        }
-        .flowrun-batch-bar {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .flowrun-batch-toggle {
-            display: inline-flex;
+        /* Input Batch (Pre-fill Input) toggle & collapsible drawer in Output panel */
+        .flowrun-instance .flowrun-batch-toggle {
+            display: inline-flex !important;
             align-items: center;
             gap: 4px;
-            padding: 3px 9px !important;
-            border-radius: 6px;
-            border: 1px solid #cde0e9;
-            background: #f4fafc;
-            color: #1c4d63;
+            height: 25px;
+            padding: 0 8px !important;
+            margin: 0 !important;
+            border-radius: 6px !important;
+            border: 1px solid #c5dbe6 !important;
+            background: #ffffff !important;
+            color: #1c4d63 !important;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
             font-size: 11.5px;
             font-weight: 600;
+            white-space: nowrap !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
             cursor: pointer;
             transition: background-color 120ms ease, border-color 120ms ease;
         }
-        .flowrun-batch-toggle:hover {
-            background: #e6f4fb;
-            border-color: #8cc2d8;
+        .flowrun-instance .flowrun-batch-toggle:hover {
+            background: #e6f4fb !important;
+            border-color: #8cc2d8 !important;
         }
-        .flowrun-batch-toggle.has-lines {
-            background: #e0f2fe;
-            border-color: #7dd3fc;
-            color: #0369a1;
+        .flowrun-instance .flowrun-batch-toggle.has-lines {
+            background: #e0f2fe !important;
+            border-color: #7dd3fc !important;
+            color: #0369a1 !important;
         }
-        .flowrun-batch-toggle .material-icons { font-size: 14px; }
-        .flowrun-batch-clear {
-            border: none;
-            background: transparent;
-            color: #64748b;
-            font-size: 11px;
+        .flowrun-instance .flowrun-batch-toggle .material-icons {
+            font-size: 15px !important;
+            color: inherit !important;
+            flex-shrink: 0;
+        }
+        .flowrun-instance .flowrun-batch-clear {
+            width: 22px !important;
+            height: 22px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border: none !important;
+            background: transparent !important;
+            color: #64748b !important;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
             cursor: pointer;
-            padding: 2px 5px;
-            border-radius: 4px;
+            border-radius: 5px;
+            flex-shrink: 0;
         }
-        .flowrun-batch-clear:hover { background: #f1f5f9; color: #b91c1c; }
+        .flowrun-instance .flowrun-batch-clear .material-icons {
+            font-size: 14px !important;
+            color: inherit !important;
+        }
+        .flowrun-instance .flowrun-batch-clear:hover {
+            background: #fee2e2 !important;
+            color: #b91c1c !important;
+        }
+        .flowrun-instance .flowrun-batch-clear.flowrun--hidden { display: none !important; }
         .flowrun-batch-body {
             display: none;
             margin-top: 6px;
@@ -3213,20 +3404,23 @@
         </div>
 
         <div class="flowrun-output flowrun--panel">
-            <div class="flowrun-batch-wrap">
-                <div class="flowrun-batch-bar">
+            <div class="flowrun-panel-head flowrun-output-head">
+                <div class="flowrun-panel-head-left">
                     <button type="button" class="flowrun-batch-toggle" title="Isi daftar baris input terlebih dahulu sebelum menjalankan program">
                         <span class="material-icons">playlist_play</span>
-                        <span class="flowrun-batch-label">Input Batch</span>
+                        <span class="flowrun-batch-label"><span class="flowrun-batch-label-word">Input </span>Batch</span>
                     </button>
-                    <button type="button" class="flowrun-batch-clear flowrun--hidden" title="Kosongkan Input Batch">Bersihkan</button>
+                    <button type="button" class="flowrun-batch-clear flowrun--hidden" title="Kosongkan Input Batch"><span class="material-icons">close</span></button>
                 </div>
-                <div class="flowrun-batch-body">
-                    <textarea class="flowrun-batch-textarea" rows="3" placeholder="Tempel baris input di sini (1 baris = 1 blok Input) sebelum klik Jalankan…"></textarea>
-                    <div class="flowrun-batch-hint">
-                        <span class="flowrun-batch-status">Kosong — program akan meminta input manual</span>
-                        <span>1 baris = 1 Input</span>
-                    </div>
+                <div class="flowrun-panel-head-right flowrun-output-head-right">
+                    <button type="button" class="flowrun-btn-clear-output flowrun-icon-btn" title="Bersihkan output"><span class="material-icons">delete_sweep</span></button>
+                </div>
+            </div>
+            <div class="flowrun-batch-body">
+                <textarea class="flowrun-batch-textarea" rows="3" placeholder="Tempel baris input di sini (1 baris = 1 blok Input) sebelum klik Jalankan…"></textarea>
+                <div class="flowrun-batch-hint">
+                    <span class="flowrun-batch-status">Kosong — program akan meminta input manual</span>
+                    <span>1 baris = 1 Input</span>
                 </div>
             </div>
             <div class="flowrun-scratchpad">
@@ -3234,15 +3428,19 @@
                 <div class="flowrun-output-syntax"></div>
                 <div class="flowrun-output-runtime"></div>
             </div>
-            <button class="flowrun-btn-clear-output" title="Bersihkan output"> <span class="material-icons">clear</span> </button>
         </div>
 
         <div class="flowrun-gen-code flowrun--panel line-numbers">
-            <pre class="flowrun-code"></pre>
-            <div class="flowrun-gen-code-btns">
-                <button class="flowrun-btn-copy-gencode" title="Salin kode"> <span class="material-icons">code</span> </button>
-                <select class="flowrun-gencode-lang"></select>
+            <div class="flowrun-panel-head flowrun-gen-code-btns">
+                <div class="flowrun-panel-head-left">
+                    <span class="material-icons flowrun-code-head-ic">code</span>
+                    <select class="flowrun-gencode-lang" aria-label="Pilih bahasa kode sumber"></select>
+                </div>
+                <div class="flowrun-panel-head-right flowrun-code-head-right">
+                    <button type="button" class="flowrun-btn-copy-gencode flowrun-icon-btn" title="Salin kode sumber"><span class="material-icons">content_copy</span></button>
+                </div>
             </div>
+            <pre class="flowrun-code"></pre>
         </div>
 
         <!-- this whole div will be deleted -->
@@ -3922,33 +4120,78 @@
             scheduleDiagram();
         }
 
+        let activeDockMenu = null;
+        let activeDockTrigger = null;
+
+        function closeDockMenu() {
+            if (activeDockMenu) activeDockMenu.classList.remove('active');
+            if (activeDockTrigger) activeDockTrigger.classList.remove('active');
+            activeDockTrigger = null;
+        }
+
+        function ensureDockMenu() {
+            if (activeDockMenu) return activeDockMenu;
+            activeDockMenu = document.createElement('div');
+            activeDockMenu.className = 'flowrun-dock-menu';
+            document.body.appendChild(activeDockMenu);
+            return activeDockMenu;
+        }
+
         function makePanelDockBar(panelKey, titlePrefix) {
             const bar = document.createElement('div');
             bar.className = 'flowrun-panel-dockbar';
             bar.dataset.panel = panelKey;
-            for (const side of DOCK_SIDES) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'flowrun-dock-btn';
-                btn.dataset.side = side;
-                btn.title = `Pindahkan ${titlePrefix} ke ${DOCK_LABELS[side]}`;
-                btn.innerHTML = DOCK_SVGS[side];
-                btn.onclick = e => {
-                    e.stopPropagation();
-                    setPanelDock(panelKey, side);
-                };
-                bar.append(btn);
-            }
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'flowrun-dock-trigger';
+            trigger.title = `Pindahkan posisi panel ${titlePrefix}`;
+            trigger.innerHTML = DOCK_SVGS[dockState.docks[panelKey] || 'right'];
+            trigger.onclick = e => {
+                e.stopPropagation();
+                const menu = ensureDockMenu();
+                const wasOpen = menu.classList.contains('active') && activeDockTrigger === trigger;
+                hideAllMenus();
+                if (wasOpen) return;
+                menu.innerHTML = '';
+                const title = document.createElement('div');
+                title.className = 'flowrun-dock-menu-title';
+                title.textContent = `Posisi ${titlePrefix}`;
+                const grid = document.createElement('div');
+                grid.className = 'flowrun-dock-menu-grid';
+                const cur = dockState.docks[panelKey];
+                for (const side of DOCK_SIDES) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'flowrun-dock-btn' + (side === cur ? ' active' : '');
+                    btn.dataset.side = side;
+                    btn.innerHTML = `${DOCK_SVGS[side]}<span>${DOCK_LABELS[side]}</span>`;
+                    btn.onclick = ev => {
+                        ev.stopPropagation();
+                        closeDockMenu();
+                        setPanelDock(panelKey, side);
+                    };
+                    grid.append(btn);
+                }
+                menu.append(title, grid);
+                const r = trigger.getBoundingClientRect();
+                menu.classList.add('active');
+                const mw = menu.offsetWidth || 200;
+                const mh = menu.offsetHeight || 72;
+                menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw)) + 'px';
+                menu.style.top = (r.bottom + mh + 10 < window.innerHeight ? r.bottom + 5 : Math.max(8, r.top - mh - 5)) + 'px';
+                trigger.classList.add('active');
+                activeDockTrigger = trigger;
+            };
+            bar.append(trigger);
             return bar;
         }
 
         function refreshDockIndicators() {
             document.querySelectorAll('.flowrun-panel-dockbar').forEach(bar => {
                 const key = bar.dataset.panel;
-                const cur = dockState.docks[key];
-                bar.querySelectorAll('.flowrun-dock-btn').forEach(b => {
-                    b.classList.toggle('active', b.dataset.side === cur);
-                });
+                const cur = dockState.docks[key] || 'right';
+                const trig = bar.querySelector('.flowrun-dock-trigger');
+                if (trig && DOCK_SVGS[cur]) trig.innerHTML = DOCK_SVGS[cur];
             });
             if (!layoutPopover) return;
             const outVis = dockState.showOutput !== false;
@@ -5867,6 +6110,7 @@
             if (exportMenu) exportMenu.classList.remove('active');
             if (accountPopover) accountPopover.classList.remove('active');
             if (lintPopover) lintPopover.classList.remove('active');
+            closeDockMenu();
             hideAutocomplete();
         }
 
@@ -6535,7 +6779,11 @@
             const lines = getBatchInputLines();
             const n = lines.length;
             el.batchToggle.classList.toggle('has-lines', n > 0);
-            if (el.batchLabel) el.batchLabel.textContent = n > 0 ? `Input Batch (${n})` : 'Input Batch';
+            if (el.batchLabel) {
+                el.batchLabel.innerHTML = n > 0
+                    ? `<span class="flowrun-batch-label-word">Input </span>Batch (${n})`
+                    : `<span class="flowrun-batch-label-word">Input </span>Batch`;
+            }
             if (el.batchClearBtn) el.batchClearBtn.classList.toggle('flowrun--hidden', n === 0);
             if (el.batchStatus) {
                 el.batchStatus.textContent = n > 0
@@ -8377,11 +8625,13 @@
             document.body.appendChild(nodeContextMenu);
             document.body.appendChild(el.configDialog);
 
-            // Attach quick per-panel dock switchers
-            el.output.append(makePanelDockBar('output', 'Output'));
+            // Attach clean single-icon dock menu triggers inside each panel header bar
+            const outRight = el.output.querySelector('.flowrun-output-head-right');
+            if (outRight) outRight.append(makePanelDockBar('output', 'Output'));
             const fnHeaderBar = el.functionsList.querySelector('.flowrun-functions-header');
             if (fnHeaderBar) fnHeaderBar.append(makePanelDockBar('functions', 'Fungsi'));
-            el.genCodeBtns.prepend(makePanelDockBar('code', 'Kode Sumber'));
+            const codeRight = el.genCodeBtns.querySelector('.flowrun-code-head-right');
+            if (codeRight) codeRight.append(makePanelDockBar('code', 'Kode Sumber'));
 
             // Assemble 4-dock + resizable splitter skeleton around permanent el.diagram
             const docks = {};
