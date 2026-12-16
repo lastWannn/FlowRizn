@@ -1177,6 +1177,221 @@
             font-size: 13px;
         }
 
+        /* Export Studio Modal */
+        .ex-preview-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            border: 1px solid #dbe7ea;
+            border-radius: 8px;
+            background: #f8fcfd;
+        }
+
+        .ex-preview-box {
+            width: 126px;
+            height: 92px;
+            flex: 0 0 126px;
+            border: 1px solid #c7dce3;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #ffffff;
+            padding: 4px;
+            box-sizing: border-box;
+        }
+
+        .ex-preview-box.bg-transparent {
+            background-image:
+                linear-gradient(45deg, #e2edf1 25%, transparent 25%),
+                linear-gradient(-45deg, #e2edf1 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2edf1 75%),
+                linear-gradient(-45deg, transparent 75%, #e2edf1 75%);
+            background-size: 12px 12px;
+            background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+        }
+
+        .ex-preview-box.bg-grid {
+            background-color: #ffffff;
+            background-image: radial-gradient(#bfd2da 1px, transparent 1px);
+            background-size: 10px 10px;
+        }
+
+        .ex-preview-box svg {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            display: block;
+        }
+
+        .ex-opts-col {
+            flex: 1 1 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ex-opt-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ex-opt-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #365866;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .ex-seg {
+            display: inline-flex;
+            background: #e9f3f7;
+            border-radius: 6px;
+            padding: 2px;
+            gap: 2px;
+        }
+
+        .ex-seg button {
+            border: none;
+            background: transparent;
+            padding: 4px 9px;
+            border-radius: 4px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #365866;
+            cursor: pointer;
+            transition: all 100ms ease;
+        }
+
+        .ex-seg button.active {
+            background: #ffffff;
+            color: var(--flowrun-blue);
+            box-shadow: 0 1px 2px rgba(0, 42, 58, 0.14);
+        }
+
+        .ex-dim-note {
+            font-size: 11.5px;
+            color: #4f6f7d;
+            font-family: var(--flowrun-font-monospace), monospace;
+        }
+
+        .ex-section-title {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #365866;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            margin: 12px 0 6px;
+        }
+
+        .ex-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 7px;
+        }
+
+        .ex-tile {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: 1px solid #c7dce3;
+            border-radius: 7px;
+            background: #ffffff;
+            color: #16323f;
+            cursor: pointer;
+            text-align: left;
+            transition: all 120ms ease;
+        }
+
+        .ex-tile:hover {
+            border-color: var(--flowrun-blue);
+            background: #eef8fc;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 8px rgba(1, 86, 146, 0.1);
+        }
+
+        .ex-tile.primary {
+            background: var(--flowrun-blue);
+            border-color: var(--flowrun-blue);
+            color: #ffffff;
+        }
+
+        .ex-tile.primary:hover {
+            background: var(--flowrun-blue-darker);
+            color: #ffffff;
+        }
+
+        .ex-tile .material-icons {
+            font-size: 20px;
+            color: var(--flowrun-blue);
+            flex-shrink: 0;
+        }
+
+        .ex-tile.primary .material-icons {
+            color: #ffffff;
+        }
+
+        .ex-tile-text {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ex-tile-name {
+            font-size: 12.5px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .ex-tile-sub {
+            font-size: 10.5px;
+            opacity: 0.78;
+            line-height: 1.2;
+            margin-top: 1px;
+        }
+
+        .ex-clip-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #e4eff2;
+        }
+
+        .ex-clip-bar .fm-btn {
+            flex: 1 1 auto;
+            justify-content: center;
+            padding: 5px 8px;
+            font-size: 11.5px;
+        }
+
+        @media (max-width: 600px) {
+            .ex-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .ex-preview-wrap {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .ex-preview-box {
+                width: 100%;
+                flex: 0 0 88px;
+            }
+        }
+
         /* Fallback dialog only when navigator.clipboard is unavailable on HTTP */
         dialog.flowrun-clip-fallback {
             border: 1px solid var(--flowrun-grey-darker);
@@ -1215,7 +1430,7 @@
                 <button class="flowrun-btn-library" title="Program Tersimpan &amp; Contoh"> <span class="material-icons">folder_open</span> </button>
                 <button class="flowrun-btn-save" title="Simpan ke Server (Ctrl/Cmd+S)"> <span class="material-icons">save</span> </button>
                 <button class="flowrun-btn-share" title="Bagikan Link &amp; Embed"> <span class="material-icons">share</span> </button>
-                <button class="flowrun-btn-download" title="Export (PNG, SVG, .flowrun, DOT, Kode)"> <span class="material-icons">file_download</span> </button>
+                <button class="flowrun-btn-download" title="Export Gambar &amp; Dokumen (PNG, SVG, JPG, WebP, PDF, HTML, Mermaid, Kode)"> <span class="material-icons">file_download</span> </button>
                 <button class="flowrun-btn-load" title="Buka file .flowrun dari komputer"> <span class="material-icons">file_upload</span> </button>
             </div>
             <div class="flowrun-diagram-info">
@@ -1346,6 +1561,7 @@
     <dialog class="flowrun-clip-fallback"></dialog>
     <dialog class="flowrun-modal flowrun-share-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-library-dialog"></dialog>
+    <dialog class="flowrun-modal wide flowrun-export-dialog"></dialog>
 
     <!-- graphviz -->
     <script src="../vendor/graphviz.umd.js"></script>
@@ -3490,66 +3706,273 @@
             return m[String(lang || '').toLowerCase()] || 'txt';
         }
 
-        function buildStandaloneSvgString() {
+        function buildStandaloneSvgString(opts = {}) {
+            const bg = opts.bg || 'white';
+            const pad = Number.isFinite(opts.padding) ? opts.padding : 16;
             const liveSvg = el.drawArea && el.drawArea.querySelector('svg');
             if (!liveSvg) return null;
             const clone = liveSvg.cloneNode(true);
             clone.querySelectorAll('.flowrun--selected,.flowrun--to-execute,.flowrun--error,.flowrun-node--dragging')
                 .forEach(n => n.classList.remove('flowrun--selected', 'flowrun--to-execute', 'flowrun--error', 'flowrun-node--dragging'));
 
-            // Compute full native graph bounds (independent of current zoom/pan!)
+            // Compute exact native untransformed bounds of g.graph (100% immune to interactive pan/zoom!)
             const liveGraph = liveSvg.querySelector('g.graph');
             const cloneGraph = clone.querySelector('g.graph');
             let vbX = 0, vbY = 0, vbW = 600, vbH = 400;
             if (liveGraph && cloneGraph) {
-                // Graphviz renders g.graph with native scale(1) translate(tx, ty) in pt; d3-zoom wraps or overrides transform
-                const origAttr = liveSvg.getAttribute('viewBox');
-                if (origAttr) {
-                    const nums = origAttr.trim().split(/[\s,]+/).map(Number);
-                    if (nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) {
-                        [vbX, vbY, vbW, vbH] = nums;
-                    }
-                } else {
-                    try {
-                        const bb = liveGraph.getBBox();
-                        if (bb.width > 0 && bb.height > 0) {
-                            const pad = 20;
-                            vbX = bb.x - pad; vbY = bb.y - pad;
-                            vbW = bb.width + pad * 2; vbH = bb.height + pad * 2;
+                // Strip Graphviz's opaque white backdrop polygon when exporting transparent or grid background
+                if (bg !== 'white') {
+                    const firstPoly = cloneGraph.querySelector(':scope > polygon');
+                    if (firstPoly) {
+                        const fill = (firstPoly.getAttribute('fill') || '').toLowerCase();
+                        if (fill === 'white' || fill === '#ffffff' || fill === '#fff') {
+                            firstPoly.setAttribute('fill', 'none');
                         }
-                    } catch (_) {}
+                    }
                 }
-                // Reset any interactive d3-zoom transform so exported image fits full diagram cleanly
-                const tf = cloneGraph.getAttribute('transform') || '';
-                if (/translate\([^)]+\)\s*scale\([^)]+\)/.test(tf) && origAttr) {
-                    // Check if transform came from d3-zoom (not graphviz native scale(1 1) rotate(0) translate(...))
-                    if (!tf.includes('rotate(0)')) {
+                let gotBBox = false;
+                try {
+                    const bb = liveGraph.getBBox();
+                    if (bb.width > 0 && bb.height > 0) {
                         cloneGraph.removeAttribute('transform');
+                        vbX = bb.x;
+                        vbY = bb.y;
+                        vbW = bb.width;
+                        vbH = bb.height;
+                        gotBBox = true;
+                    }
+                } catch (_) {}
+                if (!gotBBox) {
+                    const origAttr = liveSvg.getAttribute('viewBox');
+                    if (origAttr) {
+                        const nums = origAttr.trim().split(/[\s,]+/).map(Number);
+                        if (nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) {
+                            [vbX, vbY, vbW, vbH] = nums;
+                        }
                     }
                 }
             }
 
+            vbX -= pad;
+            vbY -= pad;
+            vbW += pad * 2;
+            vbH += pad * 2;
+
             const w = Math.max(120, Math.ceil(vbW));
             const h = Math.max(120, Math.ceil(vbH));
-            clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            const NS = 'http://www.w3.org/2000/svg';
+            clone.setAttribute('xmlns', NS);
             clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
             clone.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
             clone.setAttribute('width', String(w));
             clone.setAttribute('height', String(h));
 
-            const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+            const styleEl = document.createElementNS(NS, 'style');
             styleEl.textContent = 'text { font-family: "Courier Prime", "Courier New", Courier, monospace; }';
-            const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-            bgRect.setAttribute('x', String(vbX));
-            bgRect.setAttribute('y', String(vbY));
-            bgRect.setAttribute('width', String(vbW));
-            bgRect.setAttribute('height', String(vbH));
-            bgRect.setAttribute('fill', '#ffffff');
-            clone.insertBefore(bgRect, clone.firstChild);
+
+            if (bg === 'grid') {
+                const defs = document.createElementNS(NS, 'defs');
+                const pat = document.createElementNS(NS, 'pattern');
+                pat.setAttribute('id', 'fr-dot-grid');
+                pat.setAttribute('width', '18');
+                pat.setAttribute('height', '18');
+                pat.setAttribute('patternUnits', 'userSpaceOnUse');
+                const dot = document.createElementNS(NS, 'circle');
+                dot.setAttribute('cx', '9');
+                dot.setAttribute('cy', '9');
+                dot.setAttribute('r', '1.15');
+                dot.setAttribute('fill', '#cbdbe2');
+                pat.appendChild(dot);
+                defs.appendChild(pat);
+
+                const baseBg = document.createElementNS(NS, 'rect');
+                baseBg.setAttribute('x', String(vbX));
+                baseBg.setAttribute('y', String(vbY));
+                baseBg.setAttribute('width', String(vbW));
+                baseBg.setAttribute('height', String(vbH));
+                baseBg.setAttribute('fill', '#ffffff');
+
+                const gridBg = document.createElementNS(NS, 'rect');
+                gridBg.setAttribute('x', String(vbX));
+                gridBg.setAttribute('y', String(vbY));
+                gridBg.setAttribute('width', String(vbW));
+                gridBg.setAttribute('height', String(vbH));
+                gridBg.setAttribute('fill', 'url(#fr-dot-grid)');
+
+                clone.insertBefore(gridBg, clone.firstChild);
+                clone.insertBefore(baseBg, clone.firstChild);
+                clone.insertBefore(defs, clone.firstChild);
+            } else if (bg === 'white') {
+                const bgRect = document.createElementNS(NS, 'rect');
+                bgRect.setAttribute('x', String(vbX));
+                bgRect.setAttribute('y', String(vbY));
+                bgRect.setAttribute('width', String(vbW));
+                bgRect.setAttribute('height', String(vbH));
+                bgRect.setAttribute('fill', '#ffffff');
+                clone.insertBefore(bgRect, clone.firstChild);
+            }
             clone.insertBefore(styleEl, clone.firstChild);
 
             const xml = new XMLSerializer().serializeToString(clone);
             return { xml, width: w, height: h };
+        }
+
+        function renderDiagramToBlob(opts = {}) {
+            const mime = opts.mime || 'image/png';
+            const requestedScale = Number(opts.scale) || 2;
+            const forceOpaque = mime === 'image/jpeg';
+            const bg = forceOpaque && opts.bg === 'transparent' ? 'white' : (opts.bg || 'white');
+            const quality = opts.quality ?? 0.94;
+            const res = buildStandaloneSvgString({ bg });
+            if (!res) return Promise.reject(new Error('Diagram belum siap'));
+            const maxDim = 4800;
+            const scale = Math.min(requestedScale, maxDim / Math.max(res.width, res.height));
+            const cw = Math.max(1, Math.round(res.width * scale));
+            const ch = Math.max(1, Math.round(res.height * scale));
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(res.xml);
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = cw;
+                    canvas.height = ch;
+                    const ctx = canvas.getContext('2d');
+                    if (bg === 'white' || forceOpaque) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, cw, ch);
+                    }
+                    ctx.drawImage(img, 0, 0, cw, ch);
+                    canvas.toBlob(blob => {
+                        if (!blob) return reject(new Error('Gagal merender gambar'));
+                        resolve({ blob, width: cw, height: ch, svgWidth: res.width, svgHeight: res.height });
+                    }, mime, quality);
+                };
+                img.onerror = () => reject(new Error('Gagal memuat SVG untuk rasterisasi'));
+                img.src = svgDataUrl;
+            });
+        }
+
+        function buildPdfFromJpegBytes(jpegBytes, imgW, imgH, pageContentW, pageContentH) {
+            const enc = new TextEncoder();
+            const margin = 24;
+            const pw = Math.round(pageContentW + margin * 2);
+            const ph = Math.round(pageContentH + margin * 2);
+            const contentStream = `q ${pageContentW.toFixed(2)} 0 0 ${pageContentH.toFixed(2)} ${margin} ${margin} cm /Im0 Do Q`;
+            const contentBytes = enc.encode(contentStream);
+
+            const chunks = [];
+            let byteLen = 0;
+            const pushBytes = u8 => { chunks.push(u8); byteLen += u8.length; };
+            const pushStr = s => pushBytes(enc.encode(s));
+
+            pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+            const offsets = [0];
+
+            offsets.push(byteLen);
+            pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+            offsets.push(byteLen);
+            pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+            offsets.push(byteLen);
+            pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+
+            offsets.push(byteLen);
+            pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);
+            pushBytes(jpegBytes);
+            pushStr('\nendstream\nendobj\n');
+
+            offsets.push(byteLen);
+            pushStr(`5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n`);
+            pushBytes(contentBytes);
+            pushStr('\nendstream\nendobj\n');
+
+            const xrefOffset = byteLen;
+            pushStr(`xref\n0 ${offsets.length}\n`);
+            pushStr('0000000000 65535 f \n');
+            for (let i = 1; i < offsets.length; i++) {
+                pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+            }
+            pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+
+            return new Blob(chunks, { type: 'application/pdf' });
+        }
+
+        function generateMermaid(fun) {
+            const f = fun || currFun();
+            const lines = ['flowchart TD'];
+            let seq = 0;
+            const nid = () => 'N' + (++seq);
+            const esc = s => String(s ?? '').replace(/"/g, "'").replace(/\r?\n/g, ' ');
+            const shapeOf = st => {
+                const t = st['@type'];
+                if (t === 'Begin') return `(["Begin ${esc(funLabel(f))}"])`;
+                if (t === 'Return') return `(["${st.maybeValue ? 'Return ' + esc(st.maybeValue) : 'End'}"])`;
+                if (t === 'Declare') {
+                    const init = st.initValue ? ` = ${st.initValue}` : '';
+                    return `["${esc(st.name)}: ${esc(TYPE_PRETTY[st.tpe] || st.tpe)}${esc(init)}"]`;
+                }
+                if (t === 'Assign') return `["${esc(st.name)} = ${esc(st.value)}"]`;
+                if (t === 'Input') return `[/"Input ${esc(st.name)}"/]`;
+                if (t === 'Output') return `[/"Output ${esc(st.value)}"/]`;
+                if (t === 'Call') return `[["${esc(st.value)}"]]`;
+                if (t === 'Comment') return `["// ${esc(st.text)}"]`;
+                if (t === 'If') return `{"${esc(st.condition)}?"}`;
+                if (t === 'While') return `{"while ${esc(st.condition)}"}`;
+                if (t === 'DoWhile') return `{"do while ${esc(st.condition)}"}`;
+                if (t === 'ForLoop') return `{"for ${esc(st.varName)} = ${esc(st.start)} to ${esc(st.end)} step ${esc(st.incr)}"}`;
+                return `["${esc(t)}"]`;
+            };
+
+            const walkList = (stmts, prevIds, edgeLabel) => {
+                let prev = prevIds;
+                let lbl = edgeLabel || '';
+                const link = (fromList, toId, customLbl) => {
+                    for (const p of fromList) {
+                        const l = p.label ?? customLbl;
+                        if (l) lines.push(`    ${p.id} -->|${l}| ${toId}`);
+                        else lines.push(`    ${p.id} --> ${toId}`);
+                    }
+                };
+                for (const st of (stmts || [])) {
+                    const id = nid();
+                    const t = st['@type'];
+                    if (t === 'DoWhile') {
+                        const entry = nid();
+                        lines.push(`    ${entry}(( ))`);
+                        link(prev, entry, lbl);
+                        lbl = '';
+                        const bExits = walkList((st.body && st.body.statements) || [], [{ id: entry }]);
+                        lines.push(`    ${id}${shapeOf(st)}`);
+                        link(bExits, id, '');
+                        lines.push(`    ${id} -->|true| ${entry}`);
+                        prev = [{ id, label: 'false' }];
+                        continue;
+                    }
+                    lines.push(`    ${id}${shapeOf(st)}`);
+                    link(prev, id, lbl);
+                    lbl = '';
+                    if (t === 'If') {
+                        const tExits = walkList((st.trueBlock && st.trueBlock.statements) || [], [{ id, label: 'true' }]);
+                        const fExits = walkList((st.falseBlock && st.falseBlock.statements) || [], [{ id, label: 'false' }]);
+                        const merge = nid();
+                        lines.push(`    ${merge}(( ))`);
+                        link(tExits, merge, '');
+                        link(fExits, merge, '');
+                        prev = [{ id: merge }];
+                    } else if (t === 'While' || t === 'ForLoop') {
+                        const bExits = walkList((st.body && st.body.statements) || [], [{ id, label: 'true' }]);
+                        link(bExits, id, '');
+                        prev = [{ id, label: 'false' }];
+                    } else {
+                        prev = [{ id }];
+                    }
+                }
+                return prev;
+            };
+
+            walkList(f.statements, []);
+            return lines.join('\n');
         }
 
         function exportFlowrunFile() {
@@ -3571,38 +3994,310 @@
             toast(`Kode sumber (.${ext}) diunduh`, '#258139');
         }
 
-        function exportSvgFile() {
-            const res = buildStandaloneSvgString();
+        function exportSvgFile(opts = {}) {
+            const res = buildStandaloneSvgString(opts);
             if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
             const blob = new Blob([res.xml], { type: 'image/svg+xml;charset=utf-8' });
             downloadBlob(blob, `${safeFilename(program.name)}.svg`);
             toast('Diagram SVG diunduh', '#258139');
         }
 
-        function exportPngFile() {
-            const res = buildStandaloneSvgString();
-            if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
-            const scale = Math.min(2.5, Math.max(1, 3600 / Math.max(res.width, res.height)));
-            const cw = Math.round(res.width * scale);
-            const ch = Math.round(res.height * scale);
-            const img = new Image();
-            const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(res.xml);
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                canvas.width = cw;
-                canvas.height = ch;
-                const ctx = canvas.getContext('2d');
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, cw, ch);
-                ctx.drawImage(img, 0, 0, cw, ch);
-                canvas.toBlob(blob => {
-                    if (!blob) { toast('Gagal membuat PNG', '#d32f2f'); return; }
-                    downloadBlob(blob, `${safeFilename(program.name)}.png`);
-                    toast(`Gambar PNG (${cw}×${ch}) diunduh`, '#258139');
-                }, 'image/png');
+        async function exportRasterFile(format, opts = {}) {
+            const map = {
+                png: { mime: 'image/png', ext: 'png', label: 'PNG' },
+                jpg: { mime: 'image/jpeg', ext: 'jpg', label: 'JPG' },
+                webp: { mime: 'image/webp', ext: 'webp', label: 'WebP' },
             };
-            img.onerror = () => toast('Gagal merender PNG dari SVG', '#d32f2f');
-            img.src = svgDataUrl;
+            const cfg = map[format] || map.png;
+            try {
+                const { blob, width, height } = await renderDiagramToBlob({
+                    mime: cfg.mime,
+                    scale: opts.scale || 2,
+                    bg: opts.bg || 'white',
+                });
+                downloadBlob(blob, `${safeFilename(program.name)}.${cfg.ext}`);
+                toast(`Gambar ${cfg.label} (${width}×${height} px) diunduh`, '#258139');
+            } catch (e) {
+                toast(`Gagal export ${cfg.label}: ${e.message}`, '#d32f2f');
+            }
+        }
+
+        async function copyDiagramImage(opts = {}) {
+            try {
+                if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+                    toast('Browser tidak mendukung salin gambar ke clipboard — gunakan unduh PNG', '#ffd166');
+                    return;
+                }
+                const { blob, width, height } = await renderDiagramToBlob({
+                    mime: 'image/png',
+                    scale: opts.scale || 2,
+                    bg: opts.bg || 'white',
+                });
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                toast(`Gambar PNG (${width}×${height}) disalin ke clipboard!`, '#258139');
+            } catch (e) {
+                toast('Gagal menyalin gambar: ' + e.message, '#d32f2f');
+            }
+        }
+
+        async function exportPdfFile(opts = {}) {
+            try {
+                const { blob, width, height, svgWidth, svgHeight } = await renderDiagramToBlob({
+                    mime: 'image/jpeg',
+                    scale: Math.max(2, opts.scale || 2),
+                    bg: opts.bg === 'grid' ? 'grid' : 'white',
+                    quality: 0.95,
+                });
+                const buf = new Uint8Array(await blob.arrayBuffer());
+                const pdfBlob = buildPdfFromJpegBytes(buf, width, height, svgWidth, svgHeight);
+                downloadBlob(pdfBlob, `${safeFilename(program.name)}.pdf`);
+                toast(`Dokumen PDF (${Math.round(pdfBlob.size / 1024)} KB) diunduh`, '#258139');
+            } catch (e) {
+                toast('Gagal membuat PDF: ' + e.message, '#d32f2f');
+            }
+        }
+
+        function exportHtmlFile(opts = {}) {
+            const res = buildStandaloneSvgString({ bg: opts.bg || 'white' });
+            if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
+            const escHtml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const langName = program.config.lang || 'java';
+            const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escHtml(program.name)} — FlowRun</title>
+<style>
+  body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, sans-serif; background: #f3f7f9; color: #0f2a36; }
+  .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
+  .card { background: #fff; border: 1px solid #d4e3e8; border-radius: 10px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(0,42,58,.06); }
+  h1 { margin: 0 0 4px; font-size: 20px; color: #015692; }
+  .meta { font-size: 12.5px; color: #54727f; }
+  .svg-box { overflow: auto; text-align: center; padding: 10px 0; }
+  .svg-box svg { max-width: 100%; height: auto; }
+  pre { margin: 0; padding: 14px; background: #0f172a; color: #e2e8f0; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  @media print { body { background: #fff; padding: 0; } .card { box-shadow: none; border: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>${escHtml(program.name)}</h1>
+    <div class="meta">Fungsi: ${escHtml(funLabel(currFun()))} · Diekspor ${escHtml(fmtTime(new Date()))} · FlowRun Rust</div>
+  </div>
+  <div class="card svg-box">${res.xml}</div>
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:15px;color:#015692;">Kode Sumber (${escHtml(langName)})</h2>
+    <pre><code>${escHtml(lastCodeText || '')}</code></pre>
+  </div>
+</div>
+</body>
+</html>`;
+            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+            downloadBlob(blob, `${safeFilename(program.name)}.html`);
+            toast('File HTML mandiri diunduh', '#258139');
+        }
+
+        function exportMarkdownFile() {
+            const mmd = generateMermaid(currFun());
+            const lang = program.config.lang || 'java';
+            const md = `# ${program.name}\n\n## Flowchart (${funLabel(currFun())})\n\n\`\`\`mermaid\n${mmd}\n\`\`\`\n\n## Kode Sumber (${lang})\n\n\`\`\`${lang}\n${lastCodeText || ''}\n\`\`\`\n`;
+            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+            downloadBlob(blob, `${safeFilename(program.name)}.md`);
+            toast('Dokumen Markdown + Mermaid (.md) diunduh', '#258139');
+        }
+
+        function printFlowchart(opts = {}) {
+            const res = buildStandaloneSvgString({ bg: opts.bg === 'grid' ? 'grid' : 'white' });
+            if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
+            const w = window.open('', '_blank', 'width=960,height=760');
+            if (!w) { toast('Popup diblokir — gunakan Export PDF langsung', '#ffd166'); return; }
+            const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            w.document.write(`<!DOCTYPE html><html><head><title>${esc(program.name)}</title><style>body{margin:20px;font-family:system-ui,sans-serif;text-align:center;}h2{color:#015692;margin:0 0 12px;}svg{max-width:100%;height:auto;}@media print{body{margin:0;}}</style></head><body><h2>${esc(program.name)}</h2>${res.xml}</body></html>`);
+            w.document.close();
+            w.focus();
+            setTimeout(() => w.print(), 250);
+        }
+
+        let exportPrefs = { scale: 2, bg: 'white' };
+
+        function openExportDialog() {
+            hideAllMenus();
+            const dlg = document.querySelector('dialog.flowrun-export-dialog');
+            const ext = codeFileExt(program.config.lang);
+            dlg.innerHTML = `
+                <div class="fm-head">
+                    <h3><span class="material-icons">file_download</span> Export Flowchart &amp; Dokumen</h3>
+                    <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                </div>
+                <div class="fm-body">
+                    <div class="ex-preview-wrap">
+                        <div class="ex-preview-box"></div>
+                        <div class="ex-opts-col">
+                            <div class="ex-opt-row">
+                                <span class="ex-opt-label">Resolusi Gambar</span>
+                                <div class="ex-seg" data-opt="scale">
+                                    <button type="button" data-val="1">1× Standar</button>
+                                    <button type="button" data-val="2">2× HD</button>
+                                    <button type="button" data-val="3">3× Ultra HD</button>
+                                </div>
+                            </div>
+                            <div class="ex-opt-row">
+                                <span class="ex-opt-label">Latar Belakang</span>
+                                <div class="ex-seg" data-opt="bg">
+                                    <button type="button" data-val="white">Putih</button>
+                                    <button type="button" data-val="transparent">Transparan</button>
+                                    <button type="button" data-val="grid">Grid</button>
+                                </div>
+                            </div>
+                            <div class="ex-dim-note"></div>
+                        </div>
+                    </div>
+
+                    <div class="ex-section-title">Gambar &amp; Dokumen</div>
+                    <div class="ex-grid">
+                        <button type="button" class="ex-tile primary" data-act="png">
+                            <span class="material-icons">image</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">PNG (HD)</span><span class="ex-tile-sub">Gambar tajam</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="svg">
+                            <span class="material-icons">crop_original</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">SVG Vektor</span><span class="ex-tile-sub">Zoom tak terbatas</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="pdf">
+                            <span class="material-icons">picture_as_pdf</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">PDF Dokumen</span><span class="ex-tile-sub">Siap cetak / kirim</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="jpg">
+                            <span class="material-icons">photo</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">JPG / JPEG</span><span class="ex-tile-sub">Ukuran ringan</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="webp">
+                            <span class="material-icons">photo_library</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">WebP</span><span class="ex-tile-sub">Modern &amp; hemat</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="copy-img">
+                            <span class="material-icons">content_copy</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Salin Gambar</span><span class="ex-tile-sub">Tempel ke WA/Docs</span></span>
+                        </button>
+                    </div>
+
+                    <div class="ex-section-title">Web, Laporan &amp; Kode</div>
+                    <div class="ex-grid">
+                        <button type="button" class="ex-tile" data-act="html">
+                            <span class="material-icons">public</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">HTML Mandiri</span><span class="ex-tile-sub">Diagram + Kode offline</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="md">
+                            <span class="material-icons">article</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Markdown / Mermaid</span><span class="ex-tile-sub">Diagram .md</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="code">
+                            <span class="material-icons">code</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Kode Sumber</span><span class="ex-tile-sub">Unduh file .${ext}</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="flowrun">
+                            <span class="material-icons">description</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Proyek .flowrun</span><span class="ex-tile-sub">Cadangan JSON</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="dot">
+                            <span class="material-icons">account_tree</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Graphviz .dot</span><span class="ex-tile-sub">Sumber tata letak</span></span>
+                        </button>
+                        <button type="button" class="ex-tile" data-act="print">
+                            <span class="material-icons">print</span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Cetak Langsung</span><span class="ex-tile-sub">Dialog printer</span></span>
+                        </button>
+                    </div>
+
+                    <div class="ex-clip-bar">
+                        <button type="button" class="fm-btn" data-act="copy-svg"><span class="material-icons">content_copy</span>Salin SVG</button>
+                        <button type="button" class="fm-btn" data-act="copy-mermaid"><span class="material-icons">schema</span>Salin Mermaid</button>
+                        <button type="button" class="fm-btn" data-act="copy-json"><span class="material-icons">data_object</span>Salin JSON</button>
+                        <button type="button" class="fm-btn" data-act="paste-json"><span class="material-icons">content_paste</span>Tempel JSON</button>
+                        <button type="button" class="fm-btn" data-act="copy-dot"><span class="material-icons">account_tree</span>Salin DOT</button>
+                    </div>
+                </div>
+            `;
+
+            const previewBox = dlg.querySelector('.ex-preview-box');
+            const dimNote = dlg.querySelector('.ex-dim-note');
+
+            const refreshPreview = () => {
+                dlg.querySelectorAll('.ex-seg[data-opt="scale"] button').forEach(b =>
+                    b.classList.toggle('active', Number(b.dataset.val) === exportPrefs.scale)
+                );
+                dlg.querySelectorAll('.ex-seg[data-opt="bg"] button').forEach(b =>
+                    b.classList.toggle('active', b.dataset.val === exportPrefs.bg)
+                );
+                previewBox.className = 'ex-preview-box bg-' + exportPrefs.bg;
+                const svgRes = buildStandaloneSvgString({ bg: exportPrefs.bg });
+                if (svgRes) {
+                    previewBox.innerHTML = svgRes.xml;
+                    const maxDim = 4800;
+                    const sc = Math.min(exportPrefs.scale, maxDim / Math.max(svgRes.width, svgRes.height));
+                    const pw = Math.round(svgRes.width * sc);
+                    const ph = Math.round(svgRes.height * sc);
+                    const bgLbl = exportPrefs.bg === 'transparent' ? 'Transparan' : (exportPrefs.bg === 'grid' ? 'Grid' : 'Putih');
+                    dimNote.textContent = `Output: ${pw} × ${ph} px · Latar ${bgLbl}`;
+                } else {
+                    previewBox.textContent = 'Kosong';
+                    dimNote.textContent = '';
+                }
+            };
+
+            dlg.querySelector('.fm-close').onclick = () => dlg.close();
+            dlg.querySelectorAll('.ex-seg button').forEach(b => {
+                b.onclick = () => {
+                    const group = b.closest('.ex-seg').dataset.opt;
+                    if (group === 'scale') exportPrefs.scale = Number(b.dataset.val);
+                    else if (group === 'bg') exportPrefs.bg = b.dataset.val;
+                    refreshPreview();
+                };
+            });
+
+            dlg.onclick = async e => {
+                const btn = e.target.closest('button[data-act]');
+                if (!btn) return;
+                const act = btn.dataset.act;
+                const opts = { scale: exportPrefs.scale, bg: exportPrefs.bg };
+                if (act === 'png') await exportRasterFile('png', opts);
+                else if (act === 'jpg') await exportRasterFile('jpg', opts);
+                else if (act === 'webp') await exportRasterFile('webp', opts);
+                else if (act === 'svg') exportSvgFile(opts);
+                else if (act === 'pdf') await exportPdfFile(opts);
+                else if (act === 'copy-img') await copyDiagramImage(opts);
+                else if (act === 'html') exportHtmlFile(opts);
+                else if (act === 'md') exportMarkdownFile();
+                else if (act === 'code') exportCodeFile();
+                else if (act === 'flowrun') exportFlowrunFile();
+                else if (act === 'dot') exportDotFile();
+                else if (act === 'print') printFlowchart(opts);
+                else if (act === 'copy-svg') {
+                    const r = buildStandaloneSvgString(opts);
+                    if (r) copyToClipboard(r.xml, 'Kode SVG disalin ke clipboard.');
+                }
+                else if (act === 'copy-mermaid') copyToClipboard(generateMermaid(currFun()), 'Diagram Mermaid disalin ke clipboard.');
+                else if (act === 'copy-json') copyToClipboard(JSON.stringify(program, null, 2), 'Source JSON disalin ke clipboard.');
+                else if (act === 'copy-dot') copyToClipboard(currentDOT(), 'DOT disalin ke clipboard.');
+                else if (act === 'paste-json') {
+                    dlg.close();
+                    if (isRunning) return;
+                    readOnlyMode = false;
+                    applyReadOnlyState();
+                    if (navigator.clipboard && navigator.clipboard.readText) {
+                        try {
+                            const txt = await navigator.clipboard.readText();
+                            if (txt && txt.trim()) { replaceProgramFromJson(txt); return; }
+                        } catch (_) {}
+                    }
+                    showClipFallback('Tempel Source JSON FlowRun', '', txt => replaceProgramFromJson(txt));
+                }
+            };
+
+            refreshPreview();
+            dlg.showModal();
         }
 
         function shareBaseUrl() {
@@ -4503,17 +5198,14 @@
             el.libraryButton.onclick = () => openLibraryDialog('saved');
             el.saveButton.onclick = () => saveToServer();
             el.shareButton.onclick = () => openShareDialog();
-            el.downloadButton.onclick = e => {
-                e.stopPropagation();
-                openExportMenu();
-            };
+            el.downloadButton.onclick = () => openExportDialog();
             exportMenu.addEventListener('click', async e => {
                 const btn = e.target.closest('button[data-act]');
                 if (!btn) return;
                 const act = btn.dataset.act;
                 hideAllMenus();
-                if (act === 'png') exportPngFile();
-                else if (act === 'svg') exportSvgFile();
+                if (act === 'png') exportRasterFile('png', exportPrefs);
+                else if (act === 'svg') exportSvgFile(exportPrefs);
                 else if (act === 'flowrun') exportFlowrunFile();
                 else if (act === 'dot') exportDotFile();
                 else if (act === 'code') exportCodeFile();
@@ -4554,10 +5246,7 @@
             // Read-Only banner quick actions
             readonlyBanner.querySelector('.rb-fork').onclick = () => forkCurrentProgram();
             readonlyBanner.querySelector('.rb-share').onclick = () => openShareDialog();
-            readonlyBanner.querySelector('.rb-export').onclick = e => {
-                e.stopPropagation();
-                openExportMenu(e.currentTarget);
-            };
+            readonlyBanner.querySelector('.rb-export').onclick = () => openExportDialog();
 
             // Global Ctrl+S / Cmd+S to Save to Server
             window.addEventListener('keydown', e => {
