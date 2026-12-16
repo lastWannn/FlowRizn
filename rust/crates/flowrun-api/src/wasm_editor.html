@@ -557,7 +557,7 @@
                 grid-template-columns: auto minmax(180px, 1fr) auto !important;
                 grid-template-rows: 2rem minmax(0, 1fr);
             }
-            @container (max-width: 780px) {
+            @container (max-width: 860px) {
                 .flowrun-diagram {
                     grid-template-columns: minmax(0, auto) minmax(0, 1fr) !important;
                     grid-template-rows: 2rem 2rem minmax(0, 1fr) !important;
@@ -3499,9 +3499,9 @@
             word-break: break-word !important;
             overflow-x: hidden !important;
         }
-        .flowrun-btn-theme .icon-sun { display: none; }
-        [data-theme="dark"] .flowrun-btn-theme .icon-moon { display: none; }
-        [data-theme="dark"] .flowrun-btn-theme .icon-sun { display: block; color: #fbbf24; }
+        .flowrun-instance .flowrun-btn-theme .icon-sun { display: none !important; }
+        [data-theme="dark"] .flowrun-instance .flowrun-btn-theme .icon-moon { display: none !important; }
+        [data-theme="dark"] .flowrun-instance .flowrun-btn-theme .icon-sun { display: block !important; color: #fbbf24 !important; }
 
         [data-theme="dark"] {
             color-scheme: dark;
@@ -3551,32 +3551,43 @@
             background: #1b2f4d !important;
             border-color: #2c4c76 !important;
         }
-        [data-theme="dark"] .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row label {
-            color: #e2e8f0 !important;
+        [data-theme="dark"] .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row label,
+        [data-theme="dark"] .flowrun-fun-name,
+        [data-theme="dark"] .flowrun-fun-row.is-active .flowrun-fun-name {
+            color: #f1f5f9 !important;
         }
-        [data-theme="dark"] .flowrun-fun-badge-main {
+        [data-theme="dark"] .flowrun-fun-badge,
+        [data-theme="dark"] .flowrun-fun-row.is-active .flowrun-fun-badge {
             background: #1e3a5f !important;
             color: #7dd3fc !important;
         }
         [data-theme="dark"] .flowrun-fun-actions {
             background: linear-gradient(90deg, rgba(25, 40, 64, 0) 0%, rgba(25, 40, 64, 0.96) 24%, #192840 100%) !important;
         }
-        [data-theme="dark"] .flowrun-struct-item {
+        [data-theme="dark"] .flowrun-struct-row {
             background: #162236 !important;
             border-color: #263a57 !important;
             color: #e2e8f0 !important;
         }
-        [data-theme="dark"] .flowrun-struct-item:hover {
+        [data-theme="dark"] .flowrun-struct-row:hover {
             border-color: #3b6091 !important;
             background: #1b2a42 !important;
         }
         [data-theme="dark"] .flowrun-struct-name { color: #f1f5f9 !important; }
-        [data-theme="dark"] .flowrun-struct-fields { color: #94a3b8 !important; }
+        [data-theme="dark"] .flowrun-struct-fields-preview { color: #94a3b8 !important; }
         [data-theme="dark"] .flowrun-struct-badge {
             background: #3b2316 !important;
             color: #fdba74 !important;
         }
-        [data-theme="dark"] .flowrun-structs-empty { color: #64748b !important; }
+        [data-theme="dark"] .flowrun-struct-empty { color: #64748b !important; }
+        [data-theme="dark"] .flowrun-struct-actions button {
+            background: #1d2e47 !important;
+            color: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-struct-actions button:hover {
+            background: #274063 !important;
+            color: #7dd3fc !important;
+        }
         [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-fun-add,
         [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add {
             background: #15243b !important;
@@ -3632,6 +3643,15 @@
             border-color: #274a73 !important;
             color: #38bdf8 !important;
         }
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-stop:not(.flowrun--disabled):not(:disabled) {
+            background: #3d171c !important;
+            border-color: #7f1d1d !important;
+            color: #fca5a5 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-stop:not(.flowrun--disabled):not(:disabled):hover {
+            background: #521d24 !important;
+            border-color: #dc2626 !important;
+        }
         [data-theme="dark"] .flowrun-btn-auth {
             background: #162236 !important;
             border-color: #2b405f !important;
@@ -3662,11 +3682,23 @@
             border-color: #3b5e8a !important;
             color: #f1f5f9 !important;
         }
-        [data-theme="dark"] .flowrun-palette-hint { color: #64748b !important; border-top-color: #22324d !important; }
+        [data-theme="dark"] .flowrun-palette-hint {
+            background: #141f33 !important;
+            color: #94a3b8 !important;
+            border-top-color: #22324d !important;
+        }
         [data-theme="dark"] .flowrun-draw {
             background-color: #0d1526 !important;
             background-image: radial-gradient(#243552 0.9px, transparent 0.9px) !important;
             border-color: #24344d !important;
+        }
+        [data-theme="dark"] .flowrun-draw svg .node[id$="#Comment"] polygon,
+        [data-theme="dark"] .flowrun-draw svg .node[id$="#Comment"] path {
+            fill: #1c2940 !important;
+            stroke: #4b6587 !important;
+        }
+        [data-theme="dark"] .flowrun-draw svg .node[id$="#Comment"] text {
+            fill: #cbd5e1 !important;
         }
         [data-theme="dark"] .flowrun-draw svg .edge path {
             stroke: #94a3b8 !important;
@@ -3704,7 +3736,9 @@
             color: #7dd3fc !important;
             border-bottom-color: #293c57 !important;
         }
+        [data-theme="dark"] .flowrun-debug-vars tr,
         [data-theme="dark"] .flowrun-debug-vars td {
+            background: #111a2c !important;
             color: #e2e8f0 !important;
             border-bottom-color: #1f2e47 !important;
         }
@@ -3838,8 +3872,47 @@
             border-color: #263a57 !important;
             color: #e2e8f0 !important;
         }
-        [data-theme="dark"] .flowrun-stdlib-sig,
-        [data-theme="dark"] .flowrun-stdlib-ex { color: #7dd3fc !important; }
+        [data-theme="dark"] .flowrun-stdlib-sig { color: #7dd3fc !important; }
+        [data-theme="dark"] .flowrun-stdlib-ex {
+            background: #0b1322 !important;
+            color: #7dd3fc !important;
+            border: 1px solid #24344d !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-ret {
+            background: #1e2d45 !important;
+            color: #cbd5e1 !important;
+            border-color: #2f4566 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-hdr {
+            background: #1e2d45 !important;
+            color: #cbd5e1 !important;
+            border-color: #2f4566 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-hdr.is-ctime { background: #103224 !important; color: #6ee7b7 !important; border-color: #1c5740 !important; }
+        [data-theme="dark"] .flowrun-stdlib-hdr.is-algo { background: #382811 !important; color: #fcd34d !important; border-color: #61441b !important; }
+        [data-theme="dark"] .flowrun-stdlib-hdr.is-math { background: #172a4a !important; color: #93c5fd !important; border-color: #27487d !important; }
+        [data-theme="dark"] .flowrun-stdlib-hdr.is-vector { background: #231f4d !important; color: #a5b4fc !important; border-color: #3a3480 !important; }
+        [data-theme="dark"] .flowrun-stdlib-hdr.is-stack { background: #3f182e !important; color: #f9a8d4 !important; border-color: #6b264e !important; }
+        [data-theme="dark"] .flowrun-stdlib-hdr.is-map { background: #113230 !important; color: #5eead4 !important; border-color: #1c5754 !important; }
+        [data-theme="dark"] .flowrun-stdlib-copy {
+            background: #1a2940 !important;
+            border-color: #2f4566 !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-copy:hover {
+            background: #243957 !important;
+            border-color: #3f6090 !important;
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .flowrun-modal-close {
+            background: #1b2a42 !important;
+            border-color: #2f4566 !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .flowrun-modal-close:hover {
+            background: #263b5c !important;
+            color: #f8fafc !important;
+        }
         [data-theme="dark"] .flowrun-stdlib-desc { color: #cbd5e1 !important; }
         [data-theme="dark"] .flowrun-stdlib-search,
         [data-theme="dark"] .flowrun-struct-dialog input,
