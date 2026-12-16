@@ -136,17 +136,32 @@ impl Brace for Php {
         _name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
-        _len1: &str,
-        _len2: &str,
+        len1: &str,
+        len2: &str,
     ) -> Result<String, String> {
-        let default = match tpe {
-            ExpressionType::Void => "",
-            ExpressionType::Boolean => "false",
-            ExpressionType::Integer => "0",
-            ExpressionType::Real => "0.0",
-            ExpressionType::String => "\"\"",
-            _ => return Err("No default value for array or matrix".to_string()),
+        let arr_elem = |elem_default: &str, g: &mut Gen<'_>| -> Result<String, String> {
+            let n = self.parse_gen_expr(g, len1)?;
+            Ok(format!("array_fill(0, {n}, {elem_default})"))
         };
-        self.parse_gen_expr(g, init_value.unwrap_or(default))
+        let mat_elem = |elem_default: &str, g: &mut Gen<'_>| -> Result<String, String> {
+            let r = self.parse_gen_expr(g, len1)?;
+            let c = self.parse_gen_expr(g, len2)?;
+            Ok(format!("array_fill(0, {r}, array_fill(0, {c}, {elem_default}))"))
+        };
+        match tpe {
+            ExpressionType::IntegerArray => arr_elem("0", g),
+            ExpressionType::RealArray => arr_elem("0.0", g),
+            ExpressionType::StringArray => arr_elem("\"\"", g),
+            ExpressionType::BooleanArray => arr_elem("false", g),
+            ExpressionType::IntegerMatrix => mat_elem("0", g),
+            ExpressionType::RealMatrix => mat_elem("0.0", g),
+            ExpressionType::StringMatrix => mat_elem("\"\"", g),
+            ExpressionType::BooleanMatrix => mat_elem("false", g),
+            ExpressionType::Void => self.parse_gen_expr(g, init_value.unwrap_or("")),
+            ExpressionType::Boolean => self.parse_gen_expr(g, init_value.unwrap_or("false")),
+            ExpressionType::Integer => self.parse_gen_expr(g, init_value.unwrap_or("0")),
+            ExpressionType::Real => self.parse_gen_expr(g, init_value.unwrap_or("0.0")),
+            ExpressionType::String => self.parse_gen_expr(g, init_value.unwrap_or("\"\"")),
+        }
     }
 }

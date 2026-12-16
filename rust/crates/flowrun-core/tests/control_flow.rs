@@ -259,3 +259,78 @@ fn array_and_matrix_parameters_mutate_caller_in_place() {
     assert_eq!(out, "swapped\n20,10:1\n");
 }
 
+#[test]
+fn user_calls_work_inside_parens_indices_builtins_and_short_circuit() {
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"da","name":"a","tpe":"Integer[]","lengthValue1":"3"},
+           {"@type":"Assign","id":"a0","name":"a[0]","value":"10"},
+           {"@type":"Assign","id":"a1","name":"a[1]","value":"25"},
+           {"@type":"Assign","id":"a2","name":"a[2]","value":"40"},
+           {"@type":"Declare","id":"db","name":"idx","tpe":"Integer[]","lengthValue1":"1"},
+           {"@type":"Assign","id":"b0","name":"idx[0]","value":"2"},
+           {"@type":"Assign","id":"nested","name":"a[idx[0]]","value":"99"},
+           {"@type":"Declare","id":"dr","name":"r","tpe":"Integer","initValue":"(inc(1) + 2) * abs(neg(3)) + a[inc(0)] + a[2]"},
+           {"@type":"If","id":"sc","condition":"false && sideEffect()","trueBlock":{"id":"tb","statements":[]},"falseBlock":{"id":"fb","statements":[
+              {"@type":"Output","id":"o","value":"\"r=\" + r","newline":true}]}}"#,
+        r#"{"rawId":"inc","name":"inc","tpe":"Integer","parameters":[{"id":"p1","name":"x","tpe":"Integer"}],"statements":[
+             {"@type":"Begin","id":"ib"},{"@type":"Return","id":"ir","maybeValue":"x + 1"}]},
+           {"rawId":"neg","name":"neg","tpe":"Integer","parameters":[{"id":"p2","name":"x","tpe":"Integer"}],"statements":[
+             {"@type":"Begin","id":"nb"},{"@type":"Return","id":"nr","maybeValue":"-x"}]},
+           {"rawId":"se","name":"sideEffect","tpe":"Boolean","parameters":[],"statements":[
+             {"@type":"Begin","id":"sb"},
+             {"@type":"Output","id":"so","value":"\"BOOM\"","newline":true},
+             {"@type":"Return","id":"sr","maybeValue":"true"}]}"#,
+    ));
+    // (inc(1) + 2) * abs(neg(3)) + a[inc(0)] + a[2] = (2 + 2) * 3 + 25 + 99 = 136
+    assert_eq!(out, "r=136\n");
+}
+
+#[test]
+fn input_into_array_inside_loop_collects_distinct_values_per_iteration() {
+    let prog = Program::from_json(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"da","name":"a","tpe":"Integer[]","lengthValue1":"3"},
+           {"@type":"Declare","id":"di","name":"i","tpe":"Integer","initValue":"0"},
+           {"@type":"ForLoop","id":"fl","varName":"i","start":"0","incr":"1","end":"2","body":{"id":"fb","statements":[
+              {"@type":"Output","id":"op","value":"\"in:\" + i","newline":true},
+              {"@type":"Input","id":"in_arr","name":"a[i]"}]}},
+           {"@type":"Output","id":"done","value":"\"\" + a[0] + \",\" + a[1] + \",\" + a[2]","newline":true}"#,
+        "",
+    ))
+    .unwrap();
+    let mut interp = Interpreter::new();
+    let mut host = CollectingHost::default();
+    let o1 = interp.run(&prog, &mut host).unwrap();
+    assert!(matches!(o1, RunOutcome::NeedsInput { ref name, .. } if name == "a[i]"));
+    let o2 = interp.resume_with_input(&prog, Value::Integer(10), &mut host).unwrap();
+    assert!(matches!(o2, RunOutcome::NeedsInput { ref name, .. } if name == "a[i]"));
+    let o3 = interp.resume_with_input(&prog, Value::Integer(20), &mut host).unwrap();
+    assert!(matches!(o3, RunOutcome::NeedsInput { ref name, .. } if name == "a[i]"));
+    let o4 = interp.resume_with_input(&prog, Value::Integer(30), &mut host).unwrap();
+    assert_eq!(o4, RunOutcome::Finished);
+    assert_eq!(host.text(), "in:0\nin:1\nin:2\n10,20,30\n");
+}
+
+#[test]
+fn clear_output_and_read_input_builtin_work_in_expressions() {
+    let prog = Program::from_json(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Output","id":"o1","value":"\"gone\"","newline":true},
+           {"@type":"Call","id":"c1","value":"clearOutput()"},
+           {"@type":"Declare","id":"dx","name":"x","tpe":"Integer","initValue":"readInput(\"num\")"},
+           {"@type":"Output","id":"o2","value":"\"kept:\" + x","newline":true}"#,
+        "",
+    ))
+    .unwrap();
+    let mut interp = Interpreter::new();
+    let mut host = CollectingHost::default();
+    let o1 = interp.run(&prog, &mut host).unwrap();
+    assert!(matches!(o1, RunOutcome::NeedsInput { ref name, prompt: Some(ref p), .. } if name == "x" && p == "num"));
+    assert_eq!(host.text(), "");
+    let o2 = interp.resume_with_input(&prog, Value::Integer(42), &mut host).unwrap();
+    assert_eq!(o2, RunOutcome::Finished);
+    assert_eq!(host.text(), "kept:42\n");
+}
+
+

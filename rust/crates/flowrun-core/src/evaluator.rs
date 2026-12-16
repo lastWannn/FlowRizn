@@ -103,19 +103,116 @@ impl CollectingHost {
     }
 }
 
-/// Evaluate an expression to a value.
+/// Control outcome returned by [`eval_expression_with_context`].
+pub enum EvalControl<S> {
+    Error(FlowRunError),
+    Stop(S),
+}
+
+impl<S> From<FlowRunError> for EvalControl<S> {
+    fn from(err: FlowRunError) -> Self {
+        EvalControl::Error(err)
+    }
+}
+
+/// Evaluation environment threaded through recursive expression evaluation.
+///
+/// Implementing this trait lets the interpreter resolve user function calls,
+/// `readInput()`, and `clearOutput()` anywhere inside an expression (including
+/// inside parentheses, array/matrix indices, builtin arguments, and
+/// short-circuited `&&` / `||` branches).
+pub trait EvalContext {
+    type Stop;
+
+    fn symbols(&self) -> &SymbolTable;
+    fn rng_mut(&mut self) -> &mut Rng;
+
+    fn call_user_function(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        args: Vec<Value>,
+    ) -> Result<Value, EvalControl<Self::Stop>>;
+
+    fn read_input(
+        &mut self,
+        node_id: &str,
+        prompt: Option<&str>,
+    ) -> Result<Value, EvalControl<Self::Stop>>;
+
+    fn clear_output(&mut self) -> Result<(), EvalControl<Self::Stop>>;
+}
+
+struct PureContext<'a> {
+    symbols: &'a SymbolTable,
+    rng: &'a mut Rng,
+}
+
+impl EvalContext for PureContext<'_> {
+    type Stop = std::convert::Infallible;
+
+    fn symbols(&self) -> &SymbolTable {
+        self.symbols
+    }
+
+    fn rng_mut(&mut self) -> &mut Rng {
+        self.rng
+    }
+
+    fn call_user_function(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        _args: Vec<Value>,
+    ) -> Result<Value, EvalControl<Self::Stop>> {
+        Err(eval_error(
+            node_id,
+            format!("Function '{name}' must be called from a statement"),
+        )
+        .into())
+    }
+
+    fn read_input(
+        &mut self,
+        node_id: &str,
+        _prompt: Option<&str>,
+    ) -> Result<Value, EvalControl<Self::Stop>> {
+        Err(eval_error(node_id, "readInput() must be called from a statement").into())
+    }
+
+    fn clear_output(&mut self) -> Result<(), EvalControl<Self::Stop>> {
+        Err(FlowRunError::Type("clearOutput() must be called from a statement".into()).into())
+    }
+}
+
+/// Evaluate an expression to a value without interpreter hooks.
 pub fn eval_expression(
     node_id: &str,
     expr: &Expression,
     symbols: &SymbolTable,
     rng: &mut Rng,
 ) -> Result<Value, FlowRunError> {
-    let mut current = eval_bool_or_comparison(node_id, &expr.bool_or_comparison, symbols, rng)?;
+    let mut ctx = PureContext { symbols, rng };
+    match eval_expression_with_context(node_id, expr, &mut ctx) {
+        Ok(v) => Ok(v),
+        Err(EvalControl::Error(e)) => Err(e),
+        Err(EvalControl::Stop(never)) => match never {},
+    }
+}
+
+/// Evaluate an expression with full interpreter context (user calls, `readInput`,
+/// `clearOutput`, and true short-circuiting for `&&` / `||`).
+pub fn eval_expression_with_context<C: EvalContext>(
+    node_id: &str,
+    expr: &Expression,
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
+    let mut current = eval_bool_or_comparison(node_id, &expr.bool_or_comparison, ctx)?;
     for next in &expr.bool_or_comparisons {
         if truthy_operand(node_id, &current)? {
             return Ok(Value::Boolean(true));
         }
-        let rhs = eval_bool_or_comparison(node_id, next, symbols, rng)?;
+        let rhs = eval_bool_or_comparison(node_id, next, ctx)?;
         current = Value::Boolean(truthy_operand(node_id, &rhs)?);
     }
     Ok(current)
@@ -130,41 +227,39 @@ fn truthy_operand(node_id: &str, v: &Value) -> Result<bool, FlowRunError> {
     })
 }
 
-fn eval_bool_or_comparison(
+fn eval_bool_or_comparison<C: EvalContext>(
     node_id: &str,
     e: &BoolOrComparison,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<Value, FlowRunError> {
-    let mut current = eval_bool_and_comparison(node_id, &e.bool_and_comparison, symbols, rng)?;
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
+    let mut current = eval_bool_and_comparison(node_id, &e.bool_and_comparison, ctx)?;
     for next in &e.bool_and_comparisons {
         if !truthy_operand(node_id, &current)? {
             return Ok(Value::Boolean(false));
         }
-        let rhs = eval_bool_and_comparison(node_id, next, symbols, rng)?;
+        let rhs = eval_bool_and_comparison(node_id, next, ctx)?;
         current = Value::Boolean(truthy_operand(node_id, &rhs)?);
     }
     Ok(current)
 }
 
-fn eval_bool_and_comparison(
+fn eval_bool_and_comparison<C: EvalContext>(
     node_id: &str,
     e: &BoolAndComparison,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<Value, FlowRunError> {
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
     // `a == b` compares the *values*, not their truthiness: the Scala
     // `evalBoolAndComparison` matches on the full value pairs (Integer/Real
     // with promotion, String, Boolean, and arrays). Returning the first operand
     // unchanged when it is not a Boolean is also what the original does, so
     // `if (x)` where x is already Boolean works and `if (3)` fails later.
-    let first = eval_num_comparison(node_id, &e.num_comparison, symbols, rng)?;
+    let first = eval_num_comparison(node_id, &e.num_comparison, ctx)?;
     if e.num_comparisons.is_empty() {
         return Ok(first);
     }
     let mut acc = first;
     for opt in &e.num_comparisons {
-        let rhs = eval_num_comparison(node_id, &opt.num_comparison, symbols, rng)?;
+        let rhs = eval_num_comparison(node_id, &opt.num_comparison, ctx)?;
         let is_equals = opt.op.tpe == TokenType::EqualsEquals;
         acc = Value::Boolean(compare_values(node_id, &acc, &rhs, is_equals)?);
     }
@@ -204,17 +299,16 @@ fn compare_values(
     Ok(if is_equals { equal } else { !equal })
 }
 
-fn eval_num_comparison(
+fn eval_num_comparison<C: EvalContext>(
     node_id: &str,
     e: &NumComparison,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<Value, FlowRunError> {
-    let left = eval_term(node_id, &e.term, symbols, rng)?;
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
+    let left = eval_term(node_id, &e.term, ctx)?;
     let Some(opt) = &e.terms else {
         return Ok(left);
     };
-    let right = eval_term(node_id, &opt.term, symbols, rng)?;
+    let right = eval_term(node_id, &opt.term, ctx)?;
     // The original promotes both sides to Real and compares as doubles.
     let v1 = as_real(node_id, &left)?;
     let v2 = as_real(node_id, &right)?;
@@ -240,15 +334,14 @@ fn as_real(node_id: &str, v: &Value) -> Result<f64, FlowRunError> {
     }
 }
 
-fn eval_term(
+fn eval_term<C: EvalContext>(
     node_id: &str,
     term: &Term,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<Value, FlowRunError> {
-    let mut acc = eval_factor(node_id, &term.factor, symbols, rng)?;
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
+    let mut acc = eval_factor(node_id, &term.factor, ctx)?;
     for opt in &term.factors {
-        let next = eval_factor(node_id, &opt.factor, symbols, rng)?;
+        let next = eval_factor(node_id, &opt.factor, ctx)?;
         let is_plus = opt.op.tpe == TokenType::Plus;
         acc = add_or_sub(node_id, &acc, &next, is_plus)?;
     }
@@ -295,15 +388,14 @@ fn add_or_sub(
     }
 }
 
-fn eval_factor(
+fn eval_factor<C: EvalContext>(
     node_id: &str,
     factor: &Factor,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<Value, FlowRunError> {
-    let mut acc = eval_unary(node_id, &factor.unary, symbols, rng)?;
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
+    let mut acc = eval_unary(node_id, &factor.unary, ctx)?;
     for opt in &factor.unaries {
-        let next = eval_unary(node_id, &opt.unary, symbols, rng)?;
+        let next = eval_unary(node_id, &opt.unary, ctx)?;
         let op = opt.op.tpe;
         acc = mul_div_mod(node_id, &acc, &next, op)?;
     }
@@ -323,7 +415,11 @@ fn mul_div_mod(
                 if b == 0 {
                     return Err(eval_error(node_id, format!("Division by zero {a} / {b}")));
                 }
-                Ok(if op == TokenType::Div { a / b } else { a % b })
+                Ok(if op == TokenType::Div {
+                    a.wrapping_div(b)
+                } else {
+                    a.wrapping_rem(b)
+                })
             }
         }
     };
@@ -357,15 +453,14 @@ fn mul_div_mod(
     }
 }
 
-fn eval_unary(
+fn eval_unary<C: EvalContext>(
     node_id: &str,
     unary: &Unary,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<Value, FlowRunError> {
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
     match unary {
         Unary::Prefixed { op, unary } => {
-            let inner = eval_unary(node_id, unary, symbols, rng)?;
+            let inner = eval_unary(node_id, unary, ctx)?;
             if op.tpe == TokenType::Minus {
                 match inner {
                     Value::Integer(v) => Ok(Value::Integer(v.wrapping_neg())),
@@ -373,7 +468,8 @@ fn eval_unary(
                     other => Err(eval_error(
                         node_id,
                         format!("Cant negate '{}'", other.value_and_type_string()),
-                    )),
+                    )
+                    .into()),
                 }
             } else {
                 match inner {
@@ -381,57 +477,36 @@ fn eval_unary(
                     other => Err(eval_error(
                         node_id,
                         format!("Cannot apply '!' to '{}'", other.value_and_type_string()),
-                    )),
+                    )
+                    .into()),
                 }
             }
         }
-        Unary::Simple(atom) => eval_atom(node_id, atom, symbols, rng),
+        Unary::Simple(atom) => eval_atom(node_id, atom, ctx),
     }
 }
 
 /// Result of an atom that needs the interpreter (a user function call).
-///
-/// FlowRun allows calling user-written functions from expressions. Rather than
-/// passing a callback through every evaluator frame, atom evaluation reports the
-/// call and the interpreter resumes with the arguments already evaluated.
 pub enum AtomOutcome {
     Value(Value),
     Call { name: String, arguments: Vec<Value> },
 }
 
-fn eval_atom(
+fn eval_atom<C: EvalContext>(
     node_id: &str,
     atom: &Atom,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<Value, FlowRunError> {
-    match eval_atom_with_calls(node_id, atom, symbols, rng)? {
-        AtomOutcome::Value(v) => Ok(v),
-        AtomOutcome::Call { name, .. } => Err(eval_error(
-            node_id,
-            format!("Function '{name}' must be called from a statement"),
-        )),
-    }
-}
-
-pub fn eval_atom_with_calls(
-    node_id: &str,
-    atom: &Atom,
-    symbols: &SymbolTable,
-    rng: &mut Rng,
-) -> Result<AtomOutcome, FlowRunError> {
+    ctx: &mut C,
+) -> Result<Value, EvalControl<C::Stop>> {
     match atom {
-        Atom::IntegerLit(v) => Ok(AtomOutcome::Value(Value::Integer(*v as i32))),
-        Atom::RealLit(v) => Ok(AtomOutcome::Value(Value::Real(*v))),
-        Atom::StringLit(v) => Ok(AtomOutcome::Value(Value::String(v.clone()))),
-        Atom::TrueLit => Ok(AtomOutcome::Value(Value::Boolean(true))),
-        Atom::FalseLit => Ok(AtomOutcome::Value(Value::Boolean(false))),
-        Atom::Identifier(name) => Ok(AtomOutcome::Value(symbols.get_value(node_id, name)?)),
-        Atom::Parens(inner) => Ok(AtomOutcome::Value(eval_expression(
-            node_id, inner, symbols, rng,
-        )?)),
+        Atom::IntegerLit(v) => Ok(Value::Integer(*v as i32)),
+        Atom::RealLit(v) => Ok(Value::Real(*v)),
+        Atom::StringLit(v) => Ok(Value::String(v.clone())),
+        Atom::TrueLit => Ok(Value::Boolean(true)),
+        Atom::FalseLit => Ok(Value::Boolean(false)),
+        Atom::Identifier(name) => Ok(ctx.symbols().get_value(node_id, name)?),
+        Atom::Parens(inner) => eval_expression_with_context(node_id, inner, ctx),
         Atom::ArrayIndexAccess { name, index_expr } => {
-            let index_value = eval_expression(node_id, index_expr, symbols, rng)?;
+            let index_value = eval_expression_with_context(node_id, index_expr, ctx)?;
             let index = index_value.as_integer().ok_or_else(|| {
                 eval_error(
                     node_id,
@@ -441,17 +516,15 @@ pub fn eval_atom_with_calls(
                     ),
                 )
             })?;
-            let array = symbols.get_value(node_id, name)?;
-            Ok(AtomOutcome::Value(index_array(
-                node_id, name, &array, index,
-            )?))
+            let array = ctx.symbols().get_value(node_id, name)?;
+            Ok(index_array(node_id, name, &array, index)?)
         }
         Atom::MatrixIndexAccess {
             name,
             index_expr1,
             index_expr2,
         } => {
-            let row_value = eval_expression(node_id, index_expr1, symbols, rng)?;
+            let row_value = eval_expression_with_context(node_id, index_expr1, ctx)?;
             let row = row_value.as_integer().ok_or_else(|| {
                 eval_error(
                     node_id,
@@ -461,7 +534,7 @@ pub fn eval_atom_with_calls(
                     ),
                 )
             })?;
-            let col_value = eval_expression(node_id, index_expr2, symbols, rng)?;
+            let col_value = eval_expression_with_context(node_id, index_expr2, ctx)?;
             let col = col_value.as_integer().ok_or_else(|| {
                 eval_error(
                     node_id,
@@ -471,25 +544,69 @@ pub fn eval_atom_with_calls(
                     ),
                 )
             })?;
-            let matrix = symbols.get_value(node_id, name)?;
-            Ok(AtomOutcome::Value(index_matrix(
-                node_id, name, &matrix, row, col,
-            )?))
+            let matrix = ctx.symbols().get_value(node_id, name)?;
+            Ok(index_matrix(node_id, name, &matrix, row, col)?)
         }
         Atom::FunctionCall { name, arguments } => {
             let mut args = Vec::with_capacity(arguments.len());
             for arg in arguments {
-                args.push(eval_expression(node_id, arg, symbols, rng)?);
+                args.push(eval_expression_with_context(node_id, arg, ctx)?);
             }
-            if crate::builtins::lookup(name).is_some() {
-                Ok(AtomOutcome::Value(call_builtin(node_id, name, &args, rng)?))
+            if let Some(builtin) = crate::builtins::lookup(name) {
+                match builtin {
+                    crate::builtins::Builtin::ReadInput => {
+                        let prompt = match args.first() {
+                            Some(Value::String(s)) => Some(s.as_str()),
+                            _ => None,
+                        };
+                        ctx.read_input(node_id, prompt)
+                    }
+                    crate::builtins::Builtin::ClearOutput => {
+                        if !args.is_empty() {
+                            return Err(eval_error(
+                                node_id,
+                                format!(
+                                    "Wrong number of arguments in function {name}, expected 0 but got {}",
+                                    args.len()
+                                ),
+                            )
+                            .into());
+                        }
+                        ctx.clear_output()?;
+                        Ok(Value::None)
+                    }
+                    _ => Ok(call_builtin(node_id, name, &args, ctx.rng_mut())?),
+                }
             } else {
-                Ok(AtomOutcome::Call {
-                    name: name.clone(),
-                    arguments: args,
-                })
+                ctx.call_user_function(node_id, name, args)
             }
         }
+    }
+}
+
+pub fn eval_atom_with_calls(
+    node_id: &str,
+    atom: &Atom,
+    symbols: &SymbolTable,
+    rng: &mut Rng,
+) -> Result<AtomOutcome, FlowRunError> {
+    if let Atom::FunctionCall { name, arguments } = atom {
+        if crate::builtins::lookup(name).is_none() {
+            let mut args = Vec::with_capacity(arguments.len());
+            for arg in arguments {
+                args.push(eval_expression(node_id, arg, symbols, rng)?);
+            }
+            return Ok(AtomOutcome::Call {
+                name: name.clone(),
+                arguments: args,
+            });
+        }
+    }
+    let mut ctx = PureContext { symbols, rng };
+    match eval_atom(node_id, atom, &mut ctx) {
+        Ok(v) => Ok(AtomOutcome::Value(v)),
+        Err(EvalControl::Error(e)) => Err(e),
+        Err(EvalControl::Stop(never)) => match never {},
     }
 }
 
@@ -652,7 +769,7 @@ pub fn call_builtin(
 
     match builtin {
         Builtin::Abs => match &args[0] {
-            Value::Integer(v) => Ok(Value::Integer(v.abs())),
+            Value::Integer(v) => Ok(Value::Integer(v.wrapping_abs())),
             Value::Real(v) => Ok(Value::Real(v.abs())),
             _ => Err(eval_error(
                 node_id,

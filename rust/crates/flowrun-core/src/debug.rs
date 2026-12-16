@@ -11,7 +11,7 @@
 //! Ported semantics from `eval/Interpreter.scala` (`waitForContinue`,
 //! `pauseBeforeNext`, `ExecMode`) and `eval/BreakpointTests.scala`.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
 use crate::ast::Program;
 use crate::errors::FlowRunError;
@@ -38,8 +38,8 @@ pub enum DebugStatus {
 pub struct DebugSession {
     program: Program,
     seed: u64,
-    /// Answers for `Input` statements, keyed by statement id.
-    answers: HashMap<String, Value>,
+    /// Sequential answers for `Input` / `readInput()` prompts in execution order.
+    answers: Vec<(String, Value)>,
     breakpoints: BTreeSet<String>,
     /// Statement boundaries already executed.
     executed: u64,
@@ -58,7 +58,7 @@ impl DebugSession {
         Self {
             program,
             seed,
-            answers: HashMap::new(),
+            answers: Vec::new(),
             breakpoints: BTreeSet::new(),
             executed: 0,
             output: String::new(),
@@ -112,7 +112,7 @@ impl DebugSession {
 
     /// Record the value for a pending `Input` statement.
     pub fn answer(&mut self, node_id: &str, value: Value) {
-        self.answers.insert(node_id.to_string(), value);
+        self.answers.push((node_id.to_string(), value));
     }
 
     /// Execute exactly one statement, then pause before the next one.

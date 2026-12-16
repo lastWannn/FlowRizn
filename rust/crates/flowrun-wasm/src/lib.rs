@@ -177,15 +177,17 @@ fn status_json(
     s
 }
 
-/// The declared type of `name`, scanning every function body recursively.
+/// The declared type of `name`, scanning every function parameter and body
+/// recursively. For indexed targets like `data[i]` or `m[r][c]`, returns the
+/// array/matrix element type so user input is parsed into the right scalar.
 fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
-    fn walk(stmts: &[Statement], name: &str, found: &mut Option<ExpressionType>) {
+    fn walk(stmts: &[Statement], base: &str, found: &mut Option<ExpressionType>) {
         if found.is_some() {
             return;
         }
         for s in stmts {
             match s {
-                Statement::Declare { name: n, tpe, .. } if n == name => {
+                Statement::Declare { name: n, tpe, .. } if n == base => {
                     *found = Some(*tpe);
                     return;
                 }
@@ -194,13 +196,13 @@ fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
                     false_block,
                     ..
                 } => {
-                    walk(&true_block.statements, name, found);
-                    walk(&false_block.statements, name, found);
+                    walk(&true_block.statements, base, found);
+                    walk(&false_block.statements, base, found);
                 }
                 Statement::While { body, .. }
                 | Statement::DoWhile { body, .. }
-                | Statement::ForLoop { body, .. } => walk(&body.statements, name, found),
-                Statement::Block { statements, .. } => walk(statements, name, found),
+                | Statement::ForLoop { body, .. } => walk(&body.statements, base, found),
+                Statement::Block { statements, .. } => walk(statements, base, found),
                 _ => {}
             }
             if found.is_some() {
@@ -208,14 +210,24 @@ fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
             }
         }
     }
+    let is_indexed = name.contains('[');
+    let base = name.split('[').next().unwrap_or(name);
     let mut found = None;
     for f in program.all_functions() {
-        walk(&f.statements, name, &mut found);
+        if let Some(p) = f.parameters.iter().find(|p| p.name == base) {
+            found = Some(p.tpe);
+            break;
+        }
+        walk(&f.statements, base, &mut found);
         if found.is_some() {
             break;
         }
     }
-    found
+    if is_indexed {
+        found.map(ExpressionType::element)
+    } else {
+        found
+    }
 }
 
 /// Convert a raw input string into a typed value, the way the Scala editor's

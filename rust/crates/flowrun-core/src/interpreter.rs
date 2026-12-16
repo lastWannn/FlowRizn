@@ -9,26 +9,62 @@
 //! Execution is otherwise synchronous, so a whole program runs on one thread
 //! and a Rust test can compare output against the Scala editor directly.
 
-use std::collections::HashMap;
-
 use crate::ast::{Block, ExpressionType, Function, Program, Statement};
 use crate::errors::FlowRunError;
-use crate::evaluator::{eval_expression, CollectingHost, Host, Rng};
+use crate::evaluator::{
+    eval_expression_with_context, CollectingHost, EvalContext, EvalControl, Host, Rng,
+};
 use crate::expression::parse_expression;
 use crate::symbol_table::SymbolTable;
 use crate::value::{eval_error, Value};
 
-/// Internal error carrying either a real `FlowRunError` or a non-error
-/// suspension (`NeedsInput`) triggered by a user function called inside an
-/// expression.
-enum EvalErr {
-    Error(FlowRunError),
-    Stop(RunOutcome),
+type EvalErr = EvalControl<RunOutcome>;
+
+struct InterpreterContext<'a, H: Host> {
+    interp: &'a mut Interpreter,
+    host: &'a mut H,
 }
 
-impl From<FlowRunError> for EvalErr {
-    fn from(e: FlowRunError) -> Self {
-        EvalErr::Error(e)
+impl<H: Host> EvalContext for InterpreterContext<'_, H> {
+    type Stop = RunOutcome;
+
+    fn symbols(&self) -> &SymbolTable {
+        &self.interp.symbols
+    }
+
+    fn rng_mut(&mut self) -> &mut Rng {
+        &mut self.interp.rng
+    }
+
+    fn call_user_function(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        args: Vec<Value>,
+    ) -> Result<Value, EvalControl<RunOutcome>> {
+        self.interp
+            .call_user_function(node_id, name, args, self.host)
+    }
+
+    fn read_input(
+        &mut self,
+        node_id: &str,
+        prompt: Option<&str>,
+    ) -> Result<Value, EvalControl<RunOutcome>> {
+        let name = self
+            .interp
+            .current_input_target
+            .clone()
+            .unwrap_or_else(|| "value".to_string());
+        self.interp
+            .take_or_pause_input(node_id, &name, prompt.map(str::to_string))
+    }
+
+    fn clear_output(&mut self) -> Result<(), EvalControl<RunOutcome>> {
+        if self.interp.suppress_output_until_cursor.is_none() {
+            self.host.clear_output();
+        }
+        Ok(())
     }
 }
 
@@ -68,17 +104,19 @@ pub struct Interpreter {
     rng: Rng,
     /// Statement to resume at after `readInput()`.
     pending_input: Option<(String, String, Option<String>)>,
-    /// Answers already given, keyed by `Input` statement id.
-    ///
-    /// The Scala editor's `readInput()` resolvable let the interpreter restart
-    /// `main` from the top with the answers memoised, so the statements that
-    /// ran before the `Input` execute again. Keeping the answers here
-    /// reproduces that: `run` replays from the start, and an `Input` whose id
-    /// already has an answer reads the answer instead of pausing.
-    input_answers: HashMap<String, Value>,
+    /// Sequential answers already given for `Input` / `readInput()` prompts in
+    /// execution order. Using a queue instead of a map by statement id allows
+    /// an `Input` inside a loop (`for i = 0 to n-1 { Input a[i] }`) to receive
+    /// a fresh value on every iteration.
+    input_queue: Vec<(String, Value)>,
+    /// Index of the next answer in `input_queue` to consume during replay.
+    input_cursor: usize,
     /// While replaying `main` to rebuild state after an input answer, discard
-    /// output that has already been emitted before the resumed Input statement.
-    suppress_output_until_input: Option<String>,
+    /// output that was already emitted before reaching this input cursor.
+    suppress_output_until_cursor: Option<usize>,
+    /// Variable target name of the enclosing `Declare`/`Assign`/`ForLoop`
+    /// statement so `readInput()` inside an expression reports the right name.
+    current_input_target: Option<String>,
     steps: u64,
     /// Program currently being executed, for user function calls from expressions.
     current_program: Option<Program>,
@@ -102,8 +140,10 @@ impl Interpreter {
             symbols: SymbolTable::new(),
             rng: Rng::default(),
             pending_input: None,
-            input_answers: HashMap::new(),
-            suppress_output_until_input: None,
+            input_queue: Vec::new(),
+            input_cursor: 0,
+            suppress_output_until_cursor: None,
+            current_input_target: None,
             steps: 0,
             current_program: None,
             events: Vec::new(),
@@ -146,9 +186,9 @@ impl Interpreter {
         self.ignore_breakpoints_until = ignore_until;
     }
 
-    /// Pre-seed an answer for an `Input` statement id (debug replay).
+    /// Pre-seed an answer for the next `Input` / `readInput()` hit (debug replay).
     pub fn preset_input(&mut self, node_id: String, value: Value) {
-        self.input_answers.insert(node_id, value);
+        self.input_queue.push((node_id, value));
     }
 
     pub fn symbols(&self) -> &SymbolTable {
@@ -166,6 +206,8 @@ impl Interpreter {
     ) -> Result<RunOutcome, FlowRunError> {
         self.steps = 0;
         self.boundaries = 0;
+        self.input_cursor = 0;
+        self.current_input_target = None;
         self.current_program = Some(program.clone());
         self.register_functions(program)?;
         // `main` has no parameters: an empty scope argument list.
@@ -178,8 +220,8 @@ impl Interpreter {
     /// Feed the value for the pending `readInput()` and keep going.
     ///
     /// The prescan in [`Self::run`] has already stopped at the `Input`
-    /// statement; this writes the answer into the variable it names and starts
-    /// `main` again from the top, the way the Scala editor continued.
+    /// statement; this appends the answer to the sequential stream and replays
+    /// `main` from the top so state before the prompt is reproduced faithfully.
     pub fn resume_with_input<H: Host>(
         &mut self,
         program: &Program,
@@ -191,8 +233,10 @@ impl Interpreter {
                 "resume_with_input called without a pending input".into(),
             ));
         };
-        self.input_answers.insert(node_id.clone(), value);
-        self.suppress_output_until_input = Some(node_id);
+        self.input_queue.push((node_id, value));
+        self.suppress_output_until_cursor = Some(self.input_queue.len());
+        self.input_cursor = 0;
+        self.current_input_target = None;
         // Replay from the top, exactly like the Scala editor's memoised
         // `readInput()`: the recorded answers make the earlier statements
         // reproduce the same state, and the loop reaches the next `Input`.
@@ -377,28 +421,15 @@ impl Interpreter {
                     )
                     .into());
                 }
-                if let Some(answer) = self.input_answers.get(id).cloned() {
-                    let sym = self.symbols.get_symbol(id, name)?;
-                    let promoted = answer.promote(id, name, sym.tpe)?;
-                    self.symbols.set_value(id, name, promoted)?;
-                    if self.suppress_output_until_input.as_deref() == Some(id.as_str()) {
-                        self.suppress_output_until_input = None;
-                    }
-                    return Ok(None);
-                }
-                self.pending_input = Some((id.clone(), name.clone(), prompt.clone()));
-                self.events.push(StepEvent::BeforeStatement(id.clone()));
-                Ok(Some(RunOutcome::NeedsInput {
-                    node_id: id.clone(),
-                    name: name.clone(),
-                    prompt: prompt.clone(),
-                }))
+                let answer = self.take_or_pause_input(id, name, prompt.clone())?;
+                self.assign_value_to_target(id, name, answer, host)?;
+                Ok(None)
             }
 
             Statement::Output { id, value, newline } => {
                 let result = self.eval_text(id, value, host)?;
                 let text = result.value_string();
-                if self.suppress_output_until_input.is_none() {
+                if self.suppress_output_until_cursor.is_none() {
                     host.output(&text, *newline);
                     self.events.push(StepEvent::Output(text));
                 }
@@ -583,6 +614,30 @@ impl Interpreter {
         Ok(None)
     }
 
+    fn take_or_pause_input(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        prompt: Option<String>,
+    ) -> Result<Value, EvalErr> {
+        if self.input_cursor < self.input_queue.len() {
+            let answer = self.input_queue[self.input_cursor].1.clone();
+            self.input_cursor += 1;
+            if self.suppress_output_until_cursor == Some(self.input_cursor) {
+                self.suppress_output_until_cursor = None;
+            }
+            return Ok(answer);
+        }
+        self.pending_input = Some((node_id.to_string(), name.to_string(), prompt.clone()));
+        self.events
+            .push(StepEvent::BeforeStatement(node_id.to_string()));
+        Err(EvalControl::Stop(RunOutcome::NeedsInput {
+            node_id: node_id.to_string(),
+            name: name.to_string(),
+            prompt,
+        }))
+    }
+
     fn eval_text<H: Host>(
         &mut self,
         node_id: &str,
@@ -599,63 +654,8 @@ impl Interpreter {
         expr: &crate::expression::Expression,
         host: &mut H,
     ) -> Result<Value, EvalErr> {
-        // Standalone user function call (e.g. `probe()` or `arr = makeArr()`):
-        // return its result directly so Void and array/matrix returns work
-        // without needing literal AST substitution.
-        if is_bare_user_call(expr) {
-            if let Some((_atom_index, name, args)) = self.find_user_call(node_id, expr, host)? {
-                return self.call_user_function(node_id, &name, args, host);
-            }
-        }
-        // Evaluate user calls one at a time, replacing each resolved call
-        // atom in a cloned AST. This retains the surrounding expression:
-        // `n * fact(n - 1)` becomes `n * 24`, instead of incorrectly returning
-        // only the value of `fact(n - 1)`.
-        let mut resolved = expr.clone();
-        while let Some((atom_index, name, args)) = self.find_user_call(node_id, &resolved, host)? {
-            let value = self.call_user_function(node_id, &name, args, host)?;
-            if !matches!(
-                value,
-                Value::Integer(_) | Value::Real(_) | Value::String(_) | Value::Boolean(_)
-            ) {
-                return Err(eval_error(
-                    node_id,
-                    format!(
-                        "Cannot use '{}' inside a compound expression",
-                        value.value_and_type_string()
-                    ),
-                )
-                .into());
-            }
-            resolved.replace_atom_with_value(atom_index, &value);
-        }
-        Ok(eval_expression(
-            node_id,
-            &resolved,
-            &self.symbols,
-            &mut self.rng,
-        )?)
-    }
-
-    /// Detect the first user function call the pure evaluator cannot resolve.
-    fn find_user_call<H: Host>(
-        &mut self,
-        node_id: &str,
-        expr: &crate::expression::Expression,
-        host: &mut H,
-    ) -> Result<Option<(usize, String, Vec<Value>)>, EvalErr> {
-        for (atom_index, atom) in expr.collect_atoms().into_iter().enumerate() {
-            if let crate::expression::Atom::FunctionCall { name, arguments } = atom {
-                if crate::builtins::lookup(name).is_none() {
-                    let mut values = Vec::with_capacity(arguments.len());
-                    for arg in arguments {
-                        values.push(self.eval_parsed(node_id, arg, host)?);
-                    }
-                    return Ok(Some((atom_index, name.clone(), values)));
-                }
-            }
-        }
-        Ok(None)
+        let mut ctx = InterpreterContext { interp: self, host };
+        eval_expression_with_context(node_id, expr, &mut ctx)
     }
 
     fn call_user_function<H: Host>(
@@ -797,7 +797,10 @@ impl Interpreter {
                     Ok(())
                 }
                 Some(text) => {
-                    let value = self.eval_text(id, text, host)?;
+                    let prev_target = self.current_input_target.replace(name.to_string());
+                    let res = self.eval_text(id, text, host);
+                    self.current_input_target = prev_target;
+                    let value = res?;
                     let promoted = value.promote(id, name, tpe)?;
                     self.symbols.add_var(id, name, tpe, Some(promoted))?;
                     Ok(())
@@ -863,11 +866,35 @@ impl Interpreter {
         expr: &str,
         host: &mut H,
     ) -> Result<(), EvalErr> {
+        let base = name.split('[').next().unwrap_or(name);
+        if !self.symbols.is_declared_var(base) {
+            return Err(eval_error(
+                id,
+                format!("Variable '{base}' is not declared."),
+            )
+            .into());
+        }
+        let prev_target = self.current_input_target.replace(name.to_string());
+        let res = self.eval_text(id, expr, host);
+        self.current_input_target = prev_target;
+        let value = res?;
+        self.assign_value_to_target(id, name, value, host)
+    }
+
+    /// Write an already-evaluated value into a scalar variable, array element
+    /// (`a[i]`), or matrix element (`m[r][c]`). Shared by `Assign` and `Input`.
+    fn assign_value_to_target<H: Host>(
+        &mut self,
+        id: &str,
+        name: &str,
+        value: Value,
+        host: &mut H,
+    ) -> Result<(), EvalErr> {
         if let Some((matrix_name, row_expr, col_expr)) = parse_matrix_target(name) {
-            return self.assign_matrix(id, matrix_name, row_expr, col_expr, expr, host);
+            return self.assign_matrix_value(id, matrix_name, row_expr, col_expr, value, host);
         }
         if let Some((array_name, index_expr)) = parse_array_target(name) {
-            return self.assign_array(id, array_name, index_expr, expr, host);
+            return self.assign_array_value(id, array_name, index_expr, value, host);
         }
         if !self.symbols.is_declared_var(name) {
             return Err(eval_error(
@@ -877,18 +904,17 @@ impl Interpreter {
             .into());
         }
         let sym = self.symbols.get_symbol(id, name)?;
-        let value = self.eval_text(id, expr, host)?;
         let promoted = value.promote(id, name, sym.tpe)?;
         self.symbols.set_value(id, name, promoted)?;
         Ok(())
     }
 
-    fn assign_array<H: Host>(
+    fn assign_array_value<H: Host>(
         &mut self,
         id: &str,
         name: &str,
         index_expr: &str,
-        value_expr: &str,
+        value: Value,
         host: &mut H,
     ) -> Result<(), EvalErr> {
         if !self.symbols.is_declared_var(name) {
@@ -898,7 +924,6 @@ impl Interpreter {
             )
             .into());
         }
-        let value = self.eval_text(id, value_expr, host)?;
         let index_value = self.eval_text(id, index_expr, host)?;
         let index = index_value.as_integer().ok_or_else(|| {
             eval_error(
@@ -983,13 +1008,13 @@ impl Interpreter {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn assign_matrix<H: Host>(
+    fn assign_matrix_value<H: Host>(
         &mut self,
         id: &str,
         name: &str,
         row_expr: &str,
         col_expr: &str,
-        value_expr: &str,
+        value: Value,
         host: &mut H,
     ) -> Result<(), EvalErr> {
         if !self.symbols.is_declared_var(name) {
@@ -999,7 +1024,6 @@ impl Interpreter {
             )
             .into());
         }
-        let value = self.eval_text(id, value_expr, host)?;
         let row_value = self.eval_text(id, row_expr, host)?;
         let col_value = self.eval_text(id, col_expr, host)?;
         let row = row_value.as_integer().ok_or_else(|| {
@@ -1123,37 +1147,6 @@ fn length1(length_value: i32, length_value1: &str) -> String {
     }
 }
 
-fn is_bare_user_call(expr: &crate::expression::Expression) -> bool {
-    if !expr.bool_or_comparisons.is_empty() {
-        return false;
-    }
-    let or = &expr.bool_or_comparison;
-    if !or.bool_and_comparisons.is_empty() {
-        return false;
-    }
-    let and = &or.bool_and_comparison;
-    if !and.num_comparisons.is_empty() {
-        return false;
-    }
-    let num = &and.num_comparison;
-    if num.terms.is_some() {
-        return false;
-    }
-    let term = &num.term;
-    if !term.factors.is_empty() {
-        return false;
-    }
-    let factor = &term.factor;
-    if !factor.unaries.is_empty() {
-        return false;
-    }
-    matches!(
-        &factor.unary,
-        crate::expression::Unary::Simple(crate::expression::Atom::FunctionCall { name, .. })
-            if crate::builtins::lookup(name).is_none()
-    )
-}
-
 fn statement_id(stmt: &Statement) -> String {
     match stmt {
         Statement::Begin { id }
@@ -1172,32 +1165,59 @@ fn statement_id(stmt: &Statement) -> String {
     }
 }
 
-/// Split `a[i]` into `("a", "i")`.
-pub fn parse_array_target(name: &str) -> Option<(&str, &str)> {
-    let open = name.find('[')?;
-    if !name.ends_with(']') {
-        return None;
+/// Find the index of the `]` matching the `[` at byte offset `open`.
+fn find_matching_bracket(s: &str, open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut in_str = false;
+    for (i, ch) in s[open..].char_indices() {
+        if ch == '"' {
+            in_str = !in_str;
+            continue;
+        }
+        if in_str {
+            continue;
+        }
+        match ch {
+            '[' => depth += 1,
+            ']' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(open + i);
+                }
+            }
+            _ => {}
+        }
     }
-    let inner = &name[open + 1..name.len() - 1];
-    if inner.contains('[') {
-        return None;
-    }
-    Some((&name[..open], inner))
+    None
 }
 
-/// Split `m[i][j]` into `("m", "i", "j")`.
-pub fn parse_matrix_target(name: &str) -> Option<(&str, &str, &str)> {
-    let first_open = name.find('[')?;
-    let rest = &name[first_open..];
-    let close_first = rest.find(']')?;
-    let row = &rest[1..close_first];
-    let after_first = &rest[close_first + 1..];
-    let second = after_first.strip_prefix('[')?;
-    let col = second.strip_suffix(']')?;
-    if col.contains('[') || row.contains('[') {
+/// Split `a[i]` (including nested indices like `a[b[i]]`) into `("a", "i")`.
+pub fn parse_array_target(name: &str) -> Option<(&str, &str)> {
+    let open = name.find('[')?;
+    let close = find_matching_bracket(name, open)?;
+    if close != name.len() - 1 {
         return None;
     }
-    Some((&name[..first_open], row, col))
+    Some((&name[..open], &name[open + 1..close]))
+}
+
+/// Split `m[i][j]` (including nested indices like `m[r[i]][c[j]]`) into `("m", "i", "j")`.
+pub fn parse_matrix_target(name: &str) -> Option<(&str, &str, &str)> {
+    let first_open = name.find('[')?;
+    let first_close = find_matching_bracket(name, first_open)?;
+    let second_open = first_close + 1;
+    if name.as_bytes().get(second_open) != Some(&b'[') {
+        return None;
+    }
+    let second_close = find_matching_bracket(name, second_open)?;
+    if second_close != name.len() - 1 {
+        return None;
+    }
+    Some((
+        &name[..first_open],
+        &name[first_open + 1..first_close],
+        &name[second_open + 1..second_close],
+    ))
 }
 
 /// Convenience: run a whole program with a collecting host and no input.
