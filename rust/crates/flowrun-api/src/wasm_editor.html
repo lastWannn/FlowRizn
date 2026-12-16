@@ -2924,7 +2924,7 @@
             languages,
             check_expr,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261216p';
+        } from './wasm/flowrun_wasm.js?v=20261216q';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -3149,12 +3149,24 @@
 
         function toast(text, bg) {
             try {
+                const isWarn = bg === '#ffd166';
                 Toastify({
                     text,
-                    duration: 3000,
-                    gravity: 'top',
+                    duration: 2400,
+                    gravity: 'bottom',
                     position: 'right',
-                    style: bg ? { background: bg, color: bg === '#ffd166' ? '#000' : '#fff' } : undefined,
+                    stopOnFocus: true,
+                    offset: { x: 16, y: 18 },
+                    style: {
+                        background: bg || '#0f2d3d',
+                        color: isWarn ? '#1a202c' : '#ffffff',
+                        borderRadius: '10px',
+                        padding: '10px 15px',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        boxShadow: '0 8px 24px rgba(10, 31, 44, 0.28)',
+                        maxWidth: '360px',
+                    },
                 }).showToast();
             } catch (_) {
                 console.log(text);
@@ -8171,7 +8183,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216p');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216q');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

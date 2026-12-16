@@ -23,10 +23,10 @@ impl CodeGen for CPlusPlus {
             Builtin::Ln => format!("log({})", arg(args, 0)),
             Builtin::Log10 => format!("log10({})", arg(args, 0)),
             Builtin::Log2 => format!("log10({})/log10(2)", arg(args, 0)),
-            Builtin::Sqrt => format!("Math.sqrt({})", arg(args, 0)),
-            Builtin::Pow => format!("Math.pow({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::Length => format!("{}.length()", arg(args, 0)),
-            Builtin::CharAt => format!("{}.charAt({})", arg(args, 0), arg(args, 1)),
+            Builtin::Sqrt => format!("sqrt({})", arg(args, 0)),
+            Builtin::Pow => format!("pow({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Length => format!("(int){}.length()", arg(args, 0)),
+            Builtin::CharAt => format!("string(1, string({}).at({}))", arg(args, 0), arg(args, 1)),
             Builtin::RealToInteger => format!("(int){}", arg(args, 0)),
             Builtin::StringToInteger => format!("atoi({})", arg(args, 0)),
             Builtin::ReadInput => format!("scanf(\"%s\", {})", arg(args, 0)),
@@ -115,7 +115,10 @@ impl CodeGen for CPlusPlus {
             ),
             // <vector>
             Builtin::PushBack => format!("{}.push_back({})", arg(args, 0), arg(args, 1)),
-            Builtin::PopBack => format!("{}.pop_back()", arg(args, 0)),
+            Builtin::PopBack => {
+                let v = arg(args, 0);
+                format!("([&](){{ auto _v = {v}.back(); {v}.pop_back(); return _v; }})()")
+            }
             Builtin::VecInsert => format!(
                 "{}.insert({}.begin() + {}, {})",
                 arg(args, 0),
@@ -123,12 +126,13 @@ impl CodeGen for CPlusPlus {
                 arg(args, 1),
                 arg(args, 2)
             ),
-            Builtin::VecErase => format!(
-                "{}.erase({}.begin() + {})",
-                arg(args, 0),
-                arg(args, 0),
-                arg(args, 1)
-            ),
+            Builtin::VecErase => {
+                let v = arg(args, 0);
+                let i = arg(args, 1);
+                format!(
+                    "([&](){{ auto _v = {v}[{i}]; {v}.erase({v}.begin() + ({i})); return _v; }})()"
+                )
+            }
             Builtin::VecClear => format!("{}.clear()", arg(args, 0)),
             Builtin::VecResize => format!("{}.resize({})", arg(args, 0), arg(args, 1)),
             Builtin::VecSize => format!("(int){}.size()", arg(args, 0)),
@@ -275,6 +279,9 @@ impl Brace for CPlusPlus {
         if uses_string {
             g.add_line("#include <string>");
         }
+        if g.program.uses_any_builtin(&[Builtin::ToUpper, Builtin::ToLower]) {
+            g.add_line("#include <cctype>");
+        }
         if uses_fixed {
             g.add_line("#include <iomanip>");
             g.add_line("#include <sstream>");
@@ -283,6 +290,91 @@ impl Brace for CPlusPlus {
         }
         g.add_line("using namespace std;");
         Ok(())
+    }
+
+    fn emit_helpers(&self, g: &mut Gen<'_>) {
+        use crate::ProgramExt;
+        if !is_modern_cpp(g.program) {
+            return;
+        }
+        if g.program.uses_builtin(Builtin::ToUpper) {
+            g.add_empty_line();
+            g.add_line("string toUpper(string s) {");
+            g.incr_indent();
+            g.add_line("for (char& c : s) c = (char)toupper((unsigned char)c);");
+            g.add_line("return s;");
+            g.decr_indent();
+            g.add_line("}");
+        }
+        if g.program.uses_builtin(Builtin::ToLower) {
+            g.add_empty_line();
+            g.add_line("string toLower(string s) {");
+            g.incr_indent();
+            g.add_line("for (char& c : s) c = (char)tolower((unsigned char)c);");
+            g.add_line("return s;");
+            g.decr_indent();
+            g.add_line("}");
+        }
+        if g.program.uses_builtin(Builtin::Trim) {
+            g.add_empty_line();
+            g.add_line("string trim(string s) {");
+            g.incr_indent();
+            g.add_line("size_t a = s.find_first_not_of(\" \\t\\r\\n\");");
+            g.add_line("if (a == string::npos) return \"\";");
+            g.add_line("size_t b = s.find_last_not_of(\" \\t\\r\\n\");");
+            g.add_line("return s.substr(a, b - a + 1);");
+            g.decr_indent();
+            g.add_line("}");
+        }
+        if g.program.uses_builtin(Builtin::Replace) {
+            g.add_empty_line();
+            g.add_line("string replaceAll(string s, const string& from, const string& to) {");
+            g.incr_indent();
+            g.add_line("if (from.empty()) return s;");
+            g.add_line("size_t pos = 0;");
+            g.add_line("while ((pos = s.find(from, pos)) != string::npos) {");
+            g.incr_indent();
+            g.add_line("s.replace(pos, from.size(), to);");
+            g.add_line("pos += to.size();");
+            g.decr_indent();
+            g.add_line("}");
+            g.add_line("return s;");
+            g.decr_indent();
+            g.add_line("}");
+        }
+        // Forward-declare user functions before main() so generated C++ compiles directly with g++.
+        let funcs = g.program.functions.clone();
+        if !funcs.is_empty() {
+            g.add_empty_line();
+            for f in &funcs {
+                let hdr = self.function_header(g, f);
+                let proto = hdr.trim_end_matches(" {").to_string() + ";";
+                g.add_line(&proto);
+            }
+        }
+    }
+
+    fn output_expr_line(
+        &self,
+        g: &mut Gen<'_>,
+        expr_src: &str,
+        newline: bool,
+    ) -> Result<String, String> {
+        if !is_modern_cpp(g.program) {
+            let gen_value = self.parse_gen_expr(g, expr_src)?;
+            return Ok(self.output_line_typed(g, &gen_value, newline));
+        }
+        let expr = flowrun_core::parse_expression("", expr_src).map_err(|e| e.to_string())?;
+        if let Some(parts) = split_string_concat_parts(self, g, &expr) {
+            let joined = parts.join(" << ");
+            return Ok(if newline {
+                format!("cout << {joined} << endl;")
+            } else {
+                format!("cout << {joined};")
+            });
+        }
+        let gen_value = self.gen_expression(g, &expr);
+        Ok(self.output_line_typed(g, &gen_value, newline))
     }
 
     fn emit_structs(&self, g: &mut Gen<'_>) {
@@ -352,13 +444,19 @@ impl Brace for CPlusPlus {
         )
     }
 
-    fn declare_line(&self, _g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
+    fn declare_line(&self, g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
         match tpe {
             ExpressionType::Integer => format!("int {} = {};", name, init),
             ExpressionType::Real => format!("double {} = {};", name, init),
-            ExpressionType::String => format!("char {}[] = {};", name, init),
+            ExpressionType::String => {
+                if is_modern_cpp(g.program) {
+                    format!("string {} = {};", name, init)
+                } else {
+                    format!("char {}[] = {};", name, init)
+                }
+            }
             ExpressionType::Boolean => format!("bool {} = {};", name, init),
-            // Arrays/matrices arrive from `decl_init` as a full multi-line chunk.
+            // Arrays/matrices/structs arrive from `decl_init` as a full statement.
             _ => init.to_string(),
         }
     }
@@ -554,4 +652,153 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::StructArray => "Struct*",
     }
     .to_string()
+}
+
+fn is_modern_cpp(program: &flowrun_core::Program) -> bool {
+    use crate::ProgramExt;
+    !program.structs.is_empty()
+        || program.uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
+        || program.uses_any_builtin(&[
+            Builtin::Clock,
+            Builtin::ClocksPerSec,
+            Builtin::Time,
+            Builtin::DiffTime,
+            Builtin::NowMs,
+            Builtin::NowUs,
+            Builtin::ElapsedMs,
+            Builtin::ElapsedSec,
+            Builtin::Round,
+            Builtin::Trunc,
+            Builtin::Cbrt,
+            Builtin::Exp,
+            Builtin::Hypot,
+            Builtin::Asin,
+            Builtin::Acos,
+            Builtin::Atan,
+            Builtin::Atan2,
+            Builtin::Fmod,
+            Builtin::Min,
+            Builtin::Max,
+            Builtin::Clamp,
+            Builtin::Gcd,
+            Builtin::Lcm,
+            Builtin::RandomRange,
+            Builtin::RandomReal,
+            Builtin::Substring,
+            Builtin::IndexOf,
+            Builtin::Contains,
+            Builtin::ToUpper,
+            Builtin::ToLower,
+            Builtin::Trim,
+            Builtin::Replace,
+            Builtin::IntToReal,
+            Builtin::IntToString,
+            Builtin::RealToString,
+            Builtin::StringToReal,
+            Builtin::BoolToString,
+            Builtin::Fixed,
+        ])
+}
+
+fn is_string_factor(g: &mut Gen<'_>, factor: &flowrun_core::expression::Factor) -> bool {
+    use flowrun_core::expression::{Atom, Unary};
+    if !factor.unaries.is_empty() {
+        return false;
+    }
+    let Unary::Simple(atom) = &factor.unary else {
+        return false;
+    };
+    match atom {
+        Atom::StringLit(_) => true,
+        Atom::Identifier(name) => g.var_type(name) == Some(ExpressionType::String),
+        Atom::FieldAccess { .. } => {
+            let rendered = CPlusPlus.gen_atom(g, atom);
+            g.var_type(&rendered) == Some(ExpressionType::String)
+        }
+        Atom::FunctionCall { name, .. } => matches!(
+            flowrun_core::builtins::lookup(name),
+            Some(
+                Builtin::Substring
+                    | Builtin::ToUpper
+                    | Builtin::ToLower
+                    | Builtin::Trim
+                    | Builtin::Replace
+                    | Builtin::IntToString
+                    | Builtin::RealToString
+                    | Builtin::BoolToString
+                    | Builtin::Fixed
+                    | Builtin::VecJoin
+                    | Builtin::CharAt
+            )
+        ),
+        _ => false,
+    }
+}
+
+fn is_bool_factor(g: &Gen<'_>, factor: &flowrun_core::expression::Factor) -> bool {
+    use flowrun_core::expression::{Atom, Unary};
+    if !factor.unaries.is_empty() {
+        return false;
+    }
+    let Unary::Simple(atom) = &factor.unary else {
+        return false;
+    };
+    match atom {
+        Atom::TrueLit | Atom::FalseLit => true,
+        Atom::Identifier(name) => g.var_type(name) == Some(ExpressionType::Boolean),
+        Atom::FunctionCall { name, .. } => matches!(
+            flowrun_core::builtins::lookup(name),
+            Some(Builtin::Contains | Builtin::VecEmpty | Builtin::VecContains)
+        ),
+        _ => false,
+    }
+}
+
+/// If `expr` is a top-level `+` chain that includes at least one string operand
+/// (e.g. `"Peringkat " + (i + 1) + ": " + nama`), return each piece formatted for
+/// C++ `cout << p1 << p2 << ...` so the generated C++ compiles cleanly in `g++`.
+fn split_string_concat_parts(
+    lang: &CPlusPlus,
+    g: &mut Gen<'_>,
+    expr: &flowrun_core::expression::Expression,
+) -> Option<Vec<String>> {
+    let or_cmp = &expr.bool_or_comparison;
+    if !or_cmp.bool_and_comparisons.is_empty() {
+        return None;
+    }
+    let and_cmp = &or_cmp.bool_and_comparison;
+    if !and_cmp.num_comparisons.is_empty() {
+        return None;
+    }
+    let num_cmp = &and_cmp.num_comparison;
+    if num_cmp.terms.is_some() {
+        return None;
+    }
+    let term = &num_cmp.term;
+    if term.factors.is_empty() {
+        return None;
+    }
+    if !term.factors.iter().all(|f| f.op.text == "+") {
+        return None;
+    }
+    let mut factors: Vec<&flowrun_core::expression::Factor> = vec![&term.factor];
+    for fo in &term.factors {
+        factors.push(&fo.factor);
+    }
+    if !factors.iter().any(|f| is_string_factor(g, f)) {
+        return None;
+    }
+    let parts = factors
+        .into_iter()
+        .map(|f| {
+            let is_b = is_bool_factor(g, f);
+            let code = lang.gen_factor(g, f);
+            if is_b {
+                format!("(({code}) ? \"true\" : \"false\")")
+            } else {
+                code
+            }
+        })
+        .collect();
+    Some(parts)
 }

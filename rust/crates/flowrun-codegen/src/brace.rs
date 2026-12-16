@@ -19,6 +19,21 @@ pub trait Brace: CodeGen {
     /// Optional user-defined `struct` / record definitions emitted before `main`.
     fn emit_structs(&self, _g: &mut Gen<'_>) {}
 
+    /// Optional helper functions or forward declarations emitted before `main`.
+    fn emit_helpers(&self, _g: &mut Gen<'_>) {}
+
+    /// Emit a single `Output` statement directly from its raw expression source.
+    /// Defaults to parsing the expression and calling [`Self::output_line_typed`].
+    fn output_expr_line(
+        &self,
+        g: &mut Gen<'_>,
+        expr_src: &str,
+        newline: bool,
+    ) -> Result<String, String> {
+        let gen_value = self.parse_gen_expr(g, expr_src)?;
+        Ok(self.output_line_typed(g, &gen_value, newline))
+    }
+
     /// Optional wrapper around main and the functions (a class or an object).
     fn root_open(&self, _g: &mut Gen<'_>) -> Option<String> {
         None
@@ -133,6 +148,7 @@ pub fn generate_gen<L: Brace>(lang: &L, g: &mut Gen<'_>) -> Result<(), String> {
     }
 
     lang.emit_structs(g);
+    lang.emit_helpers(g);
 
     let funcs: Vec<flowrun_core::Function> = g.program.functions.clone();
     if lang.functions_first() {
@@ -256,8 +272,7 @@ pub fn gen_statement<L: Brace>(lang: &L, g: &mut Gen<'_>, stmt: &Statement) -> R
             }
         }
         Statement::Output { id, value, newline } => {
-            let gen_value = lang.parse_gen_expr(g, value)?;
-            let line = lang.output_line_typed(g, &gen_value, *newline);
+            let line = lang.output_expr_line(g, value, *newline)?;
             g.add_line_for(&line, id);
         }
         Statement::Block { statements, .. } => block(lang, g, statements)?,

@@ -39,15 +39,61 @@ pub fn pos(x: i32, y: i32, y_off: i32) -> String {
     )
 }
 
+/// Wrap a long label containing spaces into multiple lines separated by `\n`
+/// (up to `max_lines`) so long Output / Comment / Assign blocks stay compact
+/// and legible without forcing the entire flowchart to zoom way out.
+/// Single unspaced tokens (like test strings `"x".repeat(90)`) are left intact.
+pub fn wrap_label(text: &str, max_cols: usize, max_lines: usize) -> String {
+    if text.chars().count() <= max_cols + 4 || !text.contains(' ') {
+        return text.to_string();
+    }
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for word in text.split(' ') {
+        if cur.is_empty() {
+            cur.push_str(word);
+        } else if cur.chars().count() + 1 + word.chars().count() <= max_cols
+            || lines.len() + 1 >= max_lines
+        {
+            cur.push(' ');
+            cur.push_str(word);
+        } else {
+            lines.push(cur);
+            cur = word.to_string();
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    lines.join("\n")
+}
+
 /// Graphviz node width in inches for a label, with the diamond `luft` slack.
+/// Supports multiline labels separated by `\n` or Graphviz-escaped `\\n`.
 pub fn node_width(label: &str, luft: bool) -> f64 {
     let extra = if luft { 0.5 } else { 0.2 };
-    (label.chars().count() as f64 * 0.11 + extra).max(1.0)
+    let max_chars = label
+        .split('\n')
+        .flat_map(|s| s.split("\\n"))
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
+    (max_chars as f64 * 0.11 + extra).max(1.0)
 }
 
 /// `height=… width=… fixedsize=true`, so neato never resizes a node to its text.
 pub fn dimensions(label: &str, luft: bool) -> String {
-    let height = if luft { 0.5 } else { 0.4 };
+    let base_h = if luft { 0.5 } else { 0.4 };
+    let line_count = label
+        .split('\n')
+        .flat_map(|s| s.split("\\n"))
+        .count()
+        .max(1);
+    let height = if line_count <= 1 {
+        base_h
+    } else {
+        (base_h + (line_count - 1) as f64 * 0.18).min(0.84)
+    };
     format!(
         "height={} width={} fixedsize=true",
         fmt_double(height),
@@ -66,7 +112,7 @@ pub fn edge_attrs(next_stmt_id: &str) -> String {
 
 /// Escape a label the way the Scala generator does before it goes into DOT.
 pub fn to_graphviz_lbl(s: &str) -> String {
-    let escaped = s.replace('"', "\\\"");
+    let escaped = s.replace('"', "\\\"").replace('\n', "\\n");
     if escaped.ends_with('\\') {
         format!("{escaped}\\")
     } else {
@@ -179,9 +225,16 @@ impl<'a> Layout<'a> {
         Layout { function }
     }
 
-    /// `floor(label.length / 19)` — how many cells a node's label eats.
+    /// `floor(max_line_len / 19)` — how many cells a node's wrapped label eats.
     fn width(&self, stmt: &Statement) -> i32 {
-        (label(self.function, stmt).chars().count() as f64 / 19.0).floor() as i32
+        let raw = label(self.function, stmt);
+        let wrapped = wrap_label(&raw, 38, 3);
+        let max_line = wrapped
+            .lines()
+            .map(|l| l.chars().count())
+            .max()
+            .unwrap_or(0);
+        (max_line as f64 / 19.0).floor() as i32
     }
 
     fn max_width_false(&self, stmts: &[Statement], depth: i32) -> i32 {
