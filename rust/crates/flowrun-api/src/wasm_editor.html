@@ -2376,10 +2376,11 @@
             font-style: italic;
         }
         .flowrun-struct-row {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 6px;
+            gap: 4px;
             padding: 6px 8px;
             border-radius: 7px;
             border: 1px solid #dcebf2;
@@ -2402,12 +2403,14 @@
             gap: 4px;
         }
         .flowrun-struct-name {
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 700;
             color: #0d3b52;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            min-width: 0;
+            flex: 1 1 auto;
         }
         .flowrun-struct-badge {
             font-size: 10px;
@@ -2415,7 +2418,7 @@
             color: #7c2d12;
             background: #ffedd5;
             border-radius: 999px;
-            padding: 1px 6px;
+            padding: 1px 5px;
             flex: 0 0 auto;
         }
         .flowrun-struct-fields-preview {
@@ -2428,10 +2431,22 @@
             margin-top: 2px;
         }
         .flowrun-struct-actions {
+            position: absolute;
+            right: 5px;
+            top: 5px;
             display: flex;
             align-items: center;
             gap: 2px;
-            flex: 0 0 auto;
+            background: rgba(235, 246, 252, 0.96);
+            border-radius: 6px;
+            padding: 1px 2px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 120ms ease;
+        }
+        .flowrun-struct-row:hover .flowrun-struct-actions {
+            opacity: 1;
+            pointer-events: auto;
         }
         .flowrun-struct-actions button {
             border: none;
@@ -2485,19 +2500,42 @@
             font-size: 16px;
         }
         .flowrun-struct-dialog {
-            max-width: 660px;
-            width: min(94vw, 660px);
+            max-width: 640px;
+            width: min(94vw, 640px);
+            max-height: min(88vh, 680px);
             padding: 0;
             border-radius: 14px;
             overflow: hidden;
         }
+        .flowrun-struct-dialog[open] {
+            display: flex;
+            flex-direction: column;
+        }
         .flowrun-struct-dlg-head {
+            flex: 0 0 auto;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 14px 18px;
+            padding: 12px 18px;
             background: linear-gradient(135deg, #f0f8fc 0%, #e7f3fa 100%);
             border-bottom: 1px solid #d5e6ef;
+        }
+        .flowrun-struct-dlg-head .flowrun-modal-close {
+            border: 1px solid #c5dbe6;
+            background: #fff;
+            color: #365668;
+            border-radius: 8px;
+            width: 30px;
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+        .flowrun-struct-dlg-head .flowrun-modal-close:hover {
+            background: #e4f1f8;
+            color: #0a3448;
         }
         .flowrun-struct-dlg-head h3 {
             margin: 0;
@@ -2512,12 +2550,13 @@
             font-size: 20px;
         }
         .flowrun-struct-dlg-body {
-            padding: 16px 18px;
-            max-height: 68vh;
+            flex: 1 1 auto;
+            min-height: 0;
+            padding: 14px 18px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
         }
         .flowrun-struct-field-list {
             display: flex;
@@ -2525,21 +2564,42 @@
             gap: 7px;
         }
         .flowrun-struct-field-row {
-            display: grid;
-            grid-template-columns: 1.2fr 1fr auto auto;
-            gap: 7px;
+            display: flex;
             align-items: center;
+            gap: 7px;
+            width: 100%;
+        }
+        .flowrun-struct-field-row input {
+            flex: 1.25 1 0;
+            min-width: 0;
+        }
+        .flowrun-struct-field-row select {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+        .flowrun-struct-field-row button {
+            flex: 0 0 34px;
+            width: 34px;
+            height: 34px;
+            justify-content: center;
+            box-sizing: border-box;
         }
         .flowrun-struct-field-row input,
         .flowrun-struct-field-row select,
         .flowrun-struct-name-input {
-            padding: 7px 9px;
+            height: 34px;
+            line-height: 1.2;
+            padding: 0 10px;
             border: 1px solid #bcd4e0;
             border-radius: 7px;
             font-size: 13px;
             color: #0f2937;
             background: #fff;
             outline: none;
+            box-sizing: border-box;
+        }
+        .flowrun-struct-name-input {
+            width: 100%;
         }
         .flowrun-struct-field-row input:focus,
         .flowrun-struct-field-row select:focus,
@@ -2551,10 +2611,10 @@
             background: #0f2431;
             color: #d8eef8;
             border-radius: 9px;
-            padding: 10px 12px;
+            padding: 9px 12px;
             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             font-size: 11.5px;
-            line-height: 1.5;
+            line-height: 1.45;
             white-space: pre-wrap;
             margin: 0;
         }
@@ -2564,7 +2624,7 @@
             background: #f3f9fc;
             border: 1px solid #d9eaf2;
             border-radius: 8px;
-            padding: 8px 11px;
+            padding: 7px 10px;
         }
         .flowrun-struct-hint code {
             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -2574,11 +2634,12 @@
             border-radius: 4px;
         }
         .flowrun-struct-dlg-foot {
+            flex: 0 0 auto;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            padding: 12px 18px;
+            padding: 11px 18px;
             border-top: 1px solid #dceaf0;
             background: #f8fbfd;
         }
