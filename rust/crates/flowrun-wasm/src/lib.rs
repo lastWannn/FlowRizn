@@ -135,6 +135,27 @@ pub fn languages() -> String {
         .join(",")
 }
 
+/// JSON catalog of all built-in / standard-library functions (including
+/// C++-style `<ctime>`, `<cmath>`, `<algorithm>`, `<numeric>`, `<string>`,
+/// `<cstdlib>`, `<iomanip>`).
+pub fn builtins_catalog() -> String {
+    let items: Vec<serde_json::Value> = flowrun_core::builtins::CATALOG
+        .iter()
+        .map(|b| {
+            serde_json::json!({
+                "name": b.name,
+                "header": b.header,
+                "category": b.category,
+                "signature": b.signature,
+                "returns": b.returns,
+                "summary": b.summary,
+                "example": b.example,
+            })
+        })
+        .collect();
+    serde_json::Value::Array(items).to_string()
+}
+
 /// Minimal JSON string escaping for status payloads (no control chars beyond
 /// the standard five escapes appear in our data, but stay correct anyway).
 fn json_escape(s: &str) -> String {
@@ -478,6 +499,25 @@ mod bindings {
     use wasm_bindgen::prelude::*;
 
     #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = performance, js_name = now)]
+        fn js_perf_now_ms() -> f64;
+
+        #[wasm_bindgen(js_namespace = Date, js_name = now)]
+        fn js_date_now_ms() -> f64;
+    }
+
+    fn ensure_clock_bridge() {
+        flowrun_core::evaluator::set_clock_provider(js_perf_now_ms, js_date_now_ms);
+    }
+
+    #[wasm_bindgen]
+    pub fn builtins_catalog() -> String {
+        ensure_clock_bridge();
+        super::builtins_catalog()
+    }
+
+    #[wasm_bindgen]
     pub fn program_summary(json: &str) -> Result<String, JsValue> {
         super::program_summary(json).map_err(|e| JsValue::from_str(&e))
     }
@@ -532,6 +572,7 @@ mod bindings {
     impl WasmDebugger {
         #[wasm_bindgen(constructor)]
         pub fn new(json: &str) -> Result<WasmDebugger, JsValue> {
+            ensure_clock_bridge();
             super::DebugState::new(json)
                 .map(|inner| WasmDebugger { inner })
                 .map_err(|e| JsValue::from_str(&e))
@@ -576,6 +617,7 @@ mod bindings {
     impl WasmRunner {
         #[wasm_bindgen(constructor)]
         pub fn new(json: &str) -> Result<WasmRunner, JsValue> {
+            ensure_clock_bridge();
             super::RunnerState::new(json)
                 .map(|inner| WasmRunner { inner })
                 .map_err(|e| JsValue::from_str(&e))

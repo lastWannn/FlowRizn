@@ -222,6 +222,22 @@ export class WasmRunner {
 if (Symbol.dispose) WasmRunner.prototype[Symbol.dispose] = WasmRunner.prototype.free;
 
 /**
+ * @returns {string}
+ */
+export function builtins_catalog() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.builtins_catalog();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
  * @param {string} text
  * @returns {string}
  */
@@ -485,6 +501,14 @@ function __wbg_get_imports() {
         __proto__: null,
         __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
+        },
+        __wbg_now_5fd89168dc3f99bc: function() {
+            const ret = performance.now();
+            return ret;
+        },
+        __wbg_now_f0e857f1503e358b: function() {
+            const ret = Date.now();
+            return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.

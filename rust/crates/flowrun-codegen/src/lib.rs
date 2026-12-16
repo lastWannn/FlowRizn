@@ -415,6 +415,36 @@ fn walk<'a>(stmt: &'a Statement, f: &mut impl FnMut(&'a Statement)) {
 pub trait ProgramExt {
     fn has_inputs(&self) -> bool;
     fn uses_builtin(&self, builtin: Builtin) -> bool;
+    fn uses_any_builtin(&self, targets: &[Builtin]) -> bool;
+}
+
+fn expr_uses_any_builtin(expr: &Expression, targets: &[Builtin]) -> bool {
+    fn atom_uses(atom: &Atom, targets: &[Builtin]) -> bool {
+        match atom {
+            Atom::Parens(inner) => expr_uses_any_builtin(inner, targets),
+            Atom::ArrayIndexAccess { index_expr, .. } => expr_uses_any_builtin(index_expr, targets),
+            Atom::MatrixIndexAccess {
+                index_expr1,
+                index_expr2,
+                ..
+            } => {
+                expr_uses_any_builtin(index_expr1, targets)
+                    || expr_uses_any_builtin(index_expr2, targets)
+            }
+            Atom::FunctionCall { name, arguments } => {
+                if let Some(b) = flowrun_core::builtins::lookup(name) {
+                    if targets.contains(&b) {
+                        return true;
+                    }
+                }
+                arguments.iter().any(|a| expr_uses_any_builtin(a, targets))
+            }
+            _ => false,
+        }
+    }
+    expr.collect_atoms()
+        .into_iter()
+        .any(|atom| atom_uses(atom, targets))
 }
 
 impl ProgramExt for Program {
@@ -429,15 +459,20 @@ impl ProgramExt for Program {
     }
 
     fn uses_builtin(&self, builtin: Builtin) -> bool {
+        self.uses_any_builtin(&[builtin])
+    }
+
+    fn uses_any_builtin(&self, targets: &[Builtin]) -> bool {
         let mut found = false;
         each_statement(self, |s| {
+            if found {
+                return;
+            }
             for expr in statement_expressions(s) {
                 if let Ok(parsed) = flowrun_core::parse_expression("dummy", expr) {
-                    if parsed.collect_atoms().into_iter().any(|atom| {
-                        matches!(atom, Atom::FunctionCall { name, .. }
-                            if flowrun_core::builtins::lookup(name) == Some(builtin))
-                    }) {
+                    if expr_uses_any_builtin(&parsed, targets) {
                         found = true;
+                        break;
                     }
                 }
             }

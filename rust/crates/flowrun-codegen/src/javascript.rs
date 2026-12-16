@@ -39,6 +39,50 @@ impl CodeGen for Javascript {
             Builtin::ClearOutput => "console.clear()".to_string(),
             Builtin::NumRows => format!("{}.length", a(0)),
             Builtin::NumCols => format!("{}[0].length", a(0)),
+            // <ctime>
+            Builtin::Clock => "(performance.now() * 1000)".to_string(),
+            Builtin::ClocksPerSec => "1000000.0".to_string(),
+            Builtin::Time => "Math.floor(Date.now() / 1000)".to_string(),
+            Builtin::DiffTime => format!("({} - {})", a(0), a(1)),
+            Builtin::NowMs => "performance.now()".to_string(),
+            Builtin::NowUs => "(performance.now() * 1000)".to_string(),
+            Builtin::ElapsedMs => format!("(performance.now() - ({}))", a(0)),
+            Builtin::ElapsedSec => format!("(((performance.now() * 1000) - ({})) / 1000000.0)", a(0)),
+            // <cmath>
+            Builtin::Round => format!("Math.round({})", a(0)),
+            Builtin::Trunc => format!("Math.trunc({})", a(0)),
+            Builtin::Cbrt => format!("Math.cbrt({})", a(0)),
+            Builtin::Exp => format!("Math.exp({})", a(0)),
+            Builtin::Hypot => format!("Math.hypot({}, {})", a(0), a(1)),
+            Builtin::Asin => format!("Math.asin({})", a(0)),
+            Builtin::Acos => format!("Math.acos({})", a(0)),
+            Builtin::Atan => format!("Math.atan({})", a(0)),
+            Builtin::Atan2 => format!("Math.atan2({}, {})", a(0), a(1)),
+            Builtin::Fmod => format!("(({}) % ({}))", a(0), a(1)),
+            // <algorithm> & <numeric>
+            Builtin::Min => format!("Math.min({}, {})", a(0), a(1)),
+            Builtin::Max => format!("Math.max({}, {})", a(0), a(1)),
+            Builtin::Clamp => format!("Math.max({}, Math.min({}, {}))", a(1), a(0), a(2)),
+            Builtin::Gcd => format!("gcd({}, {})", a(0), a(1)),
+            Builtin::Lcm => format!("lcm({}, {})", a(0), a(1)),
+            // <cstdlib>
+            Builtin::RandomRange => format!("(Math.floor(Math.random() * (({1}) - ({0}) + 1)) + ({0}))", a(0), a(1)),
+            Builtin::RandomReal => "Math.random()".to_string(),
+            // <string>
+            Builtin::Substring => format!("{}.substring({}, {})", a(0), a(1), a(2)),
+            Builtin::IndexOf => format!("{}.indexOf({})", a(0), a(1)),
+            Builtin::Contains => format!("{}.includes({})", a(0), a(1)),
+            Builtin::ToUpper => format!("{}.toUpperCase()", a(0)),
+            Builtin::ToLower => format!("{}.toLowerCase()", a(0)),
+            Builtin::Trim => format!("{}.trim()", a(0)),
+            Builtin::Replace => format!("{}.replaceAll({}, {})", a(0), a(1), a(2)),
+            // Konversi & <iomanip>
+            Builtin::IntToReal => format!("Number({})", a(0)),
+            Builtin::IntToString => format!("String({})", a(0)),
+            Builtin::RealToString => format!("String({})", a(0)),
+            Builtin::StringToReal => format!("parseFloat({})", a(0)),
+            Builtin::BoolToString => format!("String({})", a(0)),
+            Builtin::Fixed => format!("Number({}).toFixed({})", a(0), a(1)),
         }
     }
 }

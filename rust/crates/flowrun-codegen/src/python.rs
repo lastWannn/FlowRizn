@@ -23,6 +23,27 @@ impl CodeGen for Python {
         if uses_random {
             g.add_line("from random import randrange");
         }
+        if crate::ProgramExt::uses_any_builtin(
+            g.program,
+            &[Builtin::RandomRange, Builtin::RandomReal],
+        ) {
+            g.add_line("import random");
+        }
+        if crate::ProgramExt::uses_any_builtin(
+            g.program,
+            &[
+                Builtin::Clock,
+                Builtin::ClocksPerSec,
+                Builtin::Time,
+                Builtin::DiffTime,
+                Builtin::NowMs,
+                Builtin::NowUs,
+                Builtin::ElapsedMs,
+                Builtin::ElapsedSec,
+            ],
+        ) {
+            g.add_line("import time");
+        }
         let funcs: Vec<Function> = g.program.functions.clone();
         for function in &funcs {
             gen_function(self, g, function)?;
@@ -55,6 +76,52 @@ impl CodeGen for Python {
             Builtin::ClearOutput => "print(\"\\033[H\\033[J\", end=\"\")".to_string(),
             Builtin::NumRows => format!("len({})", a(0)),
             Builtin::NumCols => format!("len({}[0])", a(0)),
+            // <ctime>
+            Builtin::Clock => "(time.perf_counter() * 1000000.0)".to_string(),
+            Builtin::ClocksPerSec => "1000000.0".to_string(),
+            Builtin::Time => "time.time()".to_string(),
+            Builtin::DiffTime => format!("({} - {})", a(0), a(1)),
+            Builtin::NowMs => "(time.perf_counter() * 1000.0)".to_string(),
+            Builtin::NowUs => "(time.perf_counter() * 1000000.0)".to_string(),
+            Builtin::ElapsedMs => format!("((time.perf_counter() * 1000.0) - ({}))", a(0)),
+            Builtin::ElapsedSec => {
+                format!("(((time.perf_counter() * 1000000.0) - ({})) / 1000000.0)", a(0))
+            }
+            // <cmath>
+            Builtin::Round => format!("round({})", a(0)),
+            Builtin::Trunc => format!("math.trunc({})", a(0)),
+            Builtin::Cbrt => format!("math.cbrt({})", a(0)),
+            Builtin::Exp => format!("math.exp({})", a(0)),
+            Builtin::Hypot => format!("math.hypot({}, {})", a(0), a(1)),
+            Builtin::Asin => format!("math.asin({})", a(0)),
+            Builtin::Acos => format!("math.acos({})", a(0)),
+            Builtin::Atan => format!("math.atan({})", a(0)),
+            Builtin::Atan2 => format!("math.atan2({}, {})", a(0), a(1)),
+            Builtin::Fmod => format!("math.fmod({}, {})", a(0), a(1)),
+            // <algorithm> & <numeric>
+            Builtin::Min => format!("min({}, {})", a(0), a(1)),
+            Builtin::Max => format!("max({}, {})", a(0), a(1)),
+            Builtin::Clamp => format!("max({}, min({}, {}))", a(1), a(0), a(2)),
+            Builtin::Gcd => format!("math.gcd({}, {})", a(0), a(1)),
+            Builtin::Lcm => format!("math.lcm({}, {})", a(0), a(1)),
+            // <cstdlib>
+            Builtin::RandomRange => format!("random.randint({}, {})", a(0), a(1)),
+            Builtin::RandomReal => "random.random()".to_string(),
+            // <string>
+            Builtin::Substring => format!("{}[{}:{}]", a(0), a(1), a(2)),
+            Builtin::IndexOf => format!("{}.find({})", a(0), a(1)),
+            Builtin::Contains => format!("({} in {})", a(1), a(0)),
+            Builtin::ToUpper => format!("{}.upper()", a(0)),
+            Builtin::ToLower => format!("{}.lower()", a(0)),
+            Builtin::Trim => format!("{}.strip()", a(0)),
+            Builtin::Replace => format!("{}.replace({}, {})", a(0), a(1), a(2)),
+            // Konversi & <iomanip>
+            Builtin::IntToReal => format!("float({})", a(0)),
+            Builtin::IntToString => format!("str({})", a(0)),
+            Builtin::RealToString => format!("str({})", a(0)),
+            Builtin::StringToReal => format!("float({})", a(0)),
+            Builtin::BoolToString => format!("str({}).lower()", a(0)),
+            Builtin::Fixed => format!("f\"{{{}:.{{{}}}f}}\"", a(0), a(1)),
         }
     }
 }

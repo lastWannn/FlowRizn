@@ -39,15 +39,109 @@ impl CodeGen for C {
                 let a = arg(args, 0);
                 format!("(sizeof({a})/sizeof({a}[0][0])) / (sizeof({a})/sizeof({a}[0]))")
             }
+            // <time.h>
+            Builtin::Clock => "((double)clock())".to_string(),
+            Builtin::ClocksPerSec => "((double)CLOCKS_PER_SEC)".to_string(),
+            Builtin::Time => "((double)time(NULL))".to_string(),
+            Builtin::DiffTime => format!("difftime({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::NowMs => "((double)clock() * 1000.0 / CLOCKS_PER_SEC)".to_string(),
+            Builtin::NowUs => "((double)clock() * 1000000.0 / CLOCKS_PER_SEC)".to_string(),
+            Builtin::ElapsedMs => format!(
+                "(((double)clock() * 1000.0 / CLOCKS_PER_SEC) - ({}))",
+                arg(args, 0)
+            ),
+            Builtin::ElapsedSec => format!(
+                "(((double)clock() - ({})) / CLOCKS_PER_SEC)",
+                arg(args, 0)
+            ),
+            // <math.h>
+            Builtin::Round => format!("round({})", arg(args, 0)),
+            Builtin::Trunc => format!("trunc({})", arg(args, 0)),
+            Builtin::Cbrt => format!("cbrt({})", arg(args, 0)),
+            Builtin::Exp => format!("exp({})", arg(args, 0)),
+            Builtin::Hypot => format!("hypot({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Asin => format!("asin({})", arg(args, 0)),
+            Builtin::Acos => format!("acos({})", arg(args, 0)),
+            Builtin::Atan => format!("atan({})", arg(args, 0)),
+            Builtin::Atan2 => format!("atan2({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Fmod => format!("fmod({}, {})", arg(args, 0), arg(args, 1)),
+            // utility
+            Builtin::Min => format!("(({0}) < ({1}) ? ({0}) : ({1}))", arg(args, 0), arg(args, 1)),
+            Builtin::Max => format!("(({0}) > ({1}) ? ({0}) : ({1}))", arg(args, 0), arg(args, 1)),
+            Builtin::Clamp => format!(
+                "(({0}) < ({1}) ? ({1}) : (({0}) > ({2}) ? ({2}) : ({0})))",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::Gcd => format!("gcd({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Lcm => format!("lcm({}, {})", arg(args, 0), arg(args, 1)),
+            // <stdlib.h>
+            Builtin::RandomRange => format!(
+                "(({}) + rand() % (({}) - ({}) + 1))",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 0)
+            ),
+            Builtin::RandomReal => "((double)rand() / RAND_MAX)".to_string(),
+            // <string.h>
+            Builtin::Substring => format!("substring({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::IndexOf => format!("indexOf({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Contains => format!("(strstr({}, {}) != NULL)", arg(args, 0), arg(args, 1)),
+            Builtin::ToUpper => format!("toUpper({})", arg(args, 0)),
+            Builtin::ToLower => format!("toLower({})", arg(args, 0)),
+            Builtin::Trim => format!("trim({})", arg(args, 0)),
+            Builtin::Replace => format!("replaceAll({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            // Konversi
+            Builtin::IntToReal => format!("((double)({}))", arg(args, 0)),
+            Builtin::IntToString => format!("int2string({})", arg(args, 0)),
+            Builtin::RealToString => format!("real2string({})", arg(args, 0)),
+            Builtin::StringToReal => format!("atof({})", arg(args, 0)),
+            Builtin::BoolToString => format!("(({}) ? \"true\" : \"false\")", arg(args, 0)),
+            Builtin::Fixed => format!("fixed({}, {})", arg(args, 0), arg(args, 1)),
         }
     }
 }
 
 impl Brace for C {
     fn prelude(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        use crate::ProgramExt;
         g.add_line("#include <stdbool.h>");
         g.add_line("#include <string.h>");
         g.add_line("#include <stdio.h>");
+        if g.program.uses_any_builtin(&[
+            Builtin::Clock,
+            Builtin::ClocksPerSec,
+            Builtin::Time,
+            Builtin::DiffTime,
+            Builtin::NowMs,
+            Builtin::NowUs,
+            Builtin::ElapsedMs,
+            Builtin::ElapsedSec,
+        ]) {
+            g.add_line("#include <time.h>");
+        }
+        if g.program.uses_any_builtin(&[
+            Builtin::Round,
+            Builtin::Trunc,
+            Builtin::Cbrt,
+            Builtin::Exp,
+            Builtin::Hypot,
+            Builtin::Asin,
+            Builtin::Acos,
+            Builtin::Atan,
+            Builtin::Atan2,
+            Builtin::Fmod,
+        ]) {
+            g.add_line("#include <math.h>");
+        }
+        if g.program.uses_any_builtin(&[
+            Builtin::RandomRange,
+            Builtin::RandomReal,
+            Builtin::StringToReal,
+        ]) {
+            g.add_line("#include <stdlib.h>");
+        }
         Ok(())
     }
 

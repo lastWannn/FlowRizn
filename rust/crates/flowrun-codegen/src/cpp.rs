@@ -39,16 +39,139 @@ impl CodeGen for CPlusPlus {
                 let a = arg(args, 0);
                 format!("(sizeof({a})/sizeof({a}[0][0])) / (sizeof({a})/sizeof({a}[0]))")
             }
+            // <ctime>
+            Builtin::Clock => "((double)clock())".to_string(),
+            Builtin::ClocksPerSec => "((double)CLOCKS_PER_SEC)".to_string(),
+            Builtin::Time => "((double)time(nullptr))".to_string(),
+            Builtin::DiffTime => format!("difftime({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::NowMs => "((double)clock() * 1000.0 / CLOCKS_PER_SEC)".to_string(),
+            Builtin::NowUs => "((double)clock() * 1000000.0 / CLOCKS_PER_SEC)".to_string(),
+            Builtin::ElapsedMs => format!(
+                "(((double)clock() * 1000.0 / CLOCKS_PER_SEC) - ({}))",
+                arg(args, 0)
+            ),
+            Builtin::ElapsedSec => format!(
+                "(((double)clock() - ({})) / CLOCKS_PER_SEC)",
+                arg(args, 0)
+            ),
+            // <cmath>
+            Builtin::Round => format!("round({})", arg(args, 0)),
+            Builtin::Trunc => format!("trunc({})", arg(args, 0)),
+            Builtin::Cbrt => format!("cbrt({})", arg(args, 0)),
+            Builtin::Exp => format!("exp({})", arg(args, 0)),
+            Builtin::Hypot => format!("hypot({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Asin => format!("asin({})", arg(args, 0)),
+            Builtin::Acos => format!("acos({})", arg(args, 0)),
+            Builtin::Atan => format!("atan({})", arg(args, 0)),
+            Builtin::Atan2 => format!("atan2({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Fmod => format!("fmod({}, {})", arg(args, 0), arg(args, 1)),
+            // <algorithm> & <numeric>
+            Builtin::Min => format!("min({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Max => format!("max({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Clamp => format!("clamp({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Gcd => format!("gcd({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::Lcm => format!("lcm({}, {})", arg(args, 0), arg(args, 1)),
+            // <cstdlib>
+            Builtin::RandomRange => format!(
+                "(({}) + rand() % (({}) - ({}) + 1))",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 0)
+            ),
+            Builtin::RandomReal => "((double)rand() / RAND_MAX)".to_string(),
+            // <string>
+            Builtin::Substring => format!(
+                "string({}).substr({}, ({}) - ({}))",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2),
+                arg(args, 1)
+            ),
+            Builtin::IndexOf => format!("(int)string({}).find({})", arg(args, 0), arg(args, 1)),
+            Builtin::Contains => format!(
+                "(string({}).find({}) != string::npos)",
+                arg(args, 0),
+                arg(args, 1)
+            ),
+            Builtin::ToUpper => format!("toUpper({})", arg(args, 0)),
+            Builtin::ToLower => format!("toLower({})", arg(args, 0)),
+            Builtin::Trim => format!("trim({})", arg(args, 0)),
+            Builtin::Replace => format!(
+                "replaceAll({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            // Konversi & <iomanip>
+            Builtin::IntToReal => format!("((double)({}))", arg(args, 0)),
+            Builtin::IntToString => format!("to_string({})", arg(args, 0)),
+            Builtin::RealToString => format!("to_string({})", arg(args, 0)),
+            Builtin::StringToReal => format!("stod({})", arg(args, 0)),
+            Builtin::BoolToString => format!("(({}) ? \"true\" : \"false\")", arg(args, 0)),
+            Builtin::Fixed => format!(
+                "([](double v, int p){{ ostringstream os; os << fixed << setprecision(p) << v; return os.str(); }})({}, {})",
+                arg(args, 0),
+                arg(args, 1)
+            ),
         }
     }
 }
 
 impl Brace for CPlusPlus {
     fn prelude(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        use crate::ProgramExt;
         g.add_line("using namespace std;");
         g.add_line("#include <stdbool.h>");
         g.add_line("#include <cmath>");
         g.add_line("#include <iostream>");
+        if g.program.uses_any_builtin(&[
+            Builtin::Clock,
+            Builtin::ClocksPerSec,
+            Builtin::Time,
+            Builtin::DiffTime,
+            Builtin::NowMs,
+            Builtin::NowUs,
+            Builtin::ElapsedMs,
+            Builtin::ElapsedSec,
+        ]) {
+            g.add_line("#include <ctime>");
+        }
+        if g.program.uses_any_builtin(&[
+            Builtin::Min,
+            Builtin::Max,
+            Builtin::Clamp,
+            Builtin::ToUpper,
+            Builtin::ToLower,
+        ]) {
+            g.add_line("#include <algorithm>");
+        }
+        if g.program.uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm]) {
+            g.add_line("#include <numeric>");
+        }
+        if g.program
+            .uses_any_builtin(&[Builtin::RandomRange, Builtin::RandomReal])
+        {
+            g.add_line("#include <cstdlib>");
+        }
+        if g.program.uses_any_builtin(&[
+            Builtin::Substring,
+            Builtin::IndexOf,
+            Builtin::Contains,
+            Builtin::ToUpper,
+            Builtin::ToLower,
+            Builtin::Trim,
+            Builtin::Replace,
+            Builtin::IntToString,
+            Builtin::RealToString,
+            Builtin::StringToReal,
+            Builtin::Fixed,
+        ]) {
+            g.add_line("#include <string>");
+        }
+        if g.program.uses_builtin(Builtin::Fixed) {
+            g.add_line("#include <iomanip>");
+            g.add_line("#include <sstream>");
+        }
         Ok(())
     }
 

@@ -2116,6 +2116,222 @@
                 max-width: 55%;
             }
         }
+
+        /* Pustaka Fungsi (Standard Library Reference Modal) */
+        .flowrun-stdlib-dialog {
+            max-width: 820px;
+            width: min(94vw, 820px);
+        }
+        .flowrun-stdlib-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 18px;
+            border-bottom: 1px solid #e2eef2;
+            background: linear-gradient(135deg, #f5fbfe 0%, #eef7fa 100%);
+        }
+        .flowrun-stdlib-head h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 700;
+            color: #0e3445;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .flowrun-stdlib-head .material-icons {
+            font-size: 20px;
+            color: var(--flowrun-blue);
+        }
+        .flowrun-stdlib-sub {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: #537180;
+        }
+        .flowrun-stdlib-controls {
+            padding: 12px 18px 8px;
+            border-bottom: 1px solid #edf4f7;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .flowrun-stdlib-search-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .flowrun-stdlib-search-wrap .material-icons {
+            position: absolute;
+            left: 10px;
+            font-size: 18px;
+            color: #6b8896;
+            pointer-events: none;
+        }
+        .flowrun-stdlib-search {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 12px 8px 34px;
+            border: 1px solid #c9dfe7;
+            border-radius: 8px;
+            font-size: 13px;
+            outline: none;
+            color: #133240;
+            background: #f9fcfd;
+            transition: border-color 140ms ease, background-color 140ms ease;
+        }
+        .flowrun-stdlib-search:focus {
+            border-color: var(--flowrun-blue);
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(10, 118, 168, 0.12);
+        }
+        .flowrun-stdlib-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .flowrun-stdlib-chip {
+            border: 1px solid #cfe2ea;
+            background: #f5fafc;
+            color: #295061;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 140ms ease;
+        }
+        .flowrun-stdlib-chip:hover {
+            border-color: var(--flowrun-blue);
+            color: var(--flowrun-blue);
+        }
+        .flowrun-stdlib-chip.active {
+            background: var(--flowrun-blue);
+            border-color: var(--flowrun-blue);
+            color: #fff;
+        }
+        .flowrun-stdlib-body {
+            padding: 14px 18px 18px;
+            max-height: 58vh;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 10px;
+            background: #f9fcfd;
+        }
+        .flowrun-stdlib-card {
+            background: #fff;
+            border: 1px solid #dfedf2;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+        }
+        .flowrun-stdlib-card:hover {
+            border-color: #9ec8da;
+            box-shadow: 0 4px 14px rgba(10, 82, 117, 0.08);
+            transform: translateY(-1px);
+        }
+        .flowrun-stdlib-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .flowrun-stdlib-sig {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0b2d3c;
+            word-break: break-word;
+        }
+        .flowrun-stdlib-badges {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .flowrun-stdlib-hdr {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: #e6f3f8;
+            color: #0c628a;
+        }
+        .flowrun-stdlib-hdr.is-ctime {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+        .flowrun-stdlib-hdr.is-algo {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .flowrun-stdlib-hdr.is-math {
+            background: #ede9fe;
+            color: #5b21b6;
+        }
+        .flowrun-stdlib-ret {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 5px;
+            border-radius: 5px;
+            background: #f1f5f9;
+            color: #475569;
+        }
+        .flowrun-stdlib-desc {
+            font-size: 11.8px;
+            line-height: 1.45;
+            color: #425c69;
+        }
+        .flowrun-stdlib-foot {
+            margin-top: auto;
+            padding-top: 6px;
+            border-top: 1px dashed #e7f0f4;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .flowrun-stdlib-ex {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            color: #1e4b60;
+            background: #f2f8fb;
+            padding: 2px 6px;
+            border-radius: 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .flowrun-stdlib-copy {
+            flex: 0 0 auto;
+            border: 1px solid #cce0e9;
+            background: #fff;
+            color: #0e638c;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            transition: background-color 120ms ease, color 120ms ease;
+        }
+        .flowrun-stdlib-copy .material-icons {
+            font-size: 13px;
+        }
+        .flowrun-stdlib-copy:hover {
+            background: var(--flowrun-blue);
+            border-color: var(--flowrun-blue);
+            color: #fff;
+        }
     </style>
 </head>
 
@@ -2149,6 +2365,7 @@
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
+                <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
                 <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
                 <button class="flowrun-btn-config" title="Pengaturan"><span class="material-icons">settings</span></button>
                 <button class="flowrun-btn-zoom-reset" title="Reset zoom"><span class="material-icons">zoom_out_map</span></button>
@@ -2291,6 +2508,7 @@
     <dialog class="flowrun-clip-fallback"></dialog>
     <dialog class="flowrun-modal wide flowrun-share-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-library-dialog"></dialog>
+    <dialog class="flowrun-modal wide flowrun-stdlib-dialog"></dialog>
     <dialog class="flowrun-modal flowrun-auth-dialog"></dialog>
 
     <!-- graphviz -->
@@ -2313,7 +2531,8 @@
             normalise,
             languages,
             check_expr,
-        } from './wasm/flowrun_wasm.js?v=20261216l';
+            builtins_catalog,
+        } from './wasm/flowrun_wasm.js?v=20261216m';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -6185,6 +6404,7 @@
                 echoEnteredValueCheckbox: q('.flowrun-cb-echo-entered-value'),
                 symbolStyleSelect: q('.flowrun-sel-symbol-style'),
                 execSpeedSelect: q('.flowrun-sel-exec-speed'),
+                stdlibButton: q('.flowrun-btn-stdlib'),
                 layoutButton: q('.flowrun-btn-layout'),
                 showConfigButton: q('.flowrun-btn-config'),
                 closeConfigButton: q('.flowrun-btn-config-close'),
@@ -6791,6 +7011,7 @@
 
             // IO, Save, Share, Export, Auth & Library buttons
             el.libraryButton.onclick = () => openLibraryDialog('saved');
+            if (el.stdlibButton) el.stdlibButton.onclick = () => openStdlibDialog();
             el.saveButton.onclick = () => saveToServer();
             el.shareButton.onclick = () => openShareDialog('link');
             el.authButton.onclick = e => {
@@ -6918,12 +7139,141 @@
             };
         }
 
+        /* ================= Pustaka Fungsi (C++ stdlib reference) ================= */
+        let cachedBuiltinsCatalog = null;
+        function openStdlibDialog() {
+            const dlg = document.querySelector('.flowrun-stdlib-dialog');
+            if (!dlg || !wasmReady) return;
+            if (!cachedBuiltinsCatalog) {
+                try { cachedBuiltinsCatalog = JSON.parse(builtins_catalog()); }
+                catch (_) { cachedBuiltinsCatalog = []; }
+            }
+            const items = cachedBuiltinsCatalog;
+            const categories = ['Semua', ...new Set(items.map(i => i.category))];
+            let activeCat = 'Semua';
+            let query = '';
+
+            dlg.innerHTML = `
+                <div class="flowrun-stdlib-head">
+                    <div>
+                        <h3><span class="material-icons">functions</span> Pustaka Fungsi Bawaan (${items.length})</h3>
+                        <p class="flowrun-stdlib-sub">Mendukung fungsi ala C++ (&lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;numeric&gt;, &lt;string&gt;, &lt;iomanip&gt;) langsung di simulator &amp; codegen.</p>
+                    </div>
+                    <button class="flowrun-modal-close" title="Tutup"><span class="material-icons">close</span></button>
+                </div>
+                <div class="flowrun-stdlib-controls">
+                    <div class="flowrun-stdlib-search-wrap">
+                        <span class="material-icons">search</span>
+                        <input class="flowrun-stdlib-search" type="search" placeholder="Cari fungsi, header &lt;ctime&gt;, atau kegunaan…">
+                    </div>
+                    <div class="flowrun-stdlib-chips"></div>
+                </div>
+                <div class="flowrun-stdlib-body"></div>
+            `;
+
+            const closeBtn = dlg.querySelector('.flowrun-modal-close');
+            const searchInp = dlg.querySelector('.flowrun-stdlib-search');
+            const chipsEl = dlg.querySelector('.flowrun-stdlib-chips');
+            const bodyEl = dlg.querySelector('.flowrun-stdlib-body');
+
+            function hdrClass(h) {
+                if (h === '<ctime>') return 'is-ctime';
+                if (h === '<algorithm>' || h === '<numeric>') return 'is-algo';
+                if (h === '<cmath>') return 'is-math';
+                return '';
+            }
+
+            function renderChips() {
+                chipsEl.innerHTML = '';
+                for (const cat of categories) {
+                    const count = cat === 'Semua' ? items.length : items.filter(i => i.category === cat).length;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'flowrun-stdlib-chip' + (cat === activeCat ? ' active' : '');
+                    btn.textContent = `${cat} (${count})`;
+                    btn.onclick = () => { activeCat = cat; renderChips(); renderList(); };
+                    chipsEl.append(btn);
+                }
+            }
+
+            function renderList() {
+                const q = query.trim().toLowerCase();
+                const filtered = items.filter(i => {
+                    if (activeCat !== 'Semua' && i.category !== activeCat) return false;
+                    if (!q) return true;
+                    return (
+                        i.name.toLowerCase().includes(q) ||
+                        i.header.toLowerCase().includes(q) ||
+                        i.category.toLowerCase().includes(q) ||
+                        i.summary.toLowerCase().includes(q) ||
+                        i.signature.toLowerCase().includes(q)
+                    );
+                });
+                bodyEl.innerHTML = '';
+                if (!filtered.length) {
+                    const empty = document.createElement('div');
+                    empty.style.cssText = 'grid-column:1/-1;text-align:center;padding:28px;color:#64748b;font-size:13px;';
+                    empty.textContent = 'Tidak ada fungsi yang cocok dengan pencarian.';
+                    bodyEl.append(empty);
+                    return;
+                }
+                for (const fn of filtered) {
+                    const card = document.createElement('div');
+                    card.className = 'flowrun-stdlib-card';
+
+                    const top = document.createElement('div');
+                    top.className = 'flowrun-stdlib-card-top';
+                    const sig = document.createElement('span');
+                    sig.className = 'flowrun-stdlib-sig';
+                    sig.textContent = fn.signature;
+                    const badges = document.createElement('span');
+                    badges.className = 'flowrun-stdlib-badges';
+                    const hdr = document.createElement('span');
+                    hdr.className = 'flowrun-stdlib-hdr ' + hdrClass(fn.header);
+                    hdr.textContent = fn.header;
+                    const ret = document.createElement('span');
+                    ret.className = 'flowrun-stdlib-ret';
+                    ret.textContent = fn.returns;
+                    badges.append(hdr, ret);
+                    top.append(sig, badges);
+
+                    const desc = document.createElement('div');
+                    desc.className = 'flowrun-stdlib-desc';
+                    desc.textContent = fn.summary;
+
+                    const foot = document.createElement('div');
+                    foot.className = 'flowrun-stdlib-foot';
+                    const ex = document.createElement('code');
+                    ex.className = 'flowrun-stdlib-ex';
+                    ex.title = fn.example;
+                    ex.textContent = fn.example;
+                    const copyBtn = document.createElement('button');
+                    copyBtn.type = 'button';
+                    copyBtn.className = 'flowrun-stdlib-copy';
+                    copyBtn.innerHTML = '<span class="material-icons">content_copy</span>Salin';
+                    copyBtn.onclick = () => copyToClipboard(fn.example, `Disalin: ${fn.example}`);
+                    foot.append(ex, copyBtn);
+
+                    card.append(top, desc, foot);
+                    bodyEl.append(card);
+                }
+            }
+
+            closeBtn.onclick = () => dlg.close();
+            dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+            searchInp.oninput = () => { query = searchInp.value; renderList(); };
+            renderChips();
+            renderList();
+            if (!dlg.open) dlg.showModal();
+            searchInp.focus();
+        }
+
         async function boot() {
             loadInitialProgram();
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216l');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216m');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

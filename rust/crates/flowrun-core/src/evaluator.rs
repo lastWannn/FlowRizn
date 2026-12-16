@@ -5,6 +5,8 @@
 //! channel; the arithmetic itself is synchronous, so this port returns plain
 //! values and keeps the same promotion rules and error text.
 
+use std::sync::RwLock;
+
 use crate::ast::ExpressionType;
 use crate::errors::FlowRunError;
 use crate::expression::{
@@ -13,6 +15,69 @@ use crate::expression::{
 use crate::lexer::TokenType;
 use crate::symbol_table::SymbolTable;
 use crate::value::{eval_error, Value};
+
+/// Standard POSIX / g++ `<ctime>` `CLOCKS_PER_SEC` tick rate (1,000,000 ticks/sec).
+pub const CLOCKS_PER_SEC: f64 = 1_000_000.0;
+
+#[derive(Clone, Copy)]
+struct ClockProvider {
+    perf_ms: fn() -> f64,
+    unix_ms: fn() -> f64,
+}
+
+static CLOCK_PROVIDER: RwLock<Option<ClockProvider>> = RwLock::new(None);
+
+/// Register platform clock hooks (used by `flowrun-wasm` to bridge JS
+/// `performance.now()` and `Date.now()` into `<ctime>` builtins).
+pub fn set_clock_provider(perf_ms: fn() -> f64, unix_ms: fn() -> f64) {
+    if let Ok(mut guard) = CLOCK_PROVIDER.write() {
+        *guard = Some(ClockProvider { perf_ms, unix_ms });
+    }
+}
+
+/// High-resolution monotonic time in milliseconds.
+pub fn monotonic_ms() -> f64 {
+    if let Ok(guard) = CLOCK_PROVIDER.read() {
+        if let Some(p) = *guard {
+            return (p.perf_ms)();
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::sync::OnceLock;
+        use std::time::Instant;
+        static START: OnceLock<Instant> = OnceLock::new();
+        let origin = START.get_or_init(Instant::now);
+        origin.elapsed().as_secs_f64() * 1000.0
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static FALLBACK: AtomicU64 = AtomicU64::new(0);
+        FALLBACK.fetch_add(1, Ordering::Relaxed) as f64
+    }
+}
+
+/// Wall-clock Unix timestamp in milliseconds since 1970-01-01T00:00:00Z.
+pub fn unix_epoch_ms() -> f64 {
+    if let Ok(guard) = CLOCK_PROVIDER.read() {
+        if let Some(p) = *guard {
+            return (p.unix_ms)();
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs_f64() * 1000.0)
+            .unwrap_or(0.0)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        0.0
+    }
+}
 
 /// Small deterministic PRNG so `randomInt` runs are reproducible in tests.
 ///
@@ -35,6 +100,14 @@ impl Rng {
         Self { state: seed | 1 }
     }
 
+    fn step(&mut self) -> u64 {
+        self.state = self
+            .state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.state
+    }
+
     /// `nextInt(bound)`: uniform in `[0, bound)`.
     fn next_int(&mut self, bound: i32) -> Result<i32, FlowRunError> {
         if bound <= 0 {
@@ -42,11 +115,14 @@ impl Rng {
                 "randomInt() bound must be positive, got {bound}"
             )));
         }
-        self.state = self
-            .state
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        Ok(((self.state >> 33) as i64 % bound as i64) as i32)
+        let raw = self.step();
+        Ok(((raw >> 33) as i64 % bound as i64) as i32)
+    }
+
+    /// Uniform `f64` in `[0.0, 1.0)`.
+    fn next_real(&mut self) -> f64 {
+        let raw = self.step() >> 11; // 53 bits of precision
+        (raw as f64) / ((1u64 << 53) as f64)
     }
 }
 
@@ -891,6 +967,287 @@ pub fn call_builtin(
             node_id,
             format!("{name}() must be called from a statement"),
         )),
+
+        // --- <ctime> — waktu & pengukuran eksekusi ---
+        Builtin::Clock => Ok(Value::Real((monotonic_ms() * 1000.0).round())),
+        Builtin::ClocksPerSec => Ok(Value::Real(CLOCKS_PER_SEC)),
+        Builtin::Time => Ok(Value::Real((unix_epoch_ms() / 1000.0).floor())),
+        Builtin::DiffTime => {
+            let t2 = number_arg(&args[0])?;
+            let t1 = number_arg(&args[1])?;
+            Ok(Value::Real(t2 - t1))
+        }
+        Builtin::NowMs => Ok(Value::Real(monotonic_ms())),
+        Builtin::NowUs => Ok(Value::Real(monotonic_ms() * 1000.0)),
+        Builtin::ElapsedMs => {
+            let start = number_arg(&args[0])?;
+            Ok(Value::Real((monotonic_ms() - start).max(0.0)))
+        }
+        Builtin::ElapsedSec => {
+            let start_clock = number_arg(&args[0])?;
+            let now_clock = monotonic_ms() * 1000.0;
+            Ok(Value::Real(((now_clock - start_clock) / CLOCKS_PER_SEC).max(0.0)))
+        }
+
+        // --- <cmath> — matematika lanjutan ---
+        Builtin::Round => Ok(Value::Real(number_arg(&args[0])?.round())),
+        Builtin::Trunc => Ok(Value::Real(number_arg(&args[0])?.trunc())),
+        Builtin::Cbrt => Ok(Value::Real(number_arg(&args[0])?.cbrt())),
+        Builtin::Exp => Ok(Value::Real(number_arg(&args[0])?.exp())),
+        Builtin::Hypot => {
+            let a = number_arg(&args[0])?;
+            let b = number_arg(&args[1])?;
+            Ok(Value::Real(a.hypot(b)))
+        }
+        Builtin::Asin => Ok(Value::Real(number_arg(&args[0])?.asin())),
+        Builtin::Acos => Ok(Value::Real(number_arg(&args[0])?.acos())),
+        Builtin::Atan => Ok(Value::Real(number_arg(&args[0])?.atan())),
+        Builtin::Atan2 => {
+            let y = number_arg(&args[0])?;
+            let x = number_arg(&args[1])?;
+            Ok(Value::Real(y.atan2(x)))
+        }
+        Builtin::Fmod => {
+            let a = number_arg(&args[0])?;
+            let b = number_arg(&args[1])?;
+            if b == 0.0 {
+                return Err(eval_error(node_id, "Division by zero in fmod()"));
+            }
+            Ok(Value::Real(a % b))
+        }
+
+        // --- <algorithm> & <numeric> ---
+        Builtin::Min => match (&args[0], &args[1]) {
+            (Value::Integer(a), Value::Integer(b)) => Ok(Value::Integer((*a).min(*b))),
+            _ => {
+                let a = number_arg(&args[0])?;
+                let b = number_arg(&args[1])?;
+                Ok(Value::Real(a.min(b)))
+            }
+        },
+        Builtin::Max => match (&args[0], &args[1]) {
+            (Value::Integer(a), Value::Integer(b)) => Ok(Value::Integer((*a).max(*b))),
+            _ => {
+                let a = number_arg(&args[0])?;
+                let b = number_arg(&args[1])?;
+                Ok(Value::Real(a.max(b)))
+            }
+        },
+        Builtin::Clamp => match (&args[0], &args[1], &args[2]) {
+            (Value::Integer(x), Value::Integer(lo), Value::Integer(hi)) => {
+                if lo > hi {
+                    return Err(eval_error(
+                        node_id,
+                        format!("clamp() lower bound ({lo}) cannot exceed upper bound ({hi})"),
+                    ));
+                }
+                Ok(Value::Integer((*x).clamp(*lo, *hi)))
+            }
+            _ => {
+                let x = number_arg(&args[0])?;
+                let lo = number_arg(&args[1])?;
+                let hi = number_arg(&args[2])?;
+                if lo > hi {
+                    return Err(eval_error(
+                        node_id,
+                        format!("clamp() lower bound ({lo}) cannot exceed upper bound ({hi})"),
+                    ));
+                }
+                Ok(Value::Real(x.clamp(lo, hi)))
+            }
+        },
+        Builtin::Gcd => match (&args[0], &args[1]) {
+            (Value::Integer(a), Value::Integer(b)) => {
+                let mut x = (*a as i64).abs();
+                let mut y = (*b as i64).abs();
+                while y != 0 {
+                    let t = x % y;
+                    x = y;
+                    y = t;
+                }
+                Ok(Value::Integer(x as i32))
+            }
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (Integer, Integer) arguments in function {name}"),
+            )),
+        },
+        Builtin::Lcm => match (&args[0], &args[1]) {
+            (Value::Integer(a), Value::Integer(b)) => {
+                let a64 = (*a as i64).abs();
+                let b64 = (*b as i64).abs();
+                if a64 == 0 || b64 == 0 {
+                    return Ok(Value::Integer(0));
+                }
+                let mut x = a64;
+                let mut y = b64;
+                while y != 0 {
+                    let t = x % y;
+                    x = y;
+                    y = t;
+                }
+                let l = (a64 / x).wrapping_mul(b64);
+                Ok(Value::Integer(l as i32))
+            }
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (Integer, Integer) arguments in function {name}"),
+            )),
+        },
+
+        // --- <cstdlib> ---
+        Builtin::RandomRange => match (&args[0], &args[1]) {
+            (Value::Integer(lo), Value::Integer(hi)) => {
+                if lo > hi {
+                    return Err(eval_error(
+                        node_id,
+                        format!("randomRange() lower bound ({lo}) cannot exceed upper bound ({hi})"),
+                    ));
+                }
+                let span = (*hi as i64 - *lo as i64 + 1) as i32;
+                let offset = if span <= 0 {
+                    0
+                } else {
+                    rng.next_int(span)?
+                };
+                Ok(Value::Integer(lo.wrapping_add(offset)))
+            }
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (Integer, Integer) arguments in function {name}"),
+            )),
+        },
+        Builtin::RandomReal => Ok(Value::Real(rng.next_real())),
+
+        // --- <string> ---
+        Builtin::Substring => match (&args[0], &args[1], &args[2]) {
+            (Value::String(s), Value::Integer(start), Value::Integer(end)) => {
+                let chars: Vec<char> = s.chars().collect();
+                let len = chars.len() as i32;
+                if *start < 0 || *end < *start || *end > len {
+                    return Err(eval_error(
+                        node_id,
+                        format!("substring() range ({start}..{end}) out of bounds for length {len}"),
+                    ));
+                }
+                let slice: String = chars[*start as usize..*end as usize].iter().collect();
+                Ok(Value::String(slice))
+            }
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (String, Integer, Integer) arguments in function {name}"),
+            )),
+        },
+        Builtin::IndexOf => match (&args[0], &args[1]) {
+            (Value::String(s), Value::String(sub)) => {
+                let idx = s
+                    .find(sub.as_str())
+                    .map(|byte_pos| s[..byte_pos].chars().count() as i32)
+                    .unwrap_or(-1);
+                Ok(Value::Integer(idx))
+            }
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (String, String) arguments in function {name}"),
+            )),
+        },
+        Builtin::Contains => match (&args[0], &args[1]) {
+            (Value::String(s), Value::String(sub)) => Ok(Value::Boolean(s.contains(sub.as_str()))),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (String, String) arguments in function {name}"),
+            )),
+        },
+        Builtin::ToUpper => match &args[0] {
+            Value::String(s) => Ok(Value::String(s.to_uppercase())),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a String argument in function {name}"),
+            )),
+        },
+        Builtin::ToLower => match &args[0] {
+            Value::String(s) => Ok(Value::String(s.to_lowercase())),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a String argument in function {name}"),
+            )),
+        },
+        Builtin::Trim => match &args[0] {
+            Value::String(s) => Ok(Value::String(s.trim().to_string())),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a String argument in function {name}"),
+            )),
+        },
+        Builtin::Replace => match (&args[0], &args[1], &args[2]) {
+            (Value::String(s), Value::String(from), Value::String(to)) => {
+                Ok(Value::String(s.replace(from.as_str(), to.as_str())))
+            }
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected (String, String, String) arguments in function {name}"),
+            )),
+        },
+
+        // --- Konversi & <iomanip> ---
+        Builtin::IntToReal => match &args[0] {
+            Value::Integer(v) => Ok(Value::Real(*v as f64)),
+            Value::Real(v) => Ok(Value::Real(*v)),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a number argument in function {name}"),
+            )),
+        },
+        Builtin::IntToString => match &args[0] {
+            Value::Integer(v) => Ok(Value::String(v.to_string())),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected an Integer argument in function {name}"),
+            )),
+        },
+        Builtin::RealToString => match &args[0] {
+            Value::Real(v) => Ok(Value::String(v.to_string())),
+            Value::Integer(v) => Ok(Value::String((*v as f64).to_string())),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a number argument in function {name}"),
+            )),
+        },
+        Builtin::StringToReal => match &args[0] {
+            Value::String(s) => s.trim().parse::<f64>().map(Value::Real).map_err(|_| {
+                eval_error(
+                    node_id,
+                    format!("Cannot convert '{s}' to Real in function {name}"),
+                )
+            }),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a String argument in function {name}"),
+            )),
+        },
+        Builtin::BoolToString => match &args[0] {
+            Value::Boolean(b) => Ok(Value::String(b.to_string())),
+            _ => Err(eval_error(
+                node_id,
+                format!("Expected a Boolean argument in function {name}"),
+            )),
+        },
+        Builtin::Fixed => {
+            let num = number_arg(&args[0])?;
+            let Value::Integer(digits) = args[1] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("Expected (Number, Integer) arguments in function {name}"),
+                ));
+            };
+            if !(0..=15).contains(&digits) {
+                return Err(eval_error(
+                    node_id,
+                    format!("fixed() precision must be in 0..15, got {digits}"),
+                ));
+            }
+            Ok(Value::String(format!("{:.*}", digits as usize, num)))
+        }
     }
 }
 
@@ -1138,6 +1495,109 @@ mod tests {
         assert_eq!(
             eval("(a > 5) || (1 / 0 == 0)", &symbols, &mut rng).unwrap(),
             Value::Boolean(true)
+        );
+    }
+
+    #[test]
+    fn evaluates_ctime_and_extended_cpp_stdlib_builtins() {
+        let (symbols, mut rng) = setup();
+        // <ctime>
+        let Value::Real(c1) = eval("clock()", &symbols, &mut rng).unwrap() else {
+            panic!("clock() should return Real");
+        };
+        let Value::Real(cps) = eval("clocksPerSec()", &symbols, &mut rng).unwrap() else {
+            panic!("clocksPerSec() should return Real");
+        };
+        assert_eq!(cps, CLOCKS_PER_SEC);
+        assert!(c1 >= 0.0);
+        let Value::Real(ts) = eval("time()", &symbols, &mut rng).unwrap() else {
+            panic!("time() should return Real");
+        };
+        assert!(ts > 1_700_000_000.0);
+        assert_eq!(
+            eval("difftime(10.5, 4.0)", &symbols, &mut rng).unwrap(),
+            Value::Real(6.5)
+        );
+        let Value::Real(ms) = eval("nowMs()", &symbols, &mut rng).unwrap() else {
+            panic!("nowMs() should return Real");
+        };
+        assert!(ms >= 0.0);
+        let Value::Real(us) = eval("nowUs()", &symbols, &mut rng).unwrap() else {
+            panic!("nowUs() should return Real");
+        };
+        assert!(us >= 0.0);
+        assert!(matches!(
+            eval("elapsedMs(0)", &symbols, &mut rng).unwrap(),
+            Value::Real(v) if v >= 0.0
+        ));
+        assert!(matches!(
+            eval("elapsedSec(0)", &symbols, &mut rng).unwrap(),
+            Value::Real(v) if v >= 0.0
+        ));
+
+        // <cmath>
+        assert_eq!(eval("round(2.6)", &symbols, &mut rng).unwrap(), Value::Real(3.0));
+        assert_eq!(eval("trunc(-2.9)", &symbols, &mut rng).unwrap(), Value::Real(-2.0));
+        assert_eq!(eval("cbrt(27)", &symbols, &mut rng).unwrap(), Value::Real(3.0));
+        assert_eq!(eval("hypot(3, 4)", &symbols, &mut rng).unwrap(), Value::Real(5.0));
+        assert_eq!(eval("fmod(5.5, 2.0)", &symbols, &mut rng).unwrap(), Value::Real(1.5));
+
+        // <algorithm> & <numeric>
+        assert_eq!(eval("min(10, 4)", &symbols, &mut rng).unwrap(), Value::Integer(4));
+        assert_eq!(eval("max(10, 4)", &symbols, &mut rng).unwrap(), Value::Integer(10));
+        assert_eq!(eval("clamp(150, 0, 100)", &symbols, &mut rng).unwrap(), Value::Integer(100));
+        assert_eq!(eval("gcd(48, 18)", &symbols, &mut rng).unwrap(), Value::Integer(6));
+        assert_eq!(eval("lcm(12, 18)", &symbols, &mut rng).unwrap(), Value::Integer(36));
+
+        // <cstdlib>
+        let Value::Integer(rr) = eval("randomRange(5, 10)", &symbols, &mut rng).unwrap() else {
+            panic!("randomRange should return Integer");
+        };
+        assert!((5..=10).contains(&rr));
+        let Value::Real(rf) = eval("randomReal()", &symbols, &mut rng).unwrap() else {
+            panic!("randomReal should return Real");
+        };
+        assert!((0.0..1.0).contains(&rf));
+
+        // <string>
+        assert_eq!(
+            eval(r#"substring("FlowRun", 0, 4)"#, &symbols, &mut rng).unwrap(),
+            Value::String("Flow".into())
+        );
+        assert_eq!(
+            eval(r#"indexOf("algoritma", "rit")"#, &symbols, &mut rng).unwrap(),
+            Value::Integer(4)
+        );
+        assert_eq!(
+            eval(r#"contains("Merge Sort", "Sort")"#, &symbols, &mut rng).unwrap(),
+            Value::Boolean(true)
+        );
+        assert_eq!(
+            eval(r#"toUpper("abc")"#, &symbols, &mut rng).unwrap(),
+            Value::String("ABC".into())
+        );
+        assert_eq!(
+            eval(r#"toLower("ABC")"#, &symbols, &mut rng).unwrap(),
+            Value::String("abc".into())
+        );
+        assert_eq!(
+            eval(r#"trim("  hi  ")"#, &symbols, &mut rng).unwrap(),
+            Value::String("hi".into())
+        );
+        assert_eq!(
+            eval(r#"replace("a-b-c", "-", ", ")"#, &symbols, &mut rng).unwrap(),
+            Value::String("a, b, c".into())
+        );
+
+        // Konversi & <iomanip>
+        assert_eq!(eval("int2real(5)", &symbols, &mut rng).unwrap(), Value::Real(5.0));
+        assert_eq!(eval("int2string(42)", &symbols, &mut rng).unwrap(), Value::String("42".into()));
+        assert_eq!(eval("real2string(3.5)", &symbols, &mut rng).unwrap(), Value::String("3.5".into()));
+        assert_eq!(eval(r#"string2real("2.75")"#, &symbols, &mut rng).unwrap(), Value::Real(2.75));
+        assert_eq!(eval("bool2string(true)", &symbols, &mut rng).unwrap(), Value::String("true".into()));
+        assert_eq!(
+            eval("fixed(3.1415926, 4)", &symbols, &mut rng).unwrap(),
+            Value::String("3.1416".into())
         );
     }
 }
