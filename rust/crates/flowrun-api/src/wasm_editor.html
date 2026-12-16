@@ -446,6 +446,317 @@
             border-color: var(--flowrun-green);
         }
 
+        /* ================= Drag-and-Drop Component Palette & Drop Targets ================= */
+        .flowrun-canvas-shell {
+            grid-area: flowrun-draw;
+            display: flex;
+            flex-direction: row;
+            gap: 6px;
+            min-width: 0;
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .flowrun-draw-wrap {
+            flex: 1 1 0;
+            position: relative;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+        }
+
+        .flowrun-draw-wrap > .flowrun-draw {
+            grid-area: auto;
+            width: 100%;
+            height: 100%;
+        }
+
+        .flowrun-palette {
+            flex: 0 0 116px;
+            width: 116px;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            background: #fbfdfe;
+            border: 1px solid #dbe7ea;
+            border-radius: 6px;
+            overflow: hidden;
+            user-select: none;
+            transition: width 160ms ease, flex-basis 160ms ease;
+        }
+
+        .flowrun-palette.is-collapsed {
+            flex: 0 0 44px;
+            width: 44px;
+        }
+
+        .flowrun-palette-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 5px 4px 8px !important;
+            border-bottom: 1px solid #e4eff2;
+            background: #f2f9fb;
+            min-height: 26px;
+        }
+
+        .flowrun-palette.is-collapsed .flowrun-palette-header {
+            justify-content: center;
+            padding: 4px 2px !important;
+        }
+
+        .flowrun-palette-title {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: var(--flowrun-blue);
+            white-space: nowrap;
+        }
+
+        .flowrun-palette.is-collapsed .flowrun-palette-title,
+        .flowrun-palette.is-collapsed .flowrun-palette-label,
+        .flowrun-palette.is-collapsed .flowrun-palette-hint {
+            display: none;
+        }
+
+        .flowrun-palette-toggle {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 20px;
+            border-radius: 4px;
+            color: var(--flowrun-blue) !important;
+            cursor: pointer;
+        }
+
+        .flowrun-palette-toggle:hover {
+            background: rgba(141, 228, 255, 0.4) !important;
+        }
+
+        .flowrun-palette-list {
+            flex: 1 1 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 5px !important;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .flowrun-palette.is-collapsed .flowrun-palette-list {
+            padding: 5px 4px !important;
+            align-items: center;
+        }
+
+        .flowrun-palette-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 6px !important;
+            border: 1px solid #d7e6ec;
+            border-radius: 5px;
+            background: #ffffff;
+            color: #16323f;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: grab;
+            touch-action: none;
+            transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+        }
+
+        .flowrun-palette.is-collapsed .flowrun-palette-item {
+            justify-content: center;
+            width: 34px;
+            padding: 5px 3px !important;
+        }
+
+        .flowrun-palette-item:hover {
+            border-color: var(--flowrun-blue);
+            background: #f2faff;
+            transform: translateX(1px);
+            box-shadow: 0 2px 6px rgba(1, 86, 146, 0.12);
+        }
+
+        .flowrun-palette-item:active {
+            cursor: grabbing;
+        }
+
+        .flowrun-palette-icon {
+            flex: 0 0 22px;
+            width: 22px;
+            height: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .flowrun-palette-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.1;
+        }
+
+        .flowrun-palette-hint {
+            padding: 5px 6px !important;
+            border-top: 1px solid #e4eff2;
+            font-size: 10px;
+            color: #5b7a87;
+            text-align: center;
+            background: #f8fbfd;
+        }
+
+        .flowrun-drop-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            overflow: hidden;
+        }
+
+        .flowrun-drop-dot {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 2px dashed var(--flowrun-blue);
+            color: var(--flowrun-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            box-shadow: 0 2px 6px rgba(0, 42, 58, 0.16);
+            transition: transform 110ms ease, background-color 110ms ease, border-color 110ms ease, color 110ms ease, box-shadow 110ms ease;
+        }
+
+        .flowrun-drop-dot.is-active {
+            transform: translate(-50%, -50%) scale(1.24);
+            background: var(--flowrun-green);
+            border: 2px solid var(--flowrun-green-darker);
+            color: #fff;
+            box-shadow: 0 0 0 5px rgba(37, 129, 57, 0.24), 0 3px 10px rgba(0, 42, 58, 0.24);
+            z-index: 22;
+        }
+
+        .flowrun-drop-dot .drop-tag {
+            display: none;
+            position: absolute;
+            left: calc(100% + 7px);
+            top: 50%;
+            transform: translateY(-50%);
+            white-space: nowrap;
+            background: var(--flowrun-green-darker);
+            color: #fff;
+            font-size: 10.5px;
+            font-weight: 600;
+            padding: 2px 7px !important;
+            border-radius: 4px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+        }
+
+        .flowrun-drop-dot.is-active .drop-tag {
+            display: block;
+        }
+
+        .flowrun-draw g.edge.flowrun-edge--drop-active path {
+            stroke: var(--flowrun-green) !important;
+            stroke-width: 3.5px !important;
+        }
+
+        .flowrun-draw g.edge.flowrun-edge--drop-active polygon {
+            fill: var(--flowrun-green) !important;
+            stroke: var(--flowrun-green) !important;
+        }
+
+        .flowrun-draw g.node.flowrun-node--movable {
+            cursor: grab;
+        }
+
+        .flowrun-draw g.node.flowrun-node--dragging {
+            opacity: 0.35;
+        }
+
+        body.flowrun-dragging,
+        body.flowrun-dragging * {
+            cursor: grabbing !important;
+            user-select: none !important;
+        }
+
+        .flowrun-drag-ghost {
+            position: fixed;
+            z-index: 2500;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 11px;
+            border-radius: 7px;
+            background: #ffffff;
+            border: 2px solid var(--flowrun-blue);
+            box-shadow: 0 10px 26px rgba(0, 42, 58, 0.26);
+            font-family: 'Open Sans', sans-serif;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #16323f;
+            white-space: nowrap;
+            max-width: 240px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: border-color 110ms ease, background-color 110ms ease;
+        }
+
+        .flowrun-drag-ghost.is-snapped {
+            border-color: var(--flowrun-green);
+            background: #f2fbf4;
+        }
+
+        .flowrun-drag-ghost.is-trash {
+            border-color: #d32f2f;
+            background: #fff1f1;
+            color: #b71c1c;
+        }
+
+        .flowrun-trash-zone {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%) translateY(14px);
+            z-index: 25;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px !important;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 2px dashed #d32f2f;
+            color: #c62828;
+            font-size: 12px;
+            font-weight: 700;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 150ms ease, transform 150ms ease, background-color 120ms ease, color 120ms ease;
+        }
+
+        .flowrun-trash-zone.is-visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .flowrun-trash-zone.is-over {
+            background: #d32f2f;
+            border-style: solid;
+            color: #ffffff;
+            transform: translateX(-50%) scale(1.06);
+        }
+
         /* Fallback dialog only when navigator.clipboard is unavailable on HTTP */
         dialog.flowrun-clip-fallback {
             border: 1px solid var(--flowrun-grey-darker);
@@ -502,8 +813,24 @@
                 <button class="flowrun-btn-breakpoint" title="Select an executable statement, then toggle its temporary breakpoint" aria-label="Toggle breakpoint"> <span class="material-icons">fiber_manual_record</span> </button>
                 <button class="flowrun-btn-stop flowrun--disabled" title="Stop"> <span class="material-icons">stop</span> </button>
             </div>
-            <div class="flowrun-draw"> </div>
-            <div class="flowrun-debug-vars"></div>
+            <div class="flowrun-canvas-shell">
+                <aside class="flowrun-palette" aria-label="Komponen Flowchart">
+                    <div class="flowrun-palette-header">
+                        <span class="flowrun-palette-title">KOMPONEN</span>
+                        <button type="button" class="flowrun-palette-toggle" title="Ciutkan / lebarkan panel komponen">
+                            <span class="material-icons" style="font-size:16px">chevron_left</span>
+                        </button>
+                    </div>
+                    <div class="flowrun-palette-list"></div>
+                    <div class="flowrun-palette-hint">Tarik ke garis panah</div>
+                </aside>
+                <div class="flowrun-draw-wrap">
+                    <div class="flowrun-draw"> </div>
+                    <div class="flowrun-drop-layer"></div>
+                    <div class="flowrun-trash-zone"><span class="material-icons" style="font-size:17px">delete</span><span>Lepas untuk hapus</span></div>
+                    <div class="flowrun-debug-vars"></div>
+                </div>
+            </div>
         </div>
 
         <div class="flowrun-output flowrun--panel">
@@ -898,6 +1225,7 @@
         function defaultDockState() {
             return {
                 showOutput: true,
+                paletteCollapsed: false,
                 docks: { functions: 'left', output: 'right', code: 'right' },
                 sizes: { left: 16, right: 32, top: 26, bottom: 26 },
                 weights: { functions: 1, output: 1, code: 1 },
@@ -916,6 +1244,7 @@
                 const p = JSON.parse(raw);
                 if (p && p.docks && p.sizes) {
                     if (typeof p.showOutput === 'boolean') def.showOutput = p.showOutput;
+                    if (typeof p.paletteCollapsed === 'boolean') def.paletteCollapsed = p.paletteCollapsed;
                     for (const k of ['functions', 'output', 'code']) {
                         if (DOCK_SIDES.includes(p.docks[k])) def.docks[k] = p.docks[k];
                     }
@@ -1337,6 +1666,19 @@
             if (!gv) {
                 gv = d3.select(el.drawArea).graphviz({ zoom: true, fit: true });
                 gv.on('end', function () {
+                    const zb = this.zoomBehavior && this.zoomBehavior();
+                    if (zb) {
+                        zb.filter(event => {
+                            if (event.type === 'wheel') return true;
+                            if (event.button) return false;
+                            const node = event.target && event.target.closest && event.target.closest('g.node');
+                            if (node && !isRunning) {
+                                const tpe = (node.id || '').split('#')[1] || '';
+                                if (DELETEABLE_TYPES.has(tpe)) return false;
+                            }
+                            return true;
+                        });
+                    }
                     this.zoomSelection().on('dblclick.zoom', null);
                 });
             }
@@ -1376,6 +1718,10 @@
                             if (n.id.split('#')[0] === selectedStmtId) n.classList.add('flowrun--selected');
                         });
                     }
+                    el.drawArea.querySelectorAll('.node').forEach(n => {
+                        const parts = (n.id || '').split('#');
+                        if (DELETEABLE_TYPES.has(parts[1] || '')) n.classList.add('flowrun-node--movable');
+                    });
                     highlightExecuting(dbgCurrent);
                     updateBreakpointMarkers();
                 });
@@ -1950,13 +2296,451 @@
             nodeContextMenu.classList.add('active');
         }
 
+        /* ================= Drag-and-Drop Builder (Palette -> Edge & Node -> Edge/Trash) ================= */
+        const PALETTE_ITEMS = [
+            {
+                type: 'Declare',
+                label: 'Declare',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="8" x2="19" y2="8" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>',
+            },
+            {
+                type: 'Assign',
+                label: 'Assign',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#002a3a" stroke="#001117" stroke-width="1.2"/><line x1="6" y1="6.3" x2="18" y2="6.3" stroke="#fff" stroke-width="1.3"/><line x1="6" y1="9.7" x2="18" y2="9.7" stroke="#fff" stroke-width="1.3"/></svg>',
+            },
+            {
+                type: 'Input',
+                label: 'Input',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="1.5,2 22.5,2 19,14 5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
+            },
+            {
+                type: 'Output',
+                label: 'Output',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 19,2 22.5,14 1.5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
+            },
+            {
+                type: 'If',
+                label: 'If',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/></svg>',
+            },
+            {
+                type: 'While',
+                label: 'While',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><circle cx="12" cy="8" r="2.2" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
+            },
+            {
+                type: 'DoWhile',
+                label: 'Do While',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><path d="M9.5 8.5 A2.5 2.5 0 1 1 12 10.5" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
+            },
+            {
+                type: 'ForLoop',
+                label: 'For Loop',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><line x1="8.5" y1="8" x2="15.5" y2="8" stroke="#16323f" stroke-width="1.3"/></svg>',
+            },
+            {
+                type: 'Call',
+                label: 'Call',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/></svg>',
+            },
+            {
+                type: 'Comment',
+                label: 'Comment',
+                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 22.5,2 19,14 1.5,14" fill="#C0C0C0" stroke="#7d8a92" stroke-width="1.2"/></svg>',
+            },
+        ];
+
+        const PALETTE_BY_TYPE = Object.fromEntries(PALETTE_ITEMS.map(it => [it.type, it]));
+        let activeDrag = null;
+        let suppressNextCanvasClick = false;
+
+        function normalizeAfterId(rawAfter) {
+            let afterId = rawAfter;
+            for (const p of [
+                'end_', 'true_dummy_up_', 'true_dummy_down_',
+                'false_dummy_up_', 'false_dummy_down_',
+                'choice_dummy_up_', 'choice_dummy_down_',
+            ]) {
+                if (afterId.startsWith(p)) { afterId = afterId.slice(p.length); break; }
+            }
+            return afterId;
+        }
+
+        function collectSubtreeIds(stmt) {
+            const ids = new Set();
+            const walk = s => {
+                if (!s) return;
+                if (s.id) ids.add(s.id);
+                for (const k of ['trueBlock', 'falseBlock', 'body']) {
+                    if (s[k]) {
+                        if (s[k].id) ids.add(s[k].id);
+                        (s[k].statements || []).forEach(walk);
+                    }
+                }
+            };
+            walk(stmt);
+            return ids;
+        }
+
+        function buildDropTargets(excludedIds) {
+            const drawWrapRect = el.drawWrap.getBoundingClientRect();
+            const groups = new Map();
+            el.drawArea.querySelectorAll('g.edge').forEach(edgeEl => {
+                const rawId = edgeEl.id || '';
+                const parts = rawId.split('@');
+                if (parts.length !== 2) return;
+                const afterId = normalizeAfterId(parts[0]);
+                const blockId = parts[1];
+                if (excludedIds && (excludedIds.has(afterId) || excludedIds.has(blockId))) return;
+                if (!insertLocFor(blockId, afterId)) return;
+
+                const path = edgeEl.querySelector('path');
+                if (!path || typeof path.getTotalLength !== 'function') return;
+                const len = path.getTotalLength();
+                if (!Number.isFinite(len) || len < 0.5) return;
+                const ctm = path.getScreenCTM();
+                const svgRoot = path.ownerSVGElement;
+                if (!ctm || !svgRoot) return;
+
+                const pt = svgRoot.createSVGPoint();
+                const toScreen = l => {
+                    const p = path.getPointAtLength(l);
+                    pt.x = p.x;
+                    pt.y = p.y;
+                    const sp = pt.matrixTransform(ctm);
+                    return { x: sp.x, y: sp.y };
+                };
+
+                const samples = [];
+                const steps = 6;
+                for (let i = 0; i <= steps; i++) samples.push(toScreen((len * i) / steps));
+                const mid = samples[3];
+                const screenLen = Math.hypot(
+                    samples[steps].x - samples[0].x,
+                    samples[steps].y - samples[0].y
+                );
+                const key = `${afterId}@${blockId}`;
+                if (!groups.has(key)) {
+                    groups.set(key, {
+                        key,
+                        afterId,
+                        blockId,
+                        edges: [],
+                        samples: [],
+                        bestMid: mid,
+                        bestLen: -1,
+                        dotEl: null,
+                    });
+                }
+                const g = groups.get(key);
+                g.edges.push(edgeEl);
+                g.samples.push(...samples);
+                const inBounds =
+                    mid.x >= drawWrapRect.left + 8 &&
+                    mid.x <= drawWrapRect.right - 8 &&
+                    mid.y >= drawWrapRect.top + 8 &&
+                    mid.y <= drawWrapRect.bottom - 8;
+                const score = screenLen + (inBounds ? 1000 : 0);
+                if (score > g.bestLen) {
+                    g.bestLen = score;
+                    g.bestMid = mid;
+                }
+            });
+
+            el.dropLayer.innerText = '';
+            const actionLabel = excludedIds ? 'Pindahkan ke sini' : 'Sisipkan di sini';
+            const list = [];
+            for (const target of groups.values()) {
+                const { x, y } = target.bestMid;
+                if (
+                    x >= drawWrapRect.left - 4 &&
+                    x <= drawWrapRect.right + 4 &&
+                    y >= drawWrapRect.top - 4 &&
+                    y <= drawWrapRect.bottom + 4
+                ) {
+                    const dot = document.createElement('div');
+                    dot.className = 'flowrun-drop-dot';
+                    dot.style.left = (x - drawWrapRect.left) + 'px';
+                    dot.style.top = (y - drawWrapRect.top) + 'px';
+                    dot.innerHTML = `+ <span class="drop-tag">${actionLabel}</span>`;
+                    el.dropLayer.append(dot);
+                    target.dotEl = dot;
+                }
+                list.push(target);
+            }
+            return list;
+        }
+
+        function findNearestDropTarget(targets, clientX, clientY, maxDist) {
+            let best = null;
+            let bestDist = maxDist;
+            for (const t of targets) {
+                for (const p of t.samples) {
+                    const d = Math.hypot(clientX - p.x, clientY - p.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = t;
+                    }
+                }
+            }
+            return best;
+        }
+
+        function clearActiveTargetVisual(drag) {
+            if (!drag || !drag.activeTarget) return;
+            drag.activeTarget.edges.forEach(e => e.classList.remove('flowrun-edge--drop-active'));
+            if (drag.activeTarget.dotEl) drag.activeTarget.dotEl.classList.remove('is-active');
+            drag.activeTarget = null;
+        }
+
+        function finishDragCleanup() {
+            if (!activeDrag) return;
+            const d = activeDrag;
+            activeDrag = null;
+            clearActiveTargetVisual(d);
+            if (d.ghostEl) d.ghostEl.remove();
+            if (d.sourceNodeEl) d.sourceNodeEl.classList.remove('flowrun-node--dragging');
+            el.dropLayer.innerText = '';
+            el.trashZone.classList.remove('is-visible', 'is-over');
+            document.body.classList.remove('flowrun-dragging');
+            window.removeEventListener('pointermove', d.onMove);
+            window.removeEventListener('pointerup', d.onUp);
+            window.removeEventListener('pointercancel', d.onCancel);
+            if (suppressNextCanvasClick) {
+                setTimeout(() => { suppressNextCanvasClick = false; }, 60);
+            }
+        }
+
+        function cancelDrag() {
+            finishDragCleanup();
+        }
+
+        function startDragSession(opts) {
+            if (isRunning) return;
+            hideAllMenus();
+            cancelDrag();
+
+            const excludedIds = opts.kind === 'move' ? collectSubtreeIds(opts.stmt) : null;
+            const targets = buildDropTargets(excludedIds);
+
+            const ghost = document.createElement('div');
+            ghost.className = 'flowrun-drag-ghost';
+            const meta = PALETTE_BY_TYPE[opts.stmtType] || { svg: '', label: opts.stmtType };
+            ghost.innerHTML = `<span class="flowrun-palette-icon">${meta.svg}</span><span></span>`;
+            ghost.querySelector('span:last-child').textContent = opts.ghostLabel || meta.label;
+            ghost.style.left = opts.startX + 'px';
+            ghost.style.top = opts.startY + 'px';
+            document.body.appendChild(ghost);
+
+            if (opts.sourceNodeEl) opts.sourceNodeEl.classList.add('flowrun-node--dragging');
+            if (opts.kind === 'move') el.trashZone.classList.add('is-visible');
+            document.body.classList.add('flowrun-dragging');
+
+            const drag = {
+                kind: opts.kind,
+                stmtType: opts.stmtType,
+                stmt: opts.stmt || null,
+                sourceNodeEl: opts.sourceNodeEl || null,
+                targets,
+                ghostEl: ghost,
+                activeTarget: null,
+                overTrash: false,
+                onMove: null,
+                onUp: null,
+                onCancel: null,
+            };
+
+            drag.onMove = ev => {
+                ghost.style.left = ev.clientX + 'px';
+                ghost.style.top = ev.clientY + 'px';
+
+                // Trash zone check (only when moving an existing node)
+                let overTrash = false;
+                if (drag.kind === 'move') {
+                    const tr = el.trashZone.getBoundingClientRect();
+                    overTrash =
+                        ev.clientX >= tr.left - 12 &&
+                        ev.clientX <= tr.right + 12 &&
+                        ev.clientY >= tr.top - 12 &&
+                        ev.clientY <= tr.bottom + 12;
+                }
+                drag.overTrash = overTrash;
+                el.trashZone.classList.toggle('is-over', overTrash);
+                ghost.classList.toggle('is-trash', overTrash);
+
+                if (overTrash) {
+                    clearActiveTargetVisual(drag);
+                    ghost.classList.remove('is-snapped');
+                    return;
+                }
+
+                const hit = findNearestDropTarget(drag.targets, ev.clientX, ev.clientY, 72);
+                if (hit !== drag.activeTarget) {
+                    clearActiveTargetVisual(drag);
+                    drag.activeTarget = hit;
+                    if (hit) {
+                        hit.edges.forEach(e => e.classList.add('flowrun-edge--drop-active'));
+                        if (hit.dotEl) hit.dotEl.classList.add('is-active');
+                    }
+                }
+                ghost.classList.toggle('is-snapped', Boolean(hit));
+            };
+
+            drag.onUp = () => {
+                const target = drag.activeTarget;
+                const overTrash = drag.overTrash;
+                const kind = drag.kind;
+                const stmtType = drag.stmtType;
+                const draggedStmt = drag.stmt;
+                finishDragCleanup();
+
+                if (kind === 'new' && target) {
+                    const created = S[stmtType]();
+                    insertStatementAt(target.blockId, target.afterId, created, true);
+                } else if (kind === 'move' && draggedStmt) {
+                    if (overTrash) {
+                        deleteStatementById(draggedStmt.id);
+                    } else if (target) {
+                        moveStatementTo(draggedStmt.id, target.blockId, target.afterId);
+                    }
+                }
+            };
+
+            drag.onCancel = () => finishDragCleanup();
+
+            activeDrag = drag;
+            window.addEventListener('pointermove', drag.onMove);
+            window.addEventListener('pointerup', drag.onUp);
+            window.addEventListener('pointercancel', drag.onCancel);
+            // Run immediate hit evaluation at starting point
+            drag.onMove({ clientX: opts.startX, clientY: opts.startY });
+        }
+
+        function insertStatementAt(blockId, afterId, stmt, selectNew) {
+            const loc = insertLocFor(blockId, afterId);
+            if (!loc) return;
+            endEditGroup();
+            const snap = snapshot();
+            loc.list.splice(loc.index, 0, stmt);
+            const nextSel = selectNew ? stmt.id : null;
+            commitChange(snap, undefined, nextSel);
+            if (selectNew) {
+                editStatement(stmt.id);
+            } else {
+                clearStmt();
+                clearSyntax();
+            }
+            loadCurrentFunction();
+            renderCode();
+            updateBreakpointMarkers();
+        }
+
+        function moveStatementTo(stmtId, blockId, afterId) {
+            if (afterId === stmtId) return;
+            const srcLoc = findLocation(stmtId, viewFun);
+            if (!srcLoc) return;
+            endEditGroup();
+            const snap = snapshot();
+            const [moved] = srcLoc.list.splice(srcLoc.index, 1);
+            const dstLoc = insertLocFor(blockId, afterId);
+            if (!dstLoc) {
+                // Restore safely if destination somehow vanished
+                srcLoc.list.splice(srcLoc.index, 0, moved);
+                return;
+            }
+            dstLoc.list.splice(dstLoc.index, 0, moved);
+            commitChange(snap, undefined, moved.id);
+            editStatement(moved.id);
+            loadCurrentFunction();
+            renderCode();
+            updateBreakpointMarkers();
+        }
+
+        function deleteStatementById(stmtId) {
+            const loc = findLocation(stmtId, viewFun);
+            if (!loc) return;
+            endEditGroup();
+            const snap = snapshot();
+            loc.list.splice(loc.index, 1);
+            commitChange(snap, undefined, null);
+            clearStmt();
+            clearSyntax();
+            loadCurrentFunction();
+            renderCode();
+            updateBreakpointMarkers();
+        }
+
+        function initPalette() {
+            el.paletteList.innerText = '';
+            for (const item of PALETTE_ITEMS) {
+                const btn = document.createElement('div');
+                btn.className = 'flowrun-palette-item';
+                btn.dataset.type = item.type;
+                btn.title = `${item.label} — tarik ke garis panah flowchart`;
+                btn.innerHTML = `<span class="flowrun-palette-icon">${item.svg}</span><span class="flowrun-palette-label">${item.label}</span>`;
+
+                btn.addEventListener('pointerdown', e => {
+                    if (e.button !== 0 || isRunning) return;
+                    e.preventDefault();
+                    const sx = e.clientX;
+                    const sy = e.clientY;
+                    let started = false;
+
+                    const onInitMove = ev => {
+                        if (!started && Math.hypot(ev.clientX - sx, ev.clientY - sy) >= 5) {
+                            started = true;
+                            cleanupInit();
+                            startDragSession({
+                                kind: 'new',
+                                stmtType: item.type,
+                                ghostLabel: item.label,
+                                startX: ev.clientX,
+                                startY: ev.clientY,
+                            });
+                        }
+                    };
+                    const onInitUp = () => {
+                        cleanupInit();
+                        if (!started) {
+                            toast(`Tarik "${item.label}" lalu lepas ke salah satu garis panah flowchart`, '#015692');
+                        }
+                    };
+                    const cleanupInit = () => {
+                        window.removeEventListener('pointermove', onInitMove);
+                        window.removeEventListener('pointerup', onInitUp);
+                        window.removeEventListener('pointercancel', onInitUp);
+                    };
+                    window.addEventListener('pointermove', onInitMove);
+                    window.addEventListener('pointerup', onInitUp);
+                    window.addEventListener('pointercancel', onInitUp);
+                });
+
+                el.paletteList.append(btn);
+            }
+
+            const syncCollapsed = () => {
+                const collapsed = !!dockState.paletteCollapsed;
+                el.palette.classList.toggle('is-collapsed', collapsed);
+                el.paletteToggle.querySelector('.material-icons').textContent = collapsed ? 'chevron_right' : 'chevron_left';
+            };
+            syncCollapsed();
+            el.paletteToggle.onclick = () => {
+                dockState.paletteCollapsed = !dockState.paletteCollapsed;
+                saveDockState();
+                syncCollapsed();
+                setTimeout(loadCurrentFunction, 180);
+            };
+        }
+
         /* ================= execution / debugger (mirrors FlowRunEditor + Interpreter) ================= */
         function setRunningState(running, mode) {
             isRunning = running;
+            if (running) cancelDrag();
             el.output.classList.toggle('flowrun--running', running);
             el.stopButton.classList.toggle('flowrun--disabled', !running);
             el.runButton.classList.toggle('flowrun--disabled', running && mode === 'NORMAL');
             el.functionsList.classList.toggle('flowrun--disabled', running);
+            if (el.palette) el.palette.classList.toggle('flowrun--disabled', running);
             updateHistoryButtons();
             updateBreakpointMarkers();
         }
@@ -2167,6 +2951,12 @@
                 programNameInput: q('.flowrun-program-name'),
                 functionsList: q('.flowrun-functions-list'),
                 functionsChooser: q('.flowrun-fun-chooser'),
+                palette: q('.flowrun-palette'),
+                paletteList: q('.flowrun-palette-list'),
+                paletteToggle: q('.flowrun-palette-toggle'),
+                drawWrap: q('.flowrun-draw-wrap'),
+                dropLayer: q('.flowrun-drop-layer'),
+                trashZone: q('.flowrun-trash-zone'),
                 drawArea: q('.flowrun-draw'),
                 debugVariables: q('.flowrun-debug-vars'),
                 codeArea: q('.flowrun-code'),
@@ -2340,6 +3130,7 @@
             el.functionsChooser.innerText = '';
             el.drawArea.innerText = '';
             el.debugVariables.innerText = '';
+            initPalette();
         }
 
         function isTextField(target) {
@@ -2368,8 +3159,66 @@
             // Add function
             el.addFunButton.onclick = addFunction;
 
+            // Drag existing movable nodes on canvas to reposition or drop onto trash
+            el.drawArea.addEventListener('pointerdown', event => {
+                if (event.button !== 0 || isRunning) return;
+                const [kind, elem] = getNearestSvgNode(event);
+                if (kind !== 'NODE' || !elem) return;
+                const parts = (elem.id || '').split('#');
+                const nodeId = parts[0];
+                const nodeTpe = parts[1] || '';
+                if (!DELETEABLE_TYPES.has(nodeTpe)) return;
+                const stmt = findStmt(nodeId);
+                if (!stmt) return;
+
+                const sx = event.clientX;
+                const sy = event.clientY;
+                let dragging = false;
+                const rawLabel = (elem.querySelector('text') && elem.querySelector('text').textContent || nodeTpe).trim();
+
+                const onInitMove = ev => {
+                    if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) >= 8) {
+                        dragging = true;
+                        suppressNextCanvasClick = true;
+                        cleanupInit();
+                        startDragSession({
+                            kind: 'move',
+                            stmtType: nodeTpe,
+                            stmt,
+                            sourceNodeEl: elem,
+                            ghostLabel: rawLabel || nodeTpe,
+                            startX: ev.clientX,
+                            startY: ev.clientY,
+                        });
+                    }
+                };
+                const onInitUp = () => {
+                    cleanupInit();
+                    if (dragging) setTimeout(() => { suppressNextCanvasClick = false; }, 0);
+                };
+                const cleanupInit = () => {
+                    window.removeEventListener('pointermove', onInitMove);
+                    window.removeEventListener('pointerup', onInitUp);
+                    window.removeEventListener('pointercancel', onInitUp);
+                };
+                window.addEventListener('pointermove', onInitMove);
+                window.addEventListener('pointerup', onInitUp);
+                window.addEventListener('pointercancel', onInitUp);
+            });
+
+            window.addEventListener('keydown', e => {
+                if (e.key === 'Escape' && activeDrag) {
+                    e.preventDefault();
+                    cancelDrag();
+                }
+            });
+
             // Diagram click & contextmenu (mirrors FlowRunEditor.scala)
             el.drawArea.addEventListener('click', event => {
+                if (suppressNextCanvasClick) {
+                    suppressNextCanvasClick = false;
+                    return;
+                }
                 hideAllMenus();
                 if (isRunning) return;
                 const [kind, elem] = getNearestSvgNode(event);
