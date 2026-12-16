@@ -2494,31 +2494,39 @@
             font-size: 15px;
         }
         .flowrun-structs-footer {
-            padding: 4px 8px 8px;
+            padding: 4px 8px 8px !important;
             flex: 0 0 auto;
         }
-        .flowrun-btn-struct-add {
+        .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add {
             width: 100%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 5px;
-            padding: 6px 10px;
+            padding: 6px 10px !important;
+            margin: 0 !important;
             border-radius: 7px;
-            border: 1px dashed #9cc3d6;
-            background: #f5fafd;
-            color: #0e638c;
+            border: 1px dashed #8bbdd0 !important;
+            background: #f4fafc !important;
+            color: var(--flowrun-blue) !important;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-            transition: background-color 120ms ease, border-color 120ms ease;
+            transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
         }
-        .flowrun-btn-struct-add:hover {
-            background: #e5f3fa;
-            border-color: #0e638c;
+        .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add:hover:not(:disabled) {
+            background: #e1f3fb !important;
+            border-style: solid !important;
+            border-color: var(--flowrun-blue) !important;
         }
-        .flowrun-btn-struct-add .material-icons {
-            font-size: 16px;
+        .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add .material-icons {
+            font-size: 16px !important;
+            color: var(--flowrun-blue) !important;
         }
         .flowrun-struct-dialog {
             max-width: 640px;
@@ -3144,8 +3152,8 @@
             </div>
             <div class="flowrun-struct-chooser"></div>
             <div class="flowrun-structs-footer">
-                <button class="flowrun-btn-struct-add" title="Buat tipe data struct baru">
-                    <span class="material-icons">data_object</span>
+                <button type="button" class="flowrun-btn-struct-add" title="Buat tipe data struct baru">
+                    <span class="material-icons">add</span>
                     <span>Tambah Struct</span>
                 </button>
             </div>
@@ -3163,7 +3171,6 @@
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
                 <button type="button" class="flowrun-lint-pill flowrun--hidden" title="Lihat daftar peringatan / kesalahan program"><span class="material-icons">error_outline</span><span class="flowrun-lint-pill-txt">0</span></button>
-                <button class="flowrun-btn-structs" title="Kelola Tipe Data Struct"><span class="material-icons">data_object</span></button>
                 <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;stack&gt;, &lt;queue&gt;, &lt;map&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
                 <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
                 <button class="flowrun-btn-config" title="Pengaturan"><span class="material-icons">settings</span></button>
@@ -8321,7 +8328,6 @@
                 copyGencodeButton: q('.flowrun-btn-copy-gencode'),
                 addFunButton: q('.flowrun-btn-fun-add'),
                 addStructButton: q('.flowrun-btn-struct-add'),
-                structsButton: q('.flowrun-btn-structs'),
                 showFunctionsCheckbox: q('.flowrun-cb-show-functions'),
                 showCodeCheckbox: q('.flowrun-cb-show-gen-code'),
                 showDebugVarsCheckbox: q('.flowrun-cb-show-debug-vars'),
@@ -8596,7 +8602,6 @@
             // Add function & structs
             el.addFunButton.onclick = addFunction;
             if (el.addStructButton) el.addStructButton.onclick = () => openStructEditorDialog(null);
-            if (el.structsButton) el.structsButton.onclick = () => openStructsManagerDialog();
 
             // Drag existing movable nodes on canvas to reposition or drop onto trash
             el.drawArea.addEventListener('pointerdown', event => {
