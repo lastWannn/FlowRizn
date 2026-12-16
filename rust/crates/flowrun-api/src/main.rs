@@ -9,11 +9,21 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use flowrun_codegen::Language;
-use flowrun_core::Program;
+use flowrun_core::{Program, Statement};
 
 const SAMPLE: &str = include_str!("../../../fixtures/fibonacci_10.flowrun");
+const EX_INPUT_ECHO: &str = include_str!("../../../fixtures/input_echo.flowrun");
+const EX_LOOPS: &str = include_str!("../../../fixtures/fx_loops.flowrun");
+const EX_FUNCTIONS: &str = include_str!("../../../fixtures/fx_functions.flowrun");
+const EX_ARRAYS: &str = include_str!("../../../fixtures/fx_arrays.flowrun");
+const EX_INPUT: &str = include_str!("../../../fixtures/fx_input.flowrun");
+
+static ID_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// The Rust/WASM editor page: same engine, served entirely by this binary
 /// (the .wasm and its JS glue live in docs/static/wasm/).
@@ -33,6 +43,7 @@ fn main() {
 struct Request {
     method: String,
     path: String,
+    query: String,
     body: String,
     accept_gzip: bool,
 }
@@ -59,8 +70,12 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     let request_line = lines.next()?;
     let mut parts = request_line.split_whitespace();
     let method = parts.next()?.to_string();
-    // strip any query string: routes match on the path only
-    let path = parts.next()?.split('?').next().unwrap_or("").to_string();
+    // split path and optional query string
+    let raw_target = parts.next()?;
+    let (path, query) = match raw_target.split_once('?') {
+        Some((p, q)) => (p.to_string(), q.to_string()),
+        None => (raw_target.to_string(), String::new()),
+    };
     let mut content_length = 0usize;
     let mut accept_gzip = false;
     for line in lines {
@@ -91,6 +106,7 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     Some(Request {
         method,
         path,
+        query,
         body: String::from_utf8_lossy(&body).into_owned(),
         accept_gzip,
     })
@@ -173,6 +189,15 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
             let body = serde_json::json!({ "program": SAMPLE }).to_string();
             respond(&mut stream, "200 OK", "application/json", &body)
         }
+        ("GET", "/api/examples") => {
+            let body = examples_json();
+            respond(&mut stream, "200 OK", "application/json", &body)
+        }
+        ("GET", "/api/programs") => {
+            let body = list_programs_json();
+            respond(&mut stream, "200 OK", "application/json", &body)
+        }
+        ("POST", "/api/programs") => handle_save_program(&mut stream, None, &req.body),
         ("POST", "/api/run") => {
             let parsed: serde_json::Value = match serde_json::from_str(&req.body) {
                 Ok(v) => v,
@@ -270,6 +295,56 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
             }
         }
         _ => {
+            // Short share links: /p/<id> or /programs/<id> -> ../wasm/?p=<id>[&view=1]
+            if req.method == "GET" {
+                let share_id = req
+                    .path
+                    .strip_prefix("/p/")
+                    .or_else(|| req.path.strip_prefix("/programs/"))
+                    .map(|s| s.trim_end_matches("/view").trim_end_matches('/'));
+                if let Some(id) = share_id {
+                    if is_valid_id(id) {
+                        let view = req.path.ends_with("/view")
+                            || req
+                                .query
+                                .split('&')
+                                .any(|kv| kv == "view=1" || kv == "readonly=1");
+                        let depth = req.path.matches('/').count().saturating_sub(1);
+                        let up = "../".repeat(depth);
+                        let loc = if view {
+                            format!("{up}wasm/?p={id}&view=1")
+                        } else {
+                            format!("{up}wasm/?p={id}")
+                        };
+                        return redirect(&mut stream, &loc);
+                    }
+                }
+            }
+            // /api/programs/<id> CRUD
+            if let Some(id) = req.path.strip_prefix("/api/programs/") {
+                let id = id.trim_end_matches('/');
+                if !is_valid_id(id) {
+                    return respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json",
+                        &json_error("invalid program id"),
+                    );
+                }
+                match req.method.as_str() {
+                    "GET" => return handle_get_program(&mut stream, id),
+                    "PUT" => return handle_save_program(&mut stream, Some(id), &req.body),
+                    "DELETE" => return handle_delete_program(&mut stream, id),
+                    _ => {
+                        return respond(
+                            &mut stream,
+                            "405 Method Not Allowed",
+                            "application/json",
+                            &json_error("method not allowed"),
+                        );
+                    }
+                }
+            }
             // static editor assets: /vendor/*, /scripts/*, /flowrun.css, /main.css, /images/*
             if req.method == "GET" {
                 // `/legacy/<asset>` serves the same files as `/<asset>`, so the
@@ -383,6 +458,371 @@ fn respond_bytes(
     stream.write_all(head.as_bytes())?;
     stream.write_all(&body)?;
     Ok(())
+}
+
+fn programs_dir() -> PathBuf {
+    if let Ok(dir) = std::env::var("FLOWRUN_DATA_DIR") {
+        return PathBuf::from(dir);
+    }
+    let repo = std::env::var("FLOWRUN_REPO")
+        .unwrap_or_else(|_| "/home/ubuntu/projects/flowrun-rust".into());
+    PathBuf::from(repo).join("data/programs")
+}
+
+fn is_valid_id(id: &str) -> bool {
+    (4..=32).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn generate_short_id(dir: &std::path::Path) -> String {
+    const ALPHABET: &[u8] = b"0123456789abcdefghjkmnpqrstvwxyz";
+    for _ in 0..32 {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let seq = ID_SEQ.fetch_add(1, Ordering::Relaxed);
+        let mut x = nanos ^ seq.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^= x >> 31;
+        let mut out = String::with_capacity(8);
+        for i in 0..8 {
+            let idx = ((x >> (i * 5)) & 31) as usize;
+            out.push(ALPHABET[idx] as char);
+        }
+        if !dir.join(format!("{out}.json")).exists() {
+            return out;
+        }
+    }
+    format!("p{}", now_secs())
+}
+
+fn count_statements(stmts: &[Statement]) -> usize {
+    let mut n = 0usize;
+    for s in stmts {
+        n += 1;
+        match s {
+            Statement::If {
+                true_block,
+                false_block,
+                ..
+            } => {
+                n += count_statements(&true_block.statements);
+                n += count_statements(&false_block.statements);
+            }
+            Statement::While { body, .. }
+            | Statement::DoWhile { body, .. }
+            | Statement::ForLoop { body, .. } => {
+                n += count_statements(&body.statements);
+            }
+            Statement::Block { statements, .. } => {
+                n += count_statements(statements);
+            }
+            _ => {}
+        }
+    }
+    n
+}
+
+fn program_counts(program: &Program) -> (usize, usize) {
+    let mut funs = 1 + program.functions.len();
+    let mut stmts = count_statements(&program.main.statements);
+    for f in &program.functions {
+        stmts += count_statements(&f.statements);
+    }
+    if funs == 0 {
+        funs = 1;
+    }
+    (funs, stmts)
+}
+
+fn handle_save_program(
+    stream: &mut TcpStream,
+    explicit_id: Option<&str>,
+    body: &str,
+) -> std::io::Result<()> {
+    if body.len() > 1 << 20 {
+        return respond(
+            stream,
+            "413 Payload Too Large",
+            "application/json",
+            &json_error("program exceeds 1 MB limit"),
+        );
+    }
+    let parsed: serde_json::Value = match serde_json::from_str(body) {
+        Ok(v) => v,
+        Err(e) => {
+            return respond(
+                stream,
+                "400 Bad Request",
+                "application/json",
+                &json_error(&e.to_string()),
+            );
+        }
+    };
+    let prog_val = match parsed.get("program") {
+        Some(serde_json::Value::String(s)) => match serde_json::from_str::<serde_json::Value>(s) {
+            Ok(v) => v,
+            Err(e) => {
+                return respond(
+                    stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error(&e.to_string()),
+                );
+            }
+        },
+        Some(v @ serde_json::Value::Object(_)) => v.clone(),
+        _ => {
+            return respond(
+                stream,
+                "400 Bad Request",
+                "application/json",
+                &json_error("missing 'program'"),
+            );
+        }
+    };
+    let prog_str = match serde_json::to_string(&prog_val) {
+        Ok(s) => s,
+        Err(e) => {
+            return respond(
+                stream,
+                "400 Bad Request",
+                "application/json",
+                &json_error(&e.to_string()),
+            );
+        }
+    };
+    let program = match Program::from_json(&prog_str) {
+        Ok(p) => p,
+        Err(e) => {
+            return respond(
+                stream,
+                "400 Bad Request",
+                "application/json",
+                &json_error(&format!("invalid FlowRun program: {e}")),
+            );
+        }
+    };
+
+    let dir = programs_dir();
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return respond(
+            stream,
+            "500 Internal Server Error",
+            "application/json",
+            &json_error(&format!("storage error: {e}")),
+        );
+    }
+
+    let req_id = explicit_id.map(str::to_string).or_else(|| {
+        parsed
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| is_valid_id(s))
+            .map(str::to_string)
+    });
+    let (id, is_new) = match req_id {
+        Some(id) => {
+            let exists = dir.join(format!("{id}.json")).exists();
+            (id, !exists)
+        }
+        None => (generate_short_id(&dir), true),
+    };
+
+    let path = dir.join(format!("{id}.json"));
+    let now = now_secs();
+    let created_at = if !is_new {
+        std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| v.get("createdAt").and_then(|t| t.as_u64()))
+            .unwrap_or(now)
+    } else {
+        now
+    };
+
+    let (functions_count, statements_count) = program_counts(&program);
+    let name = if program.name.trim().is_empty() {
+        "New Program".to_string()
+    } else {
+        program.name.clone()
+    };
+
+    let record = serde_json::json!({
+        "id": id,
+        "name": name,
+        "createdAt": created_at,
+        "updatedAt": now,
+        "functionsCount": functions_count,
+        "statementsCount": statements_count,
+        "program": prog_val,
+    });
+    let serialized = match serde_json::to_string(&record) {
+        Ok(s) => s,
+        Err(e) => {
+            return respond(
+                stream,
+                "500 Internal Server Error",
+                "application/json",
+                &json_error(&e.to_string()),
+            );
+        }
+    };
+
+    let tmp_path = dir.join(format!(
+        "{id}.json.tmp.{}",
+        ID_SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    if let Err(e) = std::fs::write(&tmp_path, serialized.as_bytes())
+        .and_then(|()| std::fs::rename(&tmp_path, &path))
+    {
+        let _ = std::fs::remove_file(&tmp_path);
+        return respond(
+            stream,
+            "500 Internal Server Error",
+            "application/json",
+            &json_error(&format!("write failed: {e}")),
+        );
+    }
+
+    let meta = serde_json::json!({
+        "id": id,
+        "name": name,
+        "createdAt": created_at,
+        "updatedAt": now,
+        "functionsCount": functions_count,
+        "statementsCount": statements_count,
+    })
+    .to_string();
+    respond(
+        stream,
+        if is_new { "201 Created" } else { "200 OK" },
+        "application/json",
+        &meta,
+    )
+}
+
+fn handle_get_program(stream: &mut TcpStream, id: &str) -> std::io::Result<()> {
+    let path = programs_dir().join(format!("{id}.json"));
+    match std::fs::read_to_string(&path) {
+        Ok(content) => respond(stream, "200 OK", "application/json", &content),
+        Err(_) => respond(
+            stream,
+            "404 Not Found",
+            "application/json",
+            &json_error("program not found"),
+        ),
+    }
+}
+
+fn handle_delete_program(stream: &mut TcpStream, id: &str) -> std::io::Result<()> {
+    let path = programs_dir().join(format!("{id}.json"));
+    match std::fs::remove_file(&path) {
+        Ok(()) => respond(stream, "200 OK", "application/json", "{\"deleted\":true}"),
+        Err(_) => respond(
+            stream,
+            "404 Not Found",
+            "application/json",
+            &json_error("program not found"),
+        ),
+    }
+}
+
+fn list_programs_json() -> String {
+    let dir = programs_dir();
+    let mut items: Vec<(u64, serde_json::Value)> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let Ok(txt) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else {
+                continue;
+            };
+            let updated = v.get("updatedAt").and_then(|t| t.as_u64()).unwrap_or(0);
+            let meta = serde_json::json!({
+                "id": v.get("id").and_then(|x| x.as_str()).unwrap_or(""),
+                "name": v.get("name").and_then(|x| x.as_str()).unwrap_or("Untitled"),
+                "createdAt": v.get("createdAt").and_then(|x| x.as_u64()).unwrap_or(0),
+                "updatedAt": updated,
+                "functionsCount": v.get("functionsCount").and_then(|x| x.as_u64()).unwrap_or(1),
+                "statementsCount": v.get("statementsCount").and_then(|x| x.as_u64()).unwrap_or(0),
+            });
+            items.push((updated, meta));
+        }
+    }
+    items.sort_by_key(|a| std::cmp::Reverse(a.0));
+    items.truncate(200);
+    let list: Vec<serde_json::Value> = items.into_iter().map(|(_, m)| m).collect();
+    serde_json::json!({ "programs": list }).to_string()
+}
+
+fn examples_json() -> String {
+    let raw_list = [
+        (
+            "fibonacci",
+            "Fibonacci 10",
+            "Deret 10 bilangan Fibonacci pertama menggunakan For Loop",
+            SAMPLE,
+        ),
+        (
+            "input_echo",
+            "Input & Sapaan",
+            "Contoh membaca input pengguna lalu mencetak hasil ke Output",
+            EX_INPUT_ECHO,
+        ),
+        (
+            "loops",
+            "Perulangan (For, While, Do-While)",
+            "Contoh lengkap tiga jenis perulangan dan percabangan If",
+            EX_LOOPS,
+        ),
+        (
+            "functions",
+            "Fungsi & Pemanggilan (Call)",
+            "Memecah logika ke fungsi terpisah dengan parameter & return",
+            EX_FUNCTIONS,
+        ),
+        (
+            "arrays",
+            "Array & Indeks",
+            "Deklarasi array, pengisian elemen dalam loop, dan pembacaan",
+            EX_ARRAYS,
+        ),
+        (
+            "input_math",
+            "Kalkulasi Input",
+            "Membaca beberapa input angka lalu memproses hasil hitungan",
+            EX_INPUT,
+        ),
+    ];
+    let mut out = Vec::new();
+    for (slug, title, desc, raw) in raw_list {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) {
+            out.push(serde_json::json!({
+                "slug": slug,
+                "title": title,
+                "description": desc,
+                "program": val,
+            }));
+        }
+    }
+    serde_json::json!({ "examples": out }).to_string()
 }
 
 fn parse_language(name: &str) -> Option<Language> {

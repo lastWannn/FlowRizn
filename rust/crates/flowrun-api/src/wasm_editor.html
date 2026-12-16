@@ -36,7 +36,8 @@
 
         .flowrun-program-name {
             min-width: 8ch;
-            max-width: 22ch;
+            max-width: 28ch;
+            text-overflow: ellipsis;
         }
 
         .flowrun--hidden {
@@ -763,6 +764,419 @@
             transform: translateX(-50%) scale(1.06);
         }
 
+        /* ================= Save / Share / Export / Library / Read-Only UI ================= */
+        .flowrun-btn-save {
+            position: relative;
+        }
+
+        .flowrun-btn-save.is-dirty::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #f59e0b;
+            box-shadow: 0 0 0 1.5px #fff;
+        }
+
+        .flowrun-readonly-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 12px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, #015692 0%, #0f766e 100%);
+            color: #fff;
+            font-size: 12.5px;
+            box-shadow: 0 2px 8px rgba(0, 42, 58, 0.16);
+            flex: 0 0 auto;
+        }
+
+        .flowrun-readonly-banner.active {
+            display: flex;
+        }
+
+        .flowrun-readonly-banner .rb-left {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-weight: 600;
+            min-width: 0;
+        }
+
+        .flowrun-readonly-banner .rb-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .flowrun-readonly-banner button {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px !important;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff !important;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 120ms ease;
+        }
+
+        .flowrun-readonly-banner button.rb-primary {
+            background: #ffffff;
+            color: #015692 !important;
+            border-color: #ffffff;
+        }
+
+        .flowrun-readonly-banner button:hover {
+            background: rgba(255, 255, 255, 0.28);
+        }
+
+        .flowrun-readonly-banner button.rb-primary:hover {
+            background: #e6f6ff;
+        }
+
+        /* Export dropdown menu */
+        .flowrun-export-menu {
+            position: fixed;
+            z-index: 1250;
+            display: none;
+            flex-direction: column;
+            min-width: 210px;
+            background: #ffffff;
+            border: 1px solid #b8d4de;
+            border-radius: 8px;
+            box-shadow: 0 10px 28px rgba(0, 42, 58, 0.18);
+            padding: 5px;
+            font-family: 'Open Sans', sans-serif;
+        }
+
+        .flowrun-export-menu.active {
+            display: flex;
+        }
+
+        .flowrun-export-menu button {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            padding: 7px 10px;
+            border: none;
+            border-radius: 5px;
+            background: transparent;
+            color: #16323f;
+            font-size: 12.5px;
+            cursor: pointer;
+            transition: background-color 100ms ease;
+        }
+
+        .flowrun-export-menu button:hover {
+            background: #eaf7fc;
+            color: #015692;
+        }
+
+        .flowrun-export-menu button .material-icons {
+            font-size: 17px;
+            color: var(--flowrun-blue);
+        }
+
+        .flowrun-export-menu .em-sep {
+            height: 1px;
+            background: #e4eff2;
+            margin: 4px 6px;
+        }
+
+        /* Modern Share & Library dialogs */
+        dialog.flowrun-modal {
+            border: 1px solid #b8d4de;
+            border-radius: 10px;
+            padding: 0;
+            max-width: 94vw;
+            width: 520px;
+            box-shadow: 0 18px 48px rgba(0, 42, 58, 0.28);
+            font-family: 'Open Sans', sans-serif;
+            color: #16323f;
+            overflow: hidden;
+        }
+
+        dialog.flowrun-modal.wide {
+            width: 680px;
+        }
+
+        dialog.flowrun-modal::backdrop {
+            background: rgba(10, 25, 49, 0.36);
+            backdrop-filter: blur(2px);
+        }
+
+        .fm-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #f2f9fb;
+            border-bottom: 1px solid #dbe7ea;
+        }
+
+        .fm-head h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--flowrun-blue);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .fm-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .fm-close {
+            border: none;
+            background: transparent;
+            color: #4b6b78;
+            cursor: pointer;
+            border-radius: 5px;
+            padding: 3px;
+            display: inline-flex;
+        }
+
+        .fm-close:hover {
+            background: #dceef4;
+            color: #002a3a;
+        }
+
+        .fm-body {
+            padding: 14px 16px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .fm-field {
+            margin-bottom: 12px;
+        }
+
+        .fm-field label {
+            display: block;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #365866;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .fm-copy-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .fm-copy-row input,
+        .fm-copy-row textarea {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 7px 9px;
+            border: 1px solid #bfd7e0;
+            border-radius: 6px;
+            background: #f8fcfd;
+            font-family: var(--flowrun-font-monospace), monospace;
+            font-size: 12px;
+            color: #16323f;
+            resize: none;
+        }
+
+        .fm-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 11px;
+            border: 1px solid #bfd7e0;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #16323f;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 120ms ease;
+        }
+
+        .fm-btn:hover {
+            border-color: var(--flowrun-blue);
+            background: #eef8fc;
+            color: var(--flowrun-blue);
+        }
+
+        .fm-btn.primary {
+            background: var(--flowrun-blue);
+            border-color: var(--flowrun-blue);
+            color: #ffffff;
+        }
+
+        .fm-btn.primary:hover {
+            background: var(--flowrun-blue-darker);
+            color: #ffffff;
+        }
+
+        .fm-btn.danger:hover {
+            border-color: #d32f2f;
+            background: #fff1f1;
+            color: #c62828;
+        }
+
+        .fm-btn .material-icons {
+            font-size: 16px;
+        }
+
+        .fm-quick-share {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #e4eff2;
+        }
+
+        .fm-quick-share .fm-btn {
+            padding: 5px 9px;
+            font-size: 12px;
+        }
+
+        .fm-card-active {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #166534;
+            background: #dcfce7;
+            padding: 1px 6px;
+            border-radius: 4px;
+        }
+
+        .fm-tabs {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .fm-tab-group {
+            display: inline-flex;
+            background: #edf5f8;
+            border-radius: 7px;
+            padding: 3px;
+            gap: 3px;
+        }
+
+        .fm-tab {
+            border: none;
+            background: transparent;
+            padding: 5px 12px;
+            border-radius: 5px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #365866;
+            cursor: pointer;
+        }
+
+        .fm-tab.active {
+            background: #ffffff;
+            color: var(--flowrun-blue);
+            box-shadow: 0 1px 3px rgba(0, 42, 58, 0.14);
+        }
+
+        .fm-search {
+            flex: 1 1 180px;
+            max-width: 260px;
+            padding: 6px 10px;
+            border: 1px solid #bfd7e0;
+            border-radius: 6px;
+            font-size: 12.5px;
+        }
+
+        .fm-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .fm-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border: 1px solid #dbe7ea;
+            border-radius: 8px;
+            background: #fbfdfe;
+            transition: border-color 120ms ease, background-color 120ms ease;
+        }
+
+        .fm-card:hover {
+            border-color: var(--flowrun-blue);
+            background: #f2faff;
+        }
+
+        .fm-card.is-current {
+            border-color: var(--flowrun-green);
+            background: #f3fbf5;
+        }
+
+        .fm-card-info {
+            min-width: 0;
+            flex: 1 1 0;
+        }
+
+        .fm-card-title {
+            font-weight: 700;
+            font-size: 13.5px;
+            color: #0d2b38;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .fm-card-id {
+            font-family: var(--flowrun-font-monospace), monospace;
+            font-size: 11px;
+            color: #015692;
+            background: #e6f4fa;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .fm-card-meta {
+            font-size: 11.5px;
+            color: #5b7a87;
+            margin-top: 2px;
+        }
+
+        .fm-card-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .fm-empty {
+            text-align: center;
+            padding: 28px 16px;
+            color: #5b7a87;
+            font-size: 13px;
+        }
+
         /* Fallback dialog only when navigator.clipboard is unavailable on HTTP */
         dialog.flowrun-clip-fallback {
             border: 1px solid var(--flowrun-grey-darker);
@@ -798,11 +1212,11 @@
 
         <div class="flowrun-diagram flowrun--panel">
             <div class="flowrun-draw-io-btns">
-                <button class="flowrun-btn-download" title="Download"> <span class="material-icons">file_download</span> </button>
-                <button class="flowrun-btn-load" title="Load from file"> <span class="material-icons">file_upload</span> </button>
-                <button class="flowrun-btn-copy-source" title="Copy Source"> <span class="material-icons">file_copy</span> </button>
-                <button class="flowrun-btn-paste-source" title="Paste Source"> <span class="material-icons">content_paste</span> </button>
-                <button class="flowrun-btn-copy-dot" title="Copy DOT"> <span class="material-icons">account_tree</span> </button>
+                <button class="flowrun-btn-library" title="Program Tersimpan &amp; Contoh"> <span class="material-icons">folder_open</span> </button>
+                <button class="flowrun-btn-save" title="Simpan ke Server (Ctrl/Cmd+S)"> <span class="material-icons">save</span> </button>
+                <button class="flowrun-btn-share" title="Bagikan Link &amp; Embed"> <span class="material-icons">share</span> </button>
+                <button class="flowrun-btn-download" title="Export (PNG, SVG, .flowrun, DOT, Kode)"> <span class="material-icons">file_download</span> </button>
+                <button class="flowrun-btn-load" title="Buka file .flowrun dari komputer"> <span class="material-icons">file_upload</span> </button>
             </div>
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
@@ -930,6 +1344,8 @@
     <div class="flowrun-instance"></div>
 
     <dialog class="flowrun-clip-fallback"></dialog>
+    <dialog class="flowrun-modal flowrun-share-dialog"></dialog>
+    <dialog class="flowrun-modal wide flowrun-library-dialog"></dialog>
 
     <!-- graphviz -->
     <script src="../vendor/graphviz.umd.js"></script>
@@ -1073,6 +1489,12 @@
         let startedAt = null;
         let lastCodeText = '';
         let gv = null;
+        let currentCloudId = null;
+        let isDirty = false;
+        let readOnlyMode = false;
+        let exportMenu = null;
+        let readonlyBanner = null;
+        let cachedExamples = null;
 
         // DOM references & cloned templates (mirrors FlowRunElements.scala)
         let mountElem, el = {}, tpl = {};
@@ -1199,11 +1621,13 @@
                 if (selectFun !== undefined) viewFun = selectFun;
                 if (selectStmt !== undefined) selectedStmtId = selectStmt;
                 persist();
+                markDirty(true);
             }
             updateHistoryButtons();
         }
 
         function restoreHistory(isRedo) {
+            if (readOnlyMode) return;
             const src = isRedo ? future : past;
             const dst = isRedo ? past : future;
             if (!src.length) return;
@@ -1217,12 +1641,23 @@
             viewFun = FUNS().some(f => f.rawId === saved.viewFun) ? saved.viewFun : 'main';
             selectedStmtId = saved.selectedStmtId && findStmt(saved.selectedStmtId) ? saved.selectedStmtId : null;
             persist();
+            markDirty(true);
             onProgramReplaced();
         }
 
         function updateHistoryButtons() {
-            el.undoButton.disabled = isRunning || past.length === 0;
-            el.redoButton.disabled = isRunning || future.length === 0;
+            el.undoButton.disabled = isRunning || readOnlyMode || past.length === 0;
+            el.redoButton.disabled = isRunning || readOnlyMode || future.length === 0;
+        }
+
+        function markDirty(dirty) {
+            isDirty = !!dirty;
+            if (el.saveButton) {
+                el.saveButton.classList.toggle('is-dirty', isDirty && !readOnlyMode);
+                el.saveButton.title = currentCloudId
+                    ? (isDirty ? `Simpan perubahan ke #${currentCloudId} (Ctrl+S)` : `Tersimpan di server (#${currentCloudId}) · Ctrl+S`)
+                    : 'Simpan ke Server (Ctrl/Cmd+S)';
+            }
         }
 
         /* ================= dockable & resizable layout manager ================= */
@@ -2235,6 +2670,7 @@
         function hideAllMenus() {
             document.querySelectorAll('.flowrun-context-menu').forEach(m => m.classList.remove('active'));
             if (layoutPopover) layoutPopover.classList.remove('active');
+            if (exportMenu) exportMenu.classList.remove('active');
         }
 
         function setEdgeIds(edgeId) {
@@ -2580,7 +3016,7 @@
         }
 
         function startDragSession(opts) {
-            if (isRunning) return;
+            if (isRunning || readOnlyMode) return;
             hideAllMenus();
             cancelDrag();
 
@@ -2976,17 +3412,36 @@
             }
         }
 
-        function replaceProgramFromJson(text) {
+        function replaceProgramFromJson(text, opts = {}) {
             try {
                 const norm = JSON.parse(normalise(text));
                 norm.id = uid();
                 const snap = snapshot();
                 program = norm;
                 breakpoints.clear();
-                commitChange(snap, 'main', null);
+                if (opts.cloudId !== undefined) {
+                    currentCloudId = opts.cloudId;
+                    syncUrlWithCloudId();
+                } else {
+                    currentCloudId = null;
+                    syncUrlWithCloudId();
+                }
+                if (opts.clearHistory) {
+                    past = [];
+                    future = [];
+                    viewFun = 'main';
+                    selectedStmtId = null;
+                    persist();
+                    markDirty(false);
+                } else {
+                    commitChange(snap, 'main', null);
+                    if (opts.cloudId) markDirty(false);
+                }
                 onProgramReplaced();
+                return true;
             } catch (_) {
-                toast('Not a valid program', '#ffd166');
+                toast('Program tidak valid', '#ffd166');
+                return false;
             }
         }
 
@@ -2996,12 +3451,559 @@
             syncConfigControls();
             el.programNameInput.value = program.name;
             el.programNameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
+            if (readonlyBanner) {
+                const t = readonlyBanner.querySelector('.rb-title');
+                if (t) t.textContent = program.name;
+            }
             loadFunctions();
-            if (selectedStmtId) editStatement(selectedStmtId);
+            if (selectedStmtId && !readOnlyMode) editStatement(selectedStmtId);
             loadCurrentFunction();
             renderCode();
             updateHistoryButtons();
             updateBreakpointMarkers();
+        }
+
+        /* ================= Cloud Save, Share, Fork, Export & Library ================= */
+        function safeFilename(name) {
+            return (String(name || 'flowrun-program').trim() || 'flowrun-program')
+                .replace(/[\\/:*?"<>|]+/g, '_')
+                .slice(0, 80);
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 250);
+        }
+
+        function codeFileExt(lang) {
+            const m = {
+                java: 'java', javascript: 'js', js: 'js', nodejs: 'js',
+                python: 'py', scala: 'scala', csharp: 'cs', 'c#': 'cs',
+                cplusplus: 'cpp', 'c++': 'cpp', c: 'c', kotlin: 'kt',
+                php: 'php', swift: 'swift', ruby: 'rb', golang: 'go', go: 'go',
+            };
+            return m[String(lang || '').toLowerCase()] || 'txt';
+        }
+
+        function buildStandaloneSvgString() {
+            const liveSvg = el.drawArea && el.drawArea.querySelector('svg');
+            if (!liveSvg) return null;
+            const clone = liveSvg.cloneNode(true);
+            clone.querySelectorAll('.flowrun--selected,.flowrun--to-execute,.flowrun--error,.flowrun-node--dragging')
+                .forEach(n => n.classList.remove('flowrun--selected', 'flowrun--to-execute', 'flowrun--error', 'flowrun-node--dragging'));
+
+            // Compute full native graph bounds (independent of current zoom/pan!)
+            const liveGraph = liveSvg.querySelector('g.graph');
+            const cloneGraph = clone.querySelector('g.graph');
+            let vbX = 0, vbY = 0, vbW = 600, vbH = 400;
+            if (liveGraph && cloneGraph) {
+                // Graphviz renders g.graph with native scale(1) translate(tx, ty) in pt; d3-zoom wraps or overrides transform
+                const origAttr = liveSvg.getAttribute('viewBox');
+                if (origAttr) {
+                    const nums = origAttr.trim().split(/[\s,]+/).map(Number);
+                    if (nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) {
+                        [vbX, vbY, vbW, vbH] = nums;
+                    }
+                } else {
+                    try {
+                        const bb = liveGraph.getBBox();
+                        if (bb.width > 0 && bb.height > 0) {
+                            const pad = 20;
+                            vbX = bb.x - pad; vbY = bb.y - pad;
+                            vbW = bb.width + pad * 2; vbH = bb.height + pad * 2;
+                        }
+                    } catch (_) {}
+                }
+                // Reset any interactive d3-zoom transform so exported image fits full diagram cleanly
+                const tf = cloneGraph.getAttribute('transform') || '';
+                if (/translate\([^)]+\)\s*scale\([^)]+\)/.test(tf) && origAttr) {
+                    // Check if transform came from d3-zoom (not graphviz native scale(1 1) rotate(0) translate(...))
+                    if (!tf.includes('rotate(0)')) {
+                        cloneGraph.removeAttribute('transform');
+                    }
+                }
+            }
+
+            const w = Math.max(120, Math.ceil(vbW));
+            const h = Math.max(120, Math.ceil(vbH));
+            clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+            clone.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
+            clone.setAttribute('width', String(w));
+            clone.setAttribute('height', String(h));
+
+            const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+            styleEl.textContent = 'text { font-family: "Courier Prime", "Courier New", Courier, monospace; }';
+            const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            bgRect.setAttribute('x', String(vbX));
+            bgRect.setAttribute('y', String(vbY));
+            bgRect.setAttribute('width', String(vbW));
+            bgRect.setAttribute('height', String(vbH));
+            bgRect.setAttribute('fill', '#ffffff');
+            clone.insertBefore(bgRect, clone.firstChild);
+            clone.insertBefore(styleEl, clone.firstChild);
+
+            const xml = new XMLSerializer().serializeToString(clone);
+            return { xml, width: w, height: h };
+        }
+
+        function exportFlowrunFile() {
+            const blob = new Blob([JSON.stringify(program, null, 2)], { type: 'application/json' });
+            downloadBlob(blob, `${safeFilename(program.name)}.flowrun`);
+            toast('File .flowrun diunduh', '#258139');
+        }
+
+        function exportDotFile() {
+            const blob = new Blob([currentDOT()], { type: 'text/plain;charset=utf-8' });
+            downloadBlob(blob, `${safeFilename(program.name)}.dot`);
+            toast('File .dot diunduh', '#258139');
+        }
+
+        function exportCodeFile() {
+            const ext = codeFileExt(program.config.lang);
+            const blob = new Blob([lastCodeText || ''], { type: 'text/plain;charset=utf-8' });
+            downloadBlob(blob, `${safeFilename(program.name)}.${ext}`);
+            toast(`Kode sumber (.${ext}) diunduh`, '#258139');
+        }
+
+        function exportSvgFile() {
+            const res = buildStandaloneSvgString();
+            if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
+            const blob = new Blob([res.xml], { type: 'image/svg+xml;charset=utf-8' });
+            downloadBlob(blob, `${safeFilename(program.name)}.svg`);
+            toast('Diagram SVG diunduh', '#258139');
+        }
+
+        function exportPngFile() {
+            const res = buildStandaloneSvgString();
+            if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
+            const scale = Math.min(2.5, Math.max(1, 3600 / Math.max(res.width, res.height)));
+            const cw = Math.round(res.width * scale);
+            const ch = Math.round(res.height * scale);
+            const img = new Image();
+            const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(res.xml);
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = cw;
+                canvas.height = ch;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, cw, ch);
+                ctx.drawImage(img, 0, 0, cw, ch);
+                canvas.toBlob(blob => {
+                    if (!blob) { toast('Gagal membuat PNG', '#d32f2f'); return; }
+                    downloadBlob(blob, `${safeFilename(program.name)}.png`);
+                    toast(`Gambar PNG (${cw}×${ch}) diunduh`, '#258139');
+                }, 'image/png');
+            };
+            img.onerror = () => toast('Gagal merender PNG dari SVG', '#d32f2f');
+            img.src = svgDataUrl;
+        }
+
+        function shareBaseUrl() {
+            // Works identically behind https://api.sltwn.sbs/flowrun/wasm/ AND http://100.106.128.9:8088/wasm/
+            return new URL('..', location.href).href.replace(/\/$/, '');
+        }
+
+        function shareUrlFor(id, viewOnly) {
+            const base = shareBaseUrl();
+            return viewOnly ? `${base}/p/${encodeURIComponent(id)}?view=1` : `${base}/p/${encodeURIComponent(id)}`;
+        }
+
+        function syncUrlWithCloudId() {
+            try {
+                const u = new URL(location.href);
+                if (currentCloudId) u.searchParams.set('p', currentCloudId);
+                else u.searchParams.delete('p');
+                if (readOnlyMode) u.searchParams.set('view', '1');
+                else u.searchParams.delete('view');
+                history.replaceState(null, '', u.pathname + u.search);
+            } catch (_) {}
+        }
+
+        function applyReadOnlyState() {
+            if (readonlyBanner) {
+                readonlyBanner.classList.toggle('active', readOnlyMode);
+                const t = readonlyBanner.querySelector('.rb-title');
+                if (t) t.textContent = program.name;
+            }
+            if (el.palette) el.palette.classList.toggle('flowrun--hidden', readOnlyMode);
+            if (el.saveButton) el.saveButton.disabled = readOnlyMode;
+            if (el.addFunButton) el.addFunButton.disabled = readOnlyMode;
+            if (el.programNameInput) {
+                el.programNameInput.disabled = readOnlyMode || isRunning;
+                el.programNameInput.classList.toggle('flowrun--disabled', readOnlyMode || isRunning);
+            }
+            if (readOnlyMode) {
+                selectedStmtId = null;
+                clearStmt();
+            }
+            updateHistoryButtons();
+            markDirty(isDirty);
+        }
+
+        async function saveToServer(opts = {}) {
+            if (readOnlyMode && !opts.forceNew) {
+                toast('Mode lihat saja — klik Fork & Edit untuk menyimpan salinan Anda', '#ffd166');
+                return null;
+            }
+            const targetId = opts.forceNew ? null : currentCloudId;
+            const endpoint = targetId ? `../api/programs/${encodeURIComponent(targetId)}` : '../api/programs';
+            const method = targetId ? 'PUT' : 'POST';
+            try {
+                const res = await fetch(endpoint, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ program }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    toast('Gagal menyimpan: ' + (data.error || res.status), '#d32f2f');
+                    return null;
+                }
+                currentCloudId = data.id;
+                readOnlyMode = false;
+                applyReadOnlyState();
+                syncUrlWithCloudId();
+                markDirty(false);
+                if (!opts.silent) {
+                    toast(`Tersimpan di server! (#${data.id})`, '#258139');
+                }
+                return data;
+            } catch (e) {
+                toast('Gagal terhubung ke server: ' + e.message, '#d32f2f');
+                return null;
+            }
+        }
+
+        async function forkCurrentProgram() {
+            const copy = JSON.parse(JSON.stringify(program));
+            copy.id = uid();
+            if (!/\(Copy\)|\(Fork\)/i.test(copy.name)) {
+                copy.name = `${copy.name} (Fork)`;
+            }
+            program = copy;
+            currentCloudId = null;
+            readOnlyMode = false;
+            past = [];
+            future = [];
+            selectedStmtId = null;
+            persist();
+            applyReadOnlyState();
+            onProgramReplaced();
+            const saved = await saveToServer({ forceNew: true, silent: true });
+            if (saved) {
+                toast(`Berhasil Fork ke program baru (#${saved.id})`, '#258139');
+            } else {
+                toast('Berhasil Fork di editor lokal', '#258139');
+            }
+        }
+
+        async function loadCloudProgram(id, viewOnly) {
+            try {
+                const res = await fetch(`../api/programs/${encodeURIComponent(id)}`);
+                if (!res.ok) {
+                    toast(`Program #${id} tidak ditemukan`, '#ffd166');
+                    return false;
+                }
+                const data = await res.json();
+                if (!data || !data.program) {
+                    toast('Data program tidak valid', '#ffd166');
+                    return false;
+                }
+                readOnlyMode = !!viewOnly;
+                const ok = replaceProgramFromJson(JSON.stringify(data.program), {
+                    cloudId: data.id || id,
+                    clearHistory: true,
+                });
+                applyReadOnlyState();
+                return ok;
+            } catch (e) {
+                toast('Gagal memuat program dari server: ' + e.message, '#d32f2f');
+                return false;
+            }
+        }
+
+        async function openShareDialog() {
+            hideAllMenus();
+            if (!currentCloudId || (isDirty && !readOnlyMode)) {
+                const saved = await saveToServer({ silent: true });
+                if (!saved && !currentCloudId) return;
+            }
+            const id = currentCloudId;
+            const editUrl = shareUrlFor(id, false);
+            const viewUrl = shareUrlFor(id, true);
+            const embedCode = `<iframe src="${viewUrl}" width="100%" height="600" style="border:1px solid #dbe7ea;border-radius:8px;" allowfullscreen></iframe>`;
+            const shareText = `Cek flowchart "${program.name}" di FlowRun Rust: ${viewUrl}`;
+
+            const dlg = document.querySelector('dialog.flowrun-share-dialog');
+            dlg.innerHTML = `
+                <div class="fm-head">
+                    <h3><span class="material-icons">share</span> Bagikan Flowchart</h3>
+                    <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                </div>
+                <div class="fm-body">
+                    <div class="fm-field">
+                        <label>Link Bagikan (Lihat Saja · Direkomendasikan)</label>
+                        <div class="fm-copy-row">
+                            <input type="text" readonly class="sh-view-url">
+                            <button type="button" class="fm-btn primary sh-copy-view"><span class="material-icons">content_copy</span>Salin</button>
+                        </div>
+                    </div>
+                    <div class="fm-field">
+                        <label>Link Kolaborasi (Langsung Buka di Editor)</label>
+                        <div class="fm-copy-row">
+                            <input type="text" readonly class="sh-edit-url">
+                            <button type="button" class="fm-btn sh-copy-edit"><span class="material-icons">content_copy</span>Salin</button>
+                        </div>
+                    </div>
+                    <div class="fm-field">
+                        <label>Embed HTML (&lt;iframe&gt;)</label>
+                        <div class="fm-copy-row">
+                            <textarea rows="3" readonly class="sh-embed"></textarea>
+                            <button type="button" class="fm-btn sh-copy-embed"><span class="material-icons">code</span>Salin</button>
+                        </div>
+                    </div>
+                    <div class="fm-quick-share">
+                        <button type="button" class="fm-btn sh-fork"><span class="material-icons">call_split</span>Fork Baru</button>
+                        <a class="fm-btn sh-tg" target="_blank" rel="noopener" style="text-decoration:none;"><span class="material-icons">send</span>Telegram</a>
+                        <a class="fm-btn sh-wa" target="_blank" rel="noopener" style="text-decoration:none;"><span class="material-icons">chat</span>WhatsApp</a>
+                        <button type="button" class="fm-btn sh-open-view"><span class="material-icons">visibility</span>Pratinjau</button>
+                    </div>
+                </div>
+            `;
+            dlg.querySelector('.sh-view-url').value = viewUrl;
+            dlg.querySelector('.sh-edit-url').value = editUrl;
+            dlg.querySelector('.sh-embed').value = embedCode;
+            dlg.querySelector('.sh-tg').href = `https://t.me/share/url?url=${encodeURIComponent(viewUrl)}&text=${encodeURIComponent('Flowchart: ' + program.name)}`;
+            dlg.querySelector('.sh-wa').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+
+            dlg.querySelector('.fm-close').onclick = () => dlg.close();
+            dlg.querySelector('.sh-copy-view').onclick = () => copyToClipboard(viewUrl, 'Link lihat saja disalin!');
+            dlg.querySelector('.sh-copy-edit').onclick = () => copyToClipboard(editUrl, 'Link editor disalin!');
+            dlg.querySelector('.sh-copy-embed').onclick = () => copyToClipboard(embedCode, 'Kode embed <iframe> disalin!');
+            dlg.querySelector('.sh-fork').onclick = async () => { dlg.close(); await forkCurrentProgram(); };
+            dlg.querySelector('.sh-open-view').onclick = () => { window.open(viewUrl, '_blank', 'noopener'); };
+            dlg.showModal();
+        }
+
+        function fmtTimestamp(sec) {
+            if (!sec) return '';
+            const d = new Date(sec * 1000);
+            const p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+
+        async function openLibraryDialog(initialTab = 'saved') {
+            hideAllMenus();
+            const dlg = document.querySelector('dialog.flowrun-library-dialog');
+            dlg.innerHTML = `
+                <div class="fm-head">
+                    <h3><span class="material-icons">folder_open</span> Program Tersimpan &amp; Contoh</h3>
+                    <div class="fm-head-actions">
+                        <button type="button" class="fm-btn primary lib-new"><span class="material-icons">add</span>Program Baru</button>
+                        <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                    </div>
+                </div>
+                <div class="fm-body">
+                    <div class="fm-tabs">
+                        <div class="fm-tab-group">
+                            <button type="button" class="fm-tab" data-tab="saved">Tersimpan di Server</button>
+                            <button type="button" class="fm-tab" data-tab="examples">Contoh Siap Pakai</button>
+                        </div>
+                        <input type="search" class="fm-search" placeholder="Cari nama atau ID...">
+                    </div>
+                    <div class="fm-list"></div>
+                </div>
+            `;
+            let activeTab = initialTab;
+            let savedItems = [];
+            let exampleItems = cachedExamples || [];
+            const listEl = dlg.querySelector('.fm-list');
+            const searchEl = dlg.querySelector('.fm-search');
+
+            const renderList = () => {
+                dlg.querySelectorAll('.fm-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+                const q = searchEl.value.trim().toLowerCase();
+                listEl.innerHTML = '';
+
+                if (activeTab === 'saved') {
+                    const filtered = savedItems.filter(it =>
+                        !q || String(it.name || '').toLowerCase().includes(q) || String(it.id || '').toLowerCase().includes(q)
+                    );
+                    if (!filtered.length) {
+                        const empty = document.createElement('div');
+                        empty.className = 'fm-empty';
+                        empty.textContent = savedItems.length
+                            ? 'Tidak ada program tersimpan yang cocok dengan pencarian.'
+                            : 'Belum ada program tersimpan di server. Klik tombol Simpan (Ctrl+S) untuk menyimpan flowchart Anda.';
+                        listEl.append(empty);
+                        return;
+                    }
+                    for (const it of filtered) {
+                        const card = document.createElement('div');
+                        card.className = 'fm-card' + (it.id === currentCloudId ? ' is-current' : '');
+
+                        const info = document.createElement('div');
+                        info.className = 'fm-card-info';
+                        const titleRow = document.createElement('div');
+                        titleRow.className = 'fm-card-title';
+                        const nameSpan = document.createElement('span');
+                        nameSpan.textContent = it.name || 'Untitled';
+                        const idBadge = document.createElement('span');
+                        idBadge.className = 'fm-card-id';
+                        idBadge.textContent = '#' + it.id;
+                        titleRow.append(nameSpan, idBadge);
+                        if (it.id === currentCloudId) {
+                            const actBadge = document.createElement('span');
+                            actBadge.className = 'fm-card-active';
+                            actBadge.textContent = 'Aktif';
+                            titleRow.append(actBadge);
+                        }
+                        const meta = document.createElement('div');
+                        meta.className = 'fm-card-meta';
+                        meta.textContent = `${it.functionsCount || 1} fungsi · ${it.statementsCount || 0} blok · Diperbarui ${fmtTimestamp(it.updatedAt)}`;
+                        info.append(titleRow, meta);
+
+                        const acts = document.createElement('div');
+                        acts.className = 'fm-card-actions';
+
+                        const openBtn = document.createElement('button');
+                        openBtn.type = 'button';
+                        openBtn.className = 'fm-btn primary';
+                        openBtn.innerHTML = '<span class="material-icons">open_in_new</span>Buka';
+                        openBtn.onclick = async () => {
+                            dlg.close();
+                            await loadCloudProgram(it.id, false);
+                            toast(`Membuka "${it.name}" (#${it.id})`, '#258139');
+                        };
+
+                        const copyBtn = document.createElement('button');
+                        copyBtn.type = 'button';
+                        copyBtn.className = 'fm-btn';
+                        copyBtn.title = 'Salin link share';
+                        copyBtn.innerHTML = '<span class="material-icons">link</span>';
+                        copyBtn.onclick = () => copyToClipboard(shareUrlFor(it.id, true), `Link #${it.id} disalin!`);
+
+                        const delBtn = document.createElement('button');
+                        delBtn.type = 'button';
+                        delBtn.className = 'fm-btn danger';
+                        delBtn.title = 'Hapus dari server';
+                        delBtn.innerHTML = '<span class="material-icons">delete_outline</span>';
+                        delBtn.onclick = async () => {
+                            if (!confirm(`Hapus program "${it.name}" (#${it.id}) dari server?`)) return;
+                            const r = await fetch(`../api/programs/${encodeURIComponent(it.id)}`, { method: 'DELETE' });
+                            if (r.ok) {
+                                savedItems = savedItems.filter(x => x.id !== it.id);
+                                if (currentCloudId === it.id) {
+                                    currentCloudId = null;
+                                    syncUrlWithCloudId();
+                                    markDirty(true);
+                                }
+                                renderList();
+                                toast(`Program #${it.id} dihapus`, '#258139');
+                            } else {
+                                toast('Gagal menghapus program', '#d32f2f');
+                            }
+                        };
+
+                        acts.append(openBtn, copyBtn, delBtn);
+                        card.append(info, acts);
+                        listEl.append(card);
+                    }
+                } else {
+                    const filtered = exampleItems.filter(ex =>
+                        !q || String(ex.title || '').toLowerCase().includes(q) || String(ex.description || '').toLowerCase().includes(q)
+                    );
+                    if (!filtered.length) {
+                        const empty = document.createElement('div');
+                        empty.className = 'fm-empty';
+                        empty.textContent = 'Contoh tidak ditemukan.';
+                        listEl.append(empty);
+                        return;
+                    }
+                    for (const ex of filtered) {
+                        const card = document.createElement('div');
+                        card.className = 'fm-card';
+                        const info = document.createElement('div');
+                        info.className = 'fm-card-info';
+                        const titleRow = document.createElement('div');
+                        titleRow.className = 'fm-card-title';
+                        titleRow.textContent = ex.title;
+                        const meta = document.createElement('div');
+                        meta.className = 'fm-card-meta';
+                        meta.textContent = ex.description;
+                        info.append(titleRow, meta);
+
+                        const acts = document.createElement('div');
+                        acts.className = 'fm-card-actions';
+                        const useBtn = document.createElement('button');
+                        useBtn.type = 'button';
+                        useBtn.className = 'fm-btn primary';
+                        useBtn.innerHTML = '<span class="material-icons">play_circle_outline</span>Muat Contoh';
+                        useBtn.onclick = () => {
+                            dlg.close();
+                            readOnlyMode = false;
+                            replaceProgramFromJson(JSON.stringify(ex.program), { cloudId: null });
+                            applyReadOnlyState();
+                            toast(`Contoh "${ex.title}" dimuat`, '#258139');
+                        };
+                        acts.append(useBtn);
+                        card.append(info, acts);
+                        listEl.append(card);
+                    }
+                }
+            };
+
+            dlg.querySelector('.fm-close').onclick = () => dlg.close();
+            dlg.querySelector('.lib-new').onclick = () => {
+                dlg.close();
+                readOnlyMode = false;
+                replaceProgramFromJson(JSON.stringify(defaultProgram()), { cloudId: null });
+                applyReadOnlyState();
+                toast('Program baru dibuat', '#258139');
+            };
+            dlg.querySelectorAll('.fm-tab').forEach(b => {
+                b.onclick = () => { activeTab = b.dataset.tab; renderList(); };
+            });
+            searchEl.oninput = renderList;
+
+            listEl.innerHTML = '<div class="fm-empty">Memuat daftar program...</div>';
+            dlg.showModal();
+
+            try {
+                const [savedRes, exRes] = await Promise.all([
+                    fetch('../api/programs').then(r => r.ok ? r.json() : { programs: [] }),
+                    cachedExamples ? Promise.resolve({ examples: cachedExamples }) : fetch('../api/examples').then(r => r.ok ? r.json() : { examples: [] }),
+                ]);
+                savedItems = savedRes.programs || [];
+                exampleItems = exRes.examples || [];
+                cachedExamples = exampleItems;
+                const savedTabBtn = dlg.querySelector('.fm-tab[data-tab="saved"]');
+                if (savedTabBtn) savedTabBtn.textContent = `Tersimpan (${savedItems.length})`;
+                const exTabBtn = dlg.querySelector('.fm-tab[data-tab="examples"]');
+                if (exTabBtn) exTabBtn.textContent = `Contoh (${exampleItems.length})`;
+                renderList();
+            } catch (e) {
+                listEl.innerHTML = `<div class="fm-empty">Gagal memuat data server: ${e.message}</div>`;
+            }
+        }
+
+        function openExportMenu(anchorEl) {
+            if (!exportMenu) return;
+            const wasActive = exportMenu.classList.contains('active');
+            hideAllMenus();
+            if (wasActive) return;
+            const target = anchorEl || el.downloadButton;
+            const r = target.getBoundingClientRect();
+            exportMenu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 224)) + 'px';
+            exportMenu.style.top = (r.bottom + 6) + 'px';
+            exportMenu.classList.add('active');
         }
 
         /* ================= boot & wiring (mirrors FlowRunEditor.scala) ================= */
@@ -3040,11 +4042,11 @@
                 undoButton: q('.flowrun-btn-undo'),
                 redoButton: q('.flowrun-btn-redo'),
                 flowrunDrawIoBtns: q('.flowrun-draw-io-btns'),
+                libraryButton: q('.flowrun-btn-library'),
+                saveButton: q('.flowrun-btn-save'),
+                shareButton: q('.flowrun-btn-share'),
                 downloadButton: q('.flowrun-btn-download'),
                 loadButton: q('.flowrun-btn-load'),
-                copySourceButton: q('.flowrun-btn-copy-source'),
-                pasteSourceButton: q('.flowrun-btn-paste-source'),
-                copyDotButton: q('.flowrun-btn-copy-dot'),
                 copyGencodeButton: q('.flowrun-btn-copy-gencode'),
                 addFunButton: q('.flowrun-btn-fun-add'),
                 showFunctionsCheckbox: q('.flowrun-cb-show-functions'),
@@ -3108,9 +4110,41 @@
             const middleRow = document.createElement('div');
             middleRow.className = 'flowrun-middle-row';
             middleRow.append(docks.left, splitters.left, el.diagram, splitters.right, docks.right);
+
+            // Read-Only shared view banner (shown when opened with ?view=1 or /p/<id>/view)
+            readonlyBanner = document.createElement('div');
+            readonlyBanner.className = 'flowrun-readonly-banner';
+            readonlyBanner.innerHTML = `
+                <div class="rb-left">
+                    <span class="material-icons" style="font-size:18px">visibility</span>
+                    <span>Mode Lihat Saja · <span class="rb-title"></span></span>
+                </div>
+                <div class="rb-actions">
+                    <button type="button" class="rb-primary rb-fork"><span class="material-icons" style="font-size:15px">call_split</span>Fork &amp; Edit</button>
+                    <button type="button" class="rb-share"><span class="material-icons" style="font-size:15px">share</span>Bagikan</button>
+                    <button type="button" class="rb-export"><span class="material-icons" style="font-size:15px">file_download</span>Export</button>
+                </div>
+            `;
+
             mountElem.innerText = '';
-            mountElem.append(docks.top, splitters.top, middleRow, splitters.bottom, docks.bottom);
+            mountElem.append(readonlyBanner, docks.top, splitters.top, middleRow, splitters.bottom, docks.bottom);
             dockDom = { docks, splitters, middleRow };
+
+            // Build floating Export dropdown menu
+            exportMenu = document.createElement('div');
+            exportMenu.className = 'flowrun-export-menu';
+            exportMenu.innerHTML = `
+                <button type="button" data-act="png"><span class="material-icons">image</span>Export Gambar PNG (HD)</button>
+                <button type="button" data-act="svg"><span class="material-icons">crop_original</span>Export Vektor SVG</button>
+                <button type="button" data-act="flowrun"><span class="material-icons">description</span>Download .flowrun (JSON)</button>
+                <button type="button" data-act="dot"><span class="material-icons">account_tree</span>Download .dot (Graphviz)</button>
+                <button type="button" data-act="code"><span class="material-icons">code</span>Download Kode Sumber</button>
+                <div class="em-sep"></div>
+                <button type="button" data-act="copy-json"><span class="material-icons">content_copy</span>Salin Source JSON</button>
+                <button type="button" data-act="paste-json"><span class="material-icons">content_paste</span>Tempel Source JSON</button>
+                <button type="button" data-act="copy-dot"><span class="material-icons">content_copy</span>Salin DOT</button>
+            `;
+            document.body.appendChild(exportMenu);
 
             // Build floating Toolbar Layout Popover
             layoutPopover = document.createElement('div');
@@ -3302,7 +4336,7 @@
                     return;
                 }
                 hideAllMenus();
-                if (isRunning) return;
+                if (isRunning || readOnlyMode) return;
                 const [kind, elem] = getNearestSvgNode(event);
                 if (kind === 'NODE') {
                     const nodeId = elem.id.split('#')[0];
@@ -3324,7 +4358,7 @@
 
             el.drawArea.addEventListener('contextmenu', event => {
                 event.preventDefault();
-                if (isRunning) return;
+                if (isRunning || readOnlyMode) return;
                 const [kind, elem] = getNearestSvgNode(event);
                 if (kind === 'NODE') {
                     const parts = elem.id.split('#');
@@ -3341,6 +4375,8 @@
                     !e.target.closest('.flowrun-context-menu') &&
                     !e.target.closest('.flowrun-layout-popover') &&
                     !e.target.closest('.flowrun-btn-layout') &&
+                    !e.target.closest('.flowrun-export-menu') &&
+                    !e.target.closest('.flowrun-btn-download') &&
                     !e.target.closest('.edge')
                 ) {
                     hideAllMenus();
@@ -3463,17 +4499,39 @@
                 finishCleanup();
             };
 
-            // IO buttons
-            el.downloadButton.onclick = () => {
-                const blob = new Blob([JSON.stringify(program, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${program.name}.flowrun`;
-                document.body.appendChild(a);
-                a.click();
-                setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 0);
+            // IO, Save, Share, Export & Library buttons
+            el.libraryButton.onclick = () => openLibraryDialog('saved');
+            el.saveButton.onclick = () => saveToServer();
+            el.shareButton.onclick = () => openShareDialog();
+            el.downloadButton.onclick = e => {
+                e.stopPropagation();
+                openExportMenu();
             };
+            exportMenu.addEventListener('click', async e => {
+                const btn = e.target.closest('button[data-act]');
+                if (!btn) return;
+                const act = btn.dataset.act;
+                hideAllMenus();
+                if (act === 'png') exportPngFile();
+                else if (act === 'svg') exportSvgFile();
+                else if (act === 'flowrun') exportFlowrunFile();
+                else if (act === 'dot') exportDotFile();
+                else if (act === 'code') exportCodeFile();
+                else if (act === 'copy-json') copyToClipboard(JSON.stringify(program, null, 2), 'Source JSON disalin ke clipboard.');
+                else if (act === 'copy-dot') copyToClipboard(currentDOT(), 'DOT disalin ke clipboard.');
+                else if (act === 'paste-json') {
+                    if (isRunning) return;
+                    readOnlyMode = false;
+                    applyReadOnlyState();
+                    if (navigator.clipboard && navigator.clipboard.readText) {
+                        try {
+                            const txt = await navigator.clipboard.readText();
+                            if (txt && txt.trim()) { replaceProgramFromJson(txt); return; }
+                        } catch (_) {}
+                    }
+                    showClipFallback('Tempel Source JSON FlowRun', '', txt => replaceProgramFromJson(txt));
+                }
+            });
             el.loadButton.onclick = () => {
                 const inp = document.createElement('input');
                 inp.type = 'file';
@@ -3481,23 +4539,33 @@
                 inp.onchange = () => {
                     const f = inp.files && inp.files[0];
                     if (!f) return;
-                    f.text().then(txt => { if (!isRunning) replaceProgramFromJson(txt); });
+                    f.text().then(txt => {
+                        if (!isRunning) {
+                            readOnlyMode = false;
+                            replaceProgramFromJson(txt, { cloudId: null });
+                            applyReadOnlyState();
+                        }
+                    });
                 };
                 inp.click();
             };
-            el.copySourceButton.onclick = () => copyToClipboard(JSON.stringify(program, null, 2), 'Copied program source to clipboard.');
-            el.pasteSourceButton.onclick = async () => {
-                if (isRunning) return;
-                if (navigator.clipboard && navigator.clipboard.readText) {
-                    try {
-                        const txt = await navigator.clipboard.readText();
-                        if (txt && txt.trim()) { replaceProgramFromJson(txt); return; }
-                    } catch (_) {}
-                }
-                showClipFallback('Paste FlowRun JSON source', '', txt => replaceProgramFromJson(txt));
+            el.copyGencodeButton.onclick = () => copyToClipboard(lastCodeText, 'Kode sumber disalin ke clipboard.');
+
+            // Read-Only banner quick actions
+            readonlyBanner.querySelector('.rb-fork').onclick = () => forkCurrentProgram();
+            readonlyBanner.querySelector('.rb-share').onclick = () => openShareDialog();
+            readonlyBanner.querySelector('.rb-export').onclick = e => {
+                e.stopPropagation();
+                openExportMenu(e.currentTarget);
             };
-            el.copyDotButton.onclick = () => copyToClipboard(currentDOT(), 'Copied DOT to clipboard.');
-            el.copyGencodeButton.onclick = () => copyToClipboard(lastCodeText, 'Copied generated code to clipboard.');
+
+            // Global Ctrl+S / Cmd+S to Save to Server
+            window.addEventListener('keydown', e => {
+                if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+                    e.preventDefault();
+                    saveToServer();
+                }
+            });
 
             // Config dialog + live checkbox updates (exact FlowRunEditor.scala)
             el.showConfigButton.onclick = () => {
@@ -3566,11 +4634,23 @@
             el.programNameInput.value = program.name;
             el.programNameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
             syncConfigControls();
-            loadFunctions();
-            loadCurrentFunction();
-            renderCode();
-            updateHistoryButtons();
-            updateBreakpointMarkers();
+
+            // Check shared URL params (?p=<id>&view=1)
+            const params = new URLSearchParams(location.search);
+            const sharedId = params.get('p');
+            const viewOnly = params.get('view') === '1' || params.get('readonly') === '1';
+            let loadedFromCloud = false;
+            if (sharedId) {
+                loadedFromCloud = await loadCloudProgram(sharedId, viewOnly);
+            }
+            if (!loadedFromCloud) {
+                applyReadOnlyState();
+                loadFunctions();
+                loadCurrentFunction();
+                renderCode();
+                updateHistoryButtons();
+                updateBreakpointMarkers();
+            }
             window.__boot = 'ok';
         }
 
