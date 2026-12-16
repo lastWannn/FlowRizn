@@ -3298,8 +3298,176 @@
             font-size: 12.5px !important;
             line-height: 1.48 !important;
         }
-        .flowrun-instance.flowrun-compact-tabs .flowrun-gen-code-btns {
+        .flowrun-instance .flowrun-gen-code-btns {
             right: 1.05rem;
+        }
+        /* ================= Modern Slate + Cobalt Top Toolbar (Replaces Legacy Green Icons) ================= */
+        .flowrun-instance .flowrun-draw-io-btns,
+        .flowrun-instance .flowrun-diagram-info,
+        .flowrun-instance .flowrun-draw-exec-btns {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+        .flowrun-instance .flowrun-diagram-info {
+            gap: 4px;
+        }
+        .flowrun-instance .flowrun-program-name {
+            height: 28px;
+            box-sizing: border-box;
+            padding: 0 10px !important;
+            border: 1px solid #d1e2ec !important;
+            border-radius: 7px !important;
+            background: #f8fbfd !important;
+            color: #0f293a !important;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            outline: none;
+            transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+        }
+        .flowrun-instance .flowrun-program-name:hover:not(:disabled) {
+            border-color: #9ec4d8 !important;
+            background: #ffffff !important;
+        }
+        .flowrun-instance .flowrun-program-name:focus {
+            border-color: var(--flowrun-blue) !important;
+            background: #ffffff !important;
+            box-shadow: 0 0 0 2.5px rgba(1, 86, 146, 0.14);
+        }
+        .flowrun-instance .flowrun-draw-io-btns > button,
+        .flowrun-instance .flowrun-diagram-info > button:not(.flowrun-lint-pill),
+        .flowrun-instance .flowrun-draw-exec-btns > button:not(.flowrun-btn-auth) {
+            width: 29px !important;
+            height: 28px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border-radius: 7px !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            color: #475569 !important;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease, transform 90ms ease;
+        }
+        .flowrun-instance .flowrun-draw-io-btns > button svg,
+        .flowrun-instance .flowrun-diagram-info > button:not(.flowrun-lint-pill) svg,
+        .flowrun-instance .flowrun-draw-exec-btns > button:not(.flowrun-btn-auth) svg {
+            width: 17px;
+            height: 17px;
+            display: block;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 1.9;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .flowrun-instance .flowrun-draw-io-btns > button:hover:not(:disabled):not(.flowrun--disabled),
+        .flowrun-instance .flowrun-diagram-info > button:not(.flowrun-lint-pill):hover:not(:disabled):not(.flowrun--disabled),
+        .flowrun-instance .flowrun-draw-exec-btns > button:not(.flowrun-btn-auth):not(.flowrun-btn-run):not(.flowrun-btn-run-step):not(.flowrun-btn-stop):hover:not(:disabled):not(.flowrun--disabled) {
+            background: #e9f4fb !important;
+            border-color: #cde3f0 !important;
+            color: #015692 !important;
+        }
+        .flowrun-instance .flowrun-draw-io-btns > button:active:not(:disabled),
+        .flowrun-instance .flowrun-diagram-info > button:active:not(:disabled),
+        .flowrun-instance .flowrun-draw-exec-btns > button:not(.flowrun-btn-auth):active:not(:disabled) {
+            transform: scale(0.93);
+        }
+        .flowrun-instance .flowrun-draw-io-btns > button:disabled,
+        .flowrun-instance .flowrun-draw-exec-btns > button:disabled,
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun--disabled {
+            opacity: 0.36 !important;
+            cursor: default !important;
+            pointer-events: none;
+        }
+        .flowrun-instance .flowrun-btn-save.is-dirty {
+            color: #0284c7 !important;
+        }
+        .flowrun-tb-sep {
+            width: 1px;
+            height: 18px;
+            background: #d8e6ee;
+            margin: 0 3px;
+            flex-shrink: 0;
+        }
+        /* Primary Cobalt Run button */
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run {
+            width: 31px !important;
+            background: #015692 !important;
+            border-color: #015692 !important;
+            color: #ffffff !important;
+            box-shadow: 0 1px 3px rgba(1, 86, 146, 0.28);
+        }
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run svg {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            margin-left: 1px;
+        }
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run:hover:not(:disabled):not(.flowrun--disabled) {
+            background: #014373 !important;
+            border-color: #014373 !important;
+            color: #ffffff !important;
+        }
+        /* Step Debug button (soft sky-blue accent) */
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run-step {
+            background: #edf6fc !important;
+            border-color: #c5dff0 !important;
+            color: #0284c7 !important;
+        }
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run-step:hover:not(:disabled):not(.flowrun--disabled) {
+            background: #d9eefb !important;
+            border-color: #8cc4e4 !important;
+            color: #0369a1 !important;
+        }
+        /* Breakpoint button (crimson when active) */
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-breakpoint[aria-pressed="true"] {
+            background: #fee2e2 !important;
+            border-color: #fca5a5 !important;
+            color: #dc2626 !important;
+        }
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-breakpoint[aria-pressed="true"] svg circle {
+            fill: #dc2626;
+        }
+        /* Stop button (crimson when running) */
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-stop:not(.flowrun--disabled):not(:disabled) {
+            background: #fef2f2 !important;
+            border-color: #fecaca !important;
+            color: #dc2626 !important;
+        }
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-stop:not(.flowrun--disabled):not(:disabled) svg rect {
+            fill: currentColor;
+        }
+        .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-stop:not(.flowrun--disabled):not(:disabled):hover {
+            background: #fee2e2 !important;
+            border-color: #f87171 !important;
+        }
+        /* Clean modern accent on Output runtime bar & misc legacy green buttons */
+        .flowrun-output-runtime {
+            border-left-color: #0284c7 !important;
+        }
+        .flowrun-btn-config-close {
+            color: #475569 !important;
+        }
+        .flowrun-btn-config-close:hover {
+            color: #015692 !important;
+        }
+        .flowrun-btn-enter {
+            color: #015692 !important;
+            border: 1px solid #c5dbe6 !important;
+            border-radius: 6px;
+            background: #f0f8fc !important;
+            padding: 3px 9px !important;
+            font-weight: 600;
+        }
+        .flowrun-btn-enter:hover {
+            background: #dfeff9 !important;
         }
         .flowrun-mobile-tab span:not(.material-icons) {
             white-space: nowrap;
@@ -3352,28 +3520,29 @@
 
         <div class="flowrun-diagram flowrun--panel">
             <div class="flowrun-draw-io-btns">
-                <button class="flowrun-btn-library" title="Proyek &amp; Template"> <span class="material-icons">folder_open</span> </button>
-                <button class="flowrun-btn-save" title="Simpan (Ctrl+S)"> <span class="material-icons">save</span> </button>
-                <button class="flowrun-btn-share" title="Bagikan &amp; Ekspor"> <span class="material-icons">share</span> </button>
-                <button class="flowrun-btn-download" title="Unduh .flowrun"> <span class="material-icons">file_download</span> </button>
-                <button class="flowrun-btn-load" title="Impor file .flowrun"> <span class="material-icons">file_upload</span> </button>
+                <button type="button" class="flowrun-btn-library" title="Proyek &amp; Template"><svg viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></button>
+                <button type="button" class="flowrun-btn-save" title="Simpan (Ctrl+S)"><svg viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg></button>
+                <button type="button" class="flowrun-btn-share" title="Bagikan &amp; Ekspor"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+                <button type="button" class="flowrun-btn-download" title="Unduh .flowrun"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+                <button type="button" class="flowrun-btn-load" title="Impor file .flowrun"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></button>
             </div>
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
                 <button type="button" class="flowrun-lint-pill flowrun--hidden" title="Lihat daftar peringatan / kesalahan program"><span class="material-icons">error_outline</span><span class="flowrun-lint-pill-txt">0</span></button>
-                <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;stack&gt;, &lt;queue&gt;, &lt;map&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
-                <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
-                <button class="flowrun-btn-config" title="Pengaturan"><span class="material-icons">settings</span></button>
-                <button class="flowrun-btn-zoom-reset" title="Reset zoom"><span class="material-icons">zoom_out_map</span></button>
+                <button type="button" class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;stack&gt;, &lt;queue&gt;, &lt;map&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><svg viewBox="0 0 24 24"><path d="M18 7V4H6l6 8-6 8h12v-3"/></svg></button>
+                <button type="button" class="flowrun-btn-layout" title="Tata letak panel"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/><path d="M15 12h6"/></svg></button>
+                <button type="button" class="flowrun-btn-config" title="Pengaturan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+                <button type="button" class="flowrun-btn-zoom-reset" title="Reset zoom"><svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
             </div>
             <div class="flowrun-draw-exec-btns">
-                <button class="flowrun-btn-undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan"> <span class="material-icons">undo</span> </button>
-                <button class="flowrun-btn-redo" title="Ulangi (Ctrl+Shift+Z)" aria-label="Ulangi"> <span class="material-icons">redo</span> </button>
-                <button class="flowrun-btn-run" title="Jalankan (F5)"> <span class="material-icons">play_arrow</span> </button>
-                <button class="flowrun-btn-run-step" title="Jalankan per langkah (F10)"> <span class="material-icons">skip_next</span> </button>
-                <button class="flowrun-btn-breakpoint" title="Pasang atau hapus breakpoint" aria-label="Breakpoint"> <span class="material-icons">fiber_manual_record</span> </button>
-                <button class="flowrun-btn-stop flowrun--disabled" title="Hentikan (Esc)"> <span class="material-icons">stop</span> </button>
+                <button type="button" class="flowrun-btn-undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+                <button type="button" class="flowrun-btn-redo" title="Ulangi (Ctrl+Shift+Z)" aria-label="Ulangi"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg></button>
+                <span class="flowrun-tb-sep"></span>
+                <button type="button" class="flowrun-btn-run" title="Jalankan (F5)"><svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></button>
+                <button type="button" class="flowrun-btn-run-step" title="Jalankan per langkah (F10)"><svg viewBox="0 0 24 24"><line x1="6" y1="5" x2="6" y2="19"/><polygon points="10 5 20 12 10 19 10 5"/></svg></button>
+                <button type="button" class="flowrun-btn-breakpoint" title="Pasang atau hapus breakpoint" aria-label="Breakpoint"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="9" stroke-opacity="0.35"/></svg></button>
+                <button type="button" class="flowrun-btn-stop flowrun--disabled" title="Hentikan (Esc)"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
                 <span class="flowrun-auth-sep"></span>
                 <button type="button" class="flowrun-btn-auth" title="Masuk dengan Google"> </button>
             </div>
