@@ -951,7 +951,7 @@
             normalise,
             languages,
             check_expr,
-        } from './flowrun_wasm.js?v=20261216i';
+        } from './flowrun_wasm.js?v=20261216j';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -2365,7 +2365,7 @@
             {
                 type: 'Call',
                 label: 'Call',
-                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#4f46e5" stroke="#312e81" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#c7d2fe" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#c7d2fe" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#c2410c" stroke="#7c2d12" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#fed7aa" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#fed7aa" stroke-width="1.2"/></svg>',
                 svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/></svg>',
             },
             {
@@ -3547,7 +3547,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./flowrun_wasm_bg.wasm?v=20261216i');
+                await initWasm('./flowrun_wasm_bg.wasm?v=20261216j');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;
