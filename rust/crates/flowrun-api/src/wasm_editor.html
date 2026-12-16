@@ -3099,6 +3099,19 @@
             font-size: 12.5px !important;
             line-height: 1.48 !important;
         }
+        .flowrun-instance.flowrun-compact-tabs .flowrun-gen-code-btns {
+            right: 1.05rem;
+        }
+        .flowrun-mobile-tab span:not(.material-icons) {
+            white-space: nowrap;
+            font-size: 10.5px;
+        }
+        @media screen and (max-width: 900px) {
+            .toastify.toastify-bottom {
+                margin-bottom: 60px !important;
+                max-width: calc(100vw - 24px) !important;
+            }
+        }
     </style>
 </head>
 
@@ -8397,7 +8410,7 @@
             mobileTabsBar.setAttribute('aria-label', 'Navigasi Panel');
             for (const [tabKey, iconName, labelText] of [
                 ['diagram', 'account_tree', 'Diagram'],
-                ['functions', 'data_object', 'Fungsi & Struct'],
+                ['functions', 'data_object', 'Fungsi'],
                 ['output', 'terminal', 'Output'],
                 ['code', 'code', 'Kode'],
             ]) {
