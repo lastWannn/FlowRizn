@@ -52,8 +52,25 @@ impl Color {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SymbolStyle {
+    /// Original FlowRun shapes (`invtrapezium`/`trapezium` IO, `parallelogram` comment, `box` declare/call).
+    Classic,
+    /// ISO 5807 / ANSI standard flowchart symbols:
+    /// - Begin/End: `ellipse` (Terminator)
+    /// - Declare: `hexagon` (Preparation)
+    /// - Assign: `box` (Process)
+    /// - Input / Output: `parallelogram` (Data I/O with explicit `Input` / `Output` prefix & distinct colors)
+    /// - If / While / DoWhile: `diamond` (Decision)
+    /// - ForLoop: `hexagon` (Loop Preparation)
+    /// - Call: Predefined Process rectangle with vertical left/right bars (`| fun() |`)
+    /// - Comment: folded-corner dashed `note` (Annotation)
+    Iso5807,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FlowRunTheme {
+    pub symbol_style: SymbolStyle,
     pub font_name: String,
     pub node_penwidth: String,
     pub node_fontcolor: String,
@@ -64,6 +81,7 @@ pub struct FlowRunTheme {
     pub declare_node: Color,
     pub assign_node: Color,
     pub io_node: Color,
+    pub output_node: Color,
     pub loop_node: Color,
     pub call_node: Color,
     pub comment_node: Color,
@@ -76,6 +94,7 @@ impl FlowRunTheme {
     /// 2pt `#0A1931` edges).
     pub fn classic() -> Self {
         FlowRunTheme {
+            symbol_style: SymbolStyle::Classic,
             font_name: "Courier Prime".to_string(),
             node_penwidth: "0.5".to_string(),
             node_fontcolor: "white".to_string(),
@@ -86,9 +105,32 @@ impl FlowRunTheme {
             declare_node: Color::new("#015692", "#002a3a", "white"),
             assign_node: Color::new("#002a3a", "#001117", "white"),
             io_node: Color::new("#015692", "#002a3a", "white"),
+            output_node: Color::new("#015692", "#002a3a", "white"),
             loop_node: Color::new("#ffd166", "#8f6400", "black"),
             call_node: Color::new("#015692", "#002a3a", "white"),
             comment_node: Color::new("#C0C0C0", "#A9A9A9", "white"),
+        }
+    }
+
+    /// Standard ISO 5807 / ANSI flowchart shapes with clear color separation
+    /// between Input, Output, Declare, Assign, Call, Loops, and Comments.
+    pub fn iso5807() -> Self {
+        FlowRunTheme {
+            symbol_style: SymbolStyle::Iso5807,
+            font_name: "Courier Prime".to_string(),
+            node_penwidth: "0.9".to_string(),
+            node_fontcolor: "white".to_string(),
+            edge_penwidth: "1.8".to_string(),
+            edge_color: "#0A1931".to_string(),
+            arrow_size: "0.8".to_string(),
+            start_end_node: Color::new("#8de4ff", "#00799e", "#982b13"),
+            declare_node: Color::new("#015692", "#002a3a", "white"),
+            assign_node: Color::new("#002a3a", "#001117", "white"),
+            io_node: Color::new("#0277bd", "#01436d", "white"),
+            output_node: Color::new("#0f766e", "#094a45", "white"),
+            loop_node: Color::new("#ffd166", "#8f6400", "black"),
+            call_node: Color::new("#4338ca", "#1e1b4b", "white"),
+            comment_node: Color::new("#f1f5f9", "#64748b", "#334155"),
         }
     }
 }
@@ -96,6 +138,7 @@ impl FlowRunTheme {
 impl Default for FlowRunTheme {
     fn default() -> Self {
         FlowRunTheme {
+            symbol_style: SymbolStyle::Classic,
             font_name: "Courier New".to_string(),
             node_penwidth: "1.2".to_string(),
             node_fontcolor: "#1E293B".to_string(),
@@ -106,6 +149,7 @@ impl Default for FlowRunTheme {
             declare_node: Color::blue(),
             assign_node: Color::dark_blue(),
             io_node: Color::blue(),
+            output_node: Color::blue(),
             loop_node: Color::yellow(),
             call_node: Color::blue(),
             comment_node: Color::grey(),

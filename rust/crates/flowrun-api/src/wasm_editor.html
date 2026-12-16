@@ -916,6 +916,13 @@
                     <input class="flowrun-cb-echo-entered-value" type="checkbox">
                     Echo entered value
                 </label>
+                <label style="margin-top:0.4rem;padding-top:0.4rem;border-top:1px solid #dbe7ea;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                    <span>Gaya Simbol</span>
+                    <select class="flowrun-sel-symbol-style" style="padding:2px 6px;border:1px solid #9ec5d1;border-radius:4px;font-size:12px;">
+                        <option value="iso">Standar ISO 5807</option>
+                        <option value="classic">FlowRun Classic</option>
+                    </select>
+                </label>
             </div>
         </dialog>
     </template>
@@ -938,12 +945,13 @@
             WasmRunner,
             WasmDebugger,
             render_dot,
+            render_dot_with_style,
             generate_code,
             generate_code_with_lines,
             normalise,
             languages,
             check_expr,
-        } from './flowrun_wasm.js?v=20261216b';
+        } from './flowrun_wasm.js?v=20261216d';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -1232,6 +1240,7 @@
             return {
                 showOutput: true,
                 paletteCollapsed: false,
+                symbolStyle: 'iso',
                 docks: { functions: 'left', output: 'right', code: 'right' },
                 sizes: { left: 16, right: 32, top: 26, bottom: 26 },
                 weights: { functions: 1, output: 1, code: 1 },
@@ -1251,6 +1260,7 @@
                 if (p && p.docks && p.sizes) {
                     if (typeof p.showOutput === 'boolean') def.showOutput = p.showOutput;
                     if (typeof p.paletteCollapsed === 'boolean') def.paletteCollapsed = p.paletteCollapsed;
+                    if (p.symbolStyle === 'iso' || p.symbolStyle === 'classic') def.symbolStyle = p.symbolStyle;
                     for (const k of ['functions', 'output', 'code']) {
                         if (DOCK_SIDES.includes(p.docks[k])) def.docks[k] = p.docks[k];
                     }
@@ -1698,7 +1708,7 @@
         }
 
         function currentDOT() {
-            return render_dot(JSON.stringify(program), viewFun);
+            return render_dot_with_style(JSON.stringify(program), viewFun, dockState.symbolStyle || 'iso');
         }
 
         function loadCurrentFunction() {
@@ -2307,56 +2317,82 @@
             {
                 type: 'Declare',
                 label: 'Declare',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="8" x2="19" y2="8" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 19,2 23,8 19,14 5,14 1,8" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="8" x2="19" y2="8" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>',
             },
             {
                 type: 'Assign',
                 label: 'Assign',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#002a3a" stroke="#001117" stroke-width="1.2"/><line x1="6" y1="6.3" x2="18" y2="6.3" stroke="#fff" stroke-width="1.3"/><line x1="6" y1="9.7" x2="18" y2="9.7" stroke="#fff" stroke-width="1.3"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.2" fill="#002a3a" stroke="#001117" stroke-width="1.2"/><line x1="6" y1="6.3" x2="18" y2="6.3" stroke="#fff" stroke-width="1.3"/><line x1="6" y1="9.7" x2="18" y2="9.7" stroke="#fff" stroke-width="1.3"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#002a3a" stroke="#001117" stroke-width="1.2"/><line x1="6" y1="6.3" x2="18" y2="6.3" stroke="#fff" stroke-width="1.3"/><line x1="6" y1="9.7" x2="18" y2="9.7" stroke="#fff" stroke-width="1.3"/></svg>',
             },
             {
                 type: 'Input',
                 label: 'Input',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="1.5,2 22.5,2 19,14 5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5.5,2 22.5,2 18.5,14 1.5,14" fill="#0277bd" stroke="#01436d" stroke-width="1.2"/><path d="M6.5 8 H14.5 M12 5.5 L15 8 L12 10.5" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="1.5,2 22.5,2 19,14 5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
             },
             {
                 type: 'Output',
                 label: 'Output',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 19,2 22.5,14 1.5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5.5,2 22.5,2 18.5,14 1.5,14" fill="#0f766e" stroke="#094a45" stroke-width="1.2"/><path d="M9.5 8 H17.5 M15 5.5 L18 8 L15 10.5" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 19,2 22.5,14 1.5,14" fill="#015692" stroke="#002a3a" stroke-width="1.2"/></svg>',
             },
             {
                 type: 'If',
                 label: 'If',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/></svg>',
             },
             {
                 type: 'While',
                 label: 'While',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><circle cx="12" cy="8" r="2.2" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><circle cx="12" cy="8" r="2.2" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><circle cx="12" cy="8" r="2.2" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
             },
             {
                 type: 'DoWhile',
                 label: 'Do While',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><path d="M9.5 8.5 A2.5 2.5 0 1 1 12 10.5" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><path d="M9.5 8.5 A2.5 2.5 0 1 1 12 10.5" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><path d="M9.5 8.5 A2.5 2.5 0 1 1 12 10.5" fill="none" stroke="#16323f" stroke-width="1.2"/></svg>',
             },
             {
                 type: 'ForLoop',
                 label: 'For Loop',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><line x1="8.5" y1="8" x2="15.5" y2="8" stroke="#16323f" stroke-width="1.3"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 19,2 23,8 19,14 5,14 1,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><line x1="8.5" y1="8" x2="15.5" y2="8" stroke="#16323f" stroke-width="1.3"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="12,1.2 22.5,8 12,14.8 1.5,8" fill="#ffd166" stroke="#8f6400" stroke-width="1.2"/><line x1="8.5" y1="8" x2="15.5" y2="8" stroke="#16323f" stroke-width="1.3"/></svg>',
             },
             {
                 type: 'Call',
                 label: 'Call',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1" fill="#4338ca" stroke="#1e1b4b" stroke-width="1.2"/><line x1="5.2" y1="2.3" x2="5.2" y2="13.7" stroke="#c7d2fe" stroke-width="1.3"/><line x1="18.8" y1="2.3" x2="18.8" y2="13.7" stroke="#c7d2fe" stroke-width="1.3"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1.5" y="2" width="21" height="12" rx="1.5" fill="#015692" stroke="#002a3a" stroke-width="1.2"/><line x1="5" y1="2.5" x2="5" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/><line x1="19" y1="2.5" x2="19" y2="13.5" stroke="#8de4ff" stroke-width="1.2"/></svg>',
             },
             {
                 type: 'Comment',
                 label: 'Comment',
-                svg: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 22.5,2 19,14 1.5,14" fill="#C0C0C0" stroke="#7d8a92" stroke-width="1.2"/></svg>',
+                svgIso: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="2,2 17.5,2 22,6.5 22,14 2,14" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2.5 1.5"/><polyline points="17.5,2 17.5,6.5 22,6.5" fill="none" stroke="#64748b" stroke-width="1.1"/></svg>',
+                svgClassic: '<svg viewBox="0 0 24 16" width="22" height="15"><polygon points="5,2 22.5,2 19,14 1.5,14" fill="#C0C0C0" stroke="#7d8a92" stroke-width="1.2"/></svg>',
             },
         ];
 
         const PALETTE_BY_TYPE = Object.fromEntries(PALETTE_ITEMS.map(it => [it.type, it]));
+        function paletteSvgOf(type) {
+            const it = PALETTE_BY_TYPE[type];
+            if (!it) return '';
+            return (dockState.symbolStyle === 'classic') ? it.svgClassic : it.svgIso;
+        }
+        function setSymbolStyle(style) {
+            dockState.symbolStyle = (style === 'classic') ? 'classic' : 'iso';
+            saveDockState();
+            if (el.symbolStyleSelect) el.symbolStyleSelect.value = dockState.symbolStyle;
+            if (layoutPopover) {
+                const s = layoutPopover.querySelector('.lp-sel-symbol');
+                if (s) s.value = dockState.symbolStyle;
+            }
+            if (el.paletteList) initPalette();
+            loadCurrentFunction();
+        }
         let activeDrag = null;
         let suppressNextCanvasClick = false;
 
@@ -2554,8 +2590,8 @@
 
             const ghost = document.createElement('div');
             ghost.className = 'flowrun-drag-ghost';
-            const meta = PALETTE_BY_TYPE[opts.stmtType] || { svg: '', label: opts.stmtType };
-            ghost.innerHTML = `<span class="flowrun-palette-icon">${meta.svg}</span><span></span>`;
+            const meta = PALETTE_BY_TYPE[opts.stmtType] || { label: opts.stmtType };
+            ghost.innerHTML = `<span class="flowrun-palette-icon">${paletteSvgOf(opts.stmtType)}</span><span></span>`;
             ghost.querySelector('span:last-child').textContent = opts.ghostLabel || meta.label;
             ghost.style.left = opts.startX + 'px';
             ghost.style.top = opts.startY + 'px';
@@ -2708,7 +2744,7 @@
                 btn.className = 'flowrun-palette-item';
                 btn.dataset.type = item.type;
                 btn.title = `${item.label} — tarik ke garis panah flowchart`;
-                btn.innerHTML = `<span class="flowrun-palette-icon">${item.svg}</span><span class="flowrun-palette-label">${item.label}</span>`;
+                btn.innerHTML = `<span class="flowrun-palette-icon">${paletteSvgOf(item.type)}</span><span class="flowrun-palette-label">${item.label}</span>`;
 
                 btn.addEventListener('pointerdown', e => {
                     if (e.button !== 0 || isRunning) return;
@@ -3017,6 +3053,7 @@
                 showIoBtnsCheckbox: q('.flowrun-cb-show-io-btns'),
                 useInputPromptCheckbox: q('.flowrun-cb-use-input-prompt'),
                 echoEnteredValueCheckbox: q('.flowrun-cb-echo-entered-value'),
+                symbolStyleSelect: q('.flowrun-sel-symbol-style'),
                 layoutButton: q('.flowrun-btn-layout'),
                 showConfigButton: q('.flowrun-btn-config'),
                 closeConfigButton: q('.flowrun-btn-config-close'),
@@ -3099,6 +3136,13 @@
                     <label class="lp-row-label"><input type="checkbox" class="lp-cb-code"> Code</label>
                     <span class="lp-docks" data-row="code"></span>
                 </div>
+                <div class="lp-row">
+                    <span class="lp-row-label">Gaya Simbol</span>
+                    <select class="lp-sel-symbol" style="padding:2px 6px;border:1px solid #cde0e7;border-radius:4px;font-size:11.5px;background:#f7fbfd;color:#16323f;">
+                        <option value="iso">Standar ISO 5807</option>
+                        <option value="classic">FlowRun Classic</option>
+                    </select>
+                </div>
                 <div class="lp-footer">
                     <span class="lp-hint">Tarik garis batas panel untuk ubah ukuran</span>
                     <button type="button" class="lp-reset-btn"><span class="material-icons" style="font-size:14px">restart_alt</span>Reset</button>
@@ -3155,6 +3199,12 @@
                 syncConfigControls();
                 scheduleDiagram();
             };
+            layoutPopover.querySelector('.lp-sel-symbol').value = dockState.symbolStyle || 'iso';
+            layoutPopover.querySelector('.lp-sel-symbol').onchange = e => setSymbolStyle(e.target.value);
+            if (el.symbolStyleSelect) {
+                el.symbolStyleSelect.value = dockState.symbolStyle || 'iso';
+                el.symbolStyleSelect.onchange = e => setSymbolStyle(e.target.value);
+            }
             layoutPopover.querySelector('.lp-reset-btn').onclick = () => resetDockLayout();
             document.body.appendChild(layoutPopover);
 
@@ -3497,7 +3547,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./flowrun_wasm_bg.wasm?v=20261216b');
+                await initWasm('./flowrun_wasm_bg.wasm?v=20261216d');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

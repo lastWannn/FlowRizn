@@ -45,6 +45,8 @@ export function program_summary(json: string): string;
 
 export function render_dot(json: string, raw_id: string): string;
 
+export function render_dot_with_style(json: string, raw_id: string, style: string): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -59,6 +61,7 @@ export interface InitOutput {
     readonly normalise: (a: number, b: number) => [number, number, number, number];
     readonly program_summary: (a: number, b: number) => [number, number, number, number];
     readonly render_dot: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly render_dot_with_style: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly wasmdebugger_answer: (a: number, b: number, c: number) => [number, number];
     readonly wasmdebugger_continue_run: (a: number) => [number, number];
     readonly wasmdebugger_current: (a: number) => [number, number];

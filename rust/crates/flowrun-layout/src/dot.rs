@@ -8,8 +8,22 @@
 
 use crate::choice::{Choice, ChoiceFork, ChoiceLane};
 use crate::geometry::{dimensions, edge_attrs, first_node_id, label, pos, to_graphviz_lbl, Layout};
-use crate::theme::FlowRunTheme;
+use crate::theme::{FlowRunTheme, SymbolStyle};
 use flowrun_core::{Function, Statement};
+
+fn record_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '{' | '}' | '|' | '<' | '>' | '"' | '\\' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            _ => out.push(ch),
+        }
+    }
+    out
+}
 
 /// Emit the whole `digraph { … }` document for one function.
 pub fn generate(function: &Function, theme: &FlowRunTheme) -> String {
@@ -110,12 +124,21 @@ impl<'a> Gen<'a> {
             }
             Statement::Declare { id, .. } => {
                 let verbose = declare_verbose(stmt);
-                let dot = flat(&format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{verbose}\" {}]",
-                    pos(x, y, 0),
-                    dimensions(&g, false),
-                    theme.declare_node.graphviz_colors()
-                ));
+                let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{verbose}\" shape=\"hexagon\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&g, true),
+                        theme.declare_node.graphviz_colors()
+                    ))
+                } else {
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{verbose}\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&g, false),
+                        theme.declare_node.graphviz_colors()
+                    ))
+                };
                 (dot, y)
             }
             Statement::Assign { id, .. } => {
@@ -128,39 +151,79 @@ impl<'a> Gen<'a> {
                 (dot, y)
             }
             Statement::Input { id, .. } => {
-                let dot = flat(&format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"invtrapezium\" {}]",
-                    pos(x, y, 0),
-                    dimensions(&g, false),
-                    theme.io_node.graphviz_colors()
-                ));
+                let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
+                    let iso_lbl = to_graphviz_lbl(&format!("Input {lbl}"));
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{iso_lbl}\" tooltip=\"{iso_lbl}\" shape=\"parallelogram\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&iso_lbl, true),
+                        theme.io_node.graphviz_colors()
+                    ))
+                } else {
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"invtrapezium\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&g, false),
+                        theme.io_node.graphviz_colors()
+                    ))
+                };
                 (dot, y)
             }
             Statement::Output { id, .. } => {
-                let dot = flat(&format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"trapezium\" {}]",
-                    pos(x, y, 0),
-                    dimensions(&g, false),
-                    theme.io_node.graphviz_colors()
-                ));
+                let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
+                    let iso_lbl = to_graphviz_lbl(&format!("Output {lbl}"));
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{iso_lbl}\" tooltip=\"{iso_lbl}\" shape=\"parallelogram\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&iso_lbl, true),
+                        theme.output_node.graphviz_colors()
+                    ))
+                } else {
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"trapezium\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&g, false),
+                        theme.io_node.graphviz_colors()
+                    ))
+                };
                 (dot, y)
             }
             Statement::Call { id, .. } => {
-                let dot = flat(&format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" {}]",
-                    pos(x, y, 0),
-                    dimensions(&g, false),
-                    theme.call_node.graphviz_colors()
-                ));
+                let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
+                    let rec_lbl = record_escape(&lbl);
+                    let padded = format!("   {lbl}   ");
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} shape=\"record\" label=\" |  {rec_lbl}  | \" tooltip=\"{g}\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&padded, true),
+                        theme.call_node.graphviz_colors()
+                    ))
+                } else {
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&g, false),
+                        theme.call_node.graphviz_colors()
+                    ))
+                };
                 (dot, y)
             }
             Statement::Comment { id, .. } => {
-                let dot = flat(&format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"parallelogram\" {}]",
-                    pos(x, y, 0),
-                    dimensions(&g, false),
-                    theme.comment_node.graphviz_colors()
-                ));
+                let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"note\" style=\"filled,dashed\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&g, true),
+                        theme.comment_node.graphviz_colors()
+                    ))
+                } else {
+                    flat(&format!(
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"parallelogram\" {}]",
+                        pos(x, y, 0),
+                        dimensions(&g, false),
+                        theme.comment_node.graphviz_colors()
+                    ))
+                };
                 (dot, y)
             }
             Statement::Block { .. } => (String::new(), y),
@@ -224,8 +287,15 @@ impl<'a> Gen<'a> {
                     by = ny + 1;
                 }
                 let max_branch_y = by;
+                let loop_shape = if theme.symbol_style == SymbolStyle::Iso5807
+                    && matches!(stmt, Statement::ForLoop { .. })
+                {
+                    "hexagon"
+                } else {
+                    "diamond"
+                };
                 let dot = format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
+                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"{loop_shape}\" {}]\n\n\
                      true_dummy_up_{id} [{} shape=point width=0]\n\
                      false_dummy_up_{id} [{} shape=point width=0]\n\n\
                      {body}\n\n\

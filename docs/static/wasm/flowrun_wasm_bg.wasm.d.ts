@@ -11,6 +11,7 @@ export const languages: () => [number, number];
 export const normalise: (a: number, b: number) => [number, number, number, number];
 export const program_summary: (a: number, b: number) => [number, number, number, number];
 export const render_dot: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const render_dot_with_style: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const wasmdebugger_answer: (a: number, b: number, c: number) => [number, number];
 export const wasmdebugger_continue_run: (a: number) => [number, number];
 export const wasmdebugger_current: (a: number) => [number, number];

@@ -39,12 +39,23 @@ pub fn normalise(json: &str) -> Result<String, String> {
 /// This is what the editor hands to `d3-graphviz`; the geometry is ours, so a
 /// re-render never triggers a global `neato` re-layout.
 pub fn render_dot(json: &str, raw_id: &str) -> Result<String, String> {
+    render_dot_with_style(json, raw_id, "classic")
+}
+
+/// Render DOT with an explicit symbol style: `"iso"` (ISO 5807 / ANSI standard)
+/// or `"classic"` (original FlowRun shapes).
+pub fn render_dot_with_style(json: &str, raw_id: &str, style: &str) -> Result<String, String> {
     let program = Program::from_json(json).map_err(|e| e.to_string())?;
     let wanted = if raw_id.is_empty() { "main" } else { raw_id };
     let function = program
         .function(wanted)
         .ok_or_else(|| format!("no function '{wanted}' in this project"))?;
-    Ok(generate(function, &FlowRunTheme::classic()))
+    let theme = if style.eq_ignore_ascii_case("classic") {
+        FlowRunTheme::classic()
+    } else {
+        FlowRunTheme::iso5807()
+    };
+    Ok(generate(function, &theme))
 }
 
 /// Parse a FlowRun expression without running it: the statement editor calls
@@ -467,6 +478,11 @@ mod bindings {
     #[wasm_bindgen]
     pub fn render_dot(json: &str, raw_id: &str) -> Result<String, JsValue> {
         super::render_dot(json, raw_id).map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen]
+    pub fn render_dot_with_style(json: &str, raw_id: &str, style: &str) -> Result<String, JsValue> {
+        super::render_dot_with_style(json, raw_id, style).map_err(|e| JsValue::from_str(&e))
     }
 
     #[wasm_bindgen]
