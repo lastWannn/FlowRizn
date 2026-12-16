@@ -18,6 +18,20 @@ use crate::expression::parse_expression;
 use crate::symbol_table::SymbolTable;
 use crate::value::{eval_error, Value};
 
+/// Internal error carrying either a real `FlowRunError` or a non-error
+/// suspension (`NeedsInput`) triggered by a user function called inside an
+/// expression.
+enum EvalErr {
+    Error(FlowRunError),
+    Stop(RunOutcome),
+}
+
+impl From<FlowRunError> for EvalErr {
+    fn from(e: FlowRunError) -> Self {
+        EvalErr::Error(e)
+    }
+}
+
 /// What the interpreter produced this call.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RunOutcome {
@@ -307,6 +321,19 @@ impl Interpreter {
         stmt: &Statement,
         host: &mut H,
     ) -> Result<Option<RunOutcome>, FlowRunError> {
+        match self.exec_statement_body_inner(program, stmt, host) {
+            Ok(stop) => Ok(stop),
+            Err(EvalErr::Stop(stop)) => Ok(Some(stop)),
+            Err(EvalErr::Error(e)) => Err(e),
+        }
+    }
+
+    fn exec_statement_body_inner<H: Host>(
+        &mut self,
+        program: &Program,
+        stmt: &Statement,
+        host: &mut H,
+    ) -> Result<Option<RunOutcome>, EvalErr> {
         match stmt {
             Statement::Begin { .. } | Statement::Comment { .. } => Ok(None),
 
@@ -326,25 +353,18 @@ impl Interpreter {
                     init_value.as_deref(),
                     &length1(*length_value, length_value1),
                     length_value2,
+                    host,
                 )?;
                 Ok(None)
             }
 
             Statement::Assign { id, name, value } => {
-                self.assign(id, name, value)?;
+                self.assign(id, name, value, host)?;
                 Ok(None)
             }
 
             Statement::Call { id, value } => {
-                let expr = parse_expression(id, value)?;
-                // A call statement must forward a called function's output to
-                // the surrounding host. The pure expression path intentionally
-                // uses a sink because it has no host parameter.
-                if let Some((_atom_index, name, args)) = self.find_user_call(id, &expr)? {
-                    self.call_user_function_with_host(id, &name, args, host)?;
-                } else {
-                    self.eval_parsed(id, &expr)?;
-                }
+                self.eval_text(id, value, host)?;
                 Ok(None)
             }
 
@@ -354,7 +374,8 @@ impl Interpreter {
                     return Err(eval_error(
                         id,
                         format!("Variable '{name}' is not declared."),
-                    ));
+                    )
+                    .into());
                 }
                 if let Some(answer) = self.input_answers.get(id).cloned() {
                     let sym = self.symbols.get_symbol(id, name)?;
@@ -375,7 +396,7 @@ impl Interpreter {
             }
 
             Statement::Output { id, value, newline } => {
-                let result = self.eval_text(id, value)?;
+                let result = self.eval_text(id, value, host)?;
                 let text = result.value_string();
                 if self.suppress_output_until_input.is_none() {
                     host.output(&text, *newline);
@@ -384,7 +405,9 @@ impl Interpreter {
                 Ok(None)
             }
 
-            Statement::Block { statements, .. } => self.exec_block(program, statements, host),
+            Statement::Block { statements, .. } => {
+                Ok(self.exec_block(program, statements, host)?)
+            }
 
             Statement::If {
                 id,
@@ -392,9 +415,9 @@ impl Interpreter {
                 true_block,
                 false_block,
             } => {
-                let cond = self.eval_condition(id, condition)?;
+                let cond = self.eval_condition(id, condition, host)?;
                 let block = if cond { true_block } else { false_block };
-                self.exec_block(program, &block.statements, host)
+                Ok(self.exec_block(program, &block.statements, host)?)
             }
 
             Statement::While {
@@ -402,7 +425,7 @@ impl Interpreter {
                 condition,
                 body,
             } => {
-                while self.eval_condition(id, condition)? {
+                while self.eval_condition(id, condition, host)? {
                     self.iteration_boundary(id)?;
                     if let Some(stop) = self.exec_block(program, &body.statements, host)? {
                         return Ok(Some(stop));
@@ -427,7 +450,7 @@ impl Interpreter {
                     if self.return_value.is_some() {
                         break;
                     }
-                    if !self.eval_condition(id, condition)? {
+                    if !self.eval_condition(id, condition, host)? {
                         break;
                     }
                 }
@@ -446,7 +469,7 @@ impl Interpreter {
             Statement::Return { id, maybe_value } => {
                 let value = match maybe_value {
                     None => Value::None,
-                    Some(expr) => self.eval_text(id, expr)?,
+                    Some(expr) => self.eval_text(id, expr, host)?,
                 };
                 let current_scope = self.symbols.current_scope_id().to_string();
                 let fun = program
@@ -465,7 +488,8 @@ impl Interpreter {
                             fun.tpe.as_str(),
                             value.value_and_type_string()
                         ),
-                    ));
+                    )
+                    .into());
                 }
                 self.return_value = Some(value);
                 Ok(Some(RunOutcome::Finished))
@@ -501,10 +525,10 @@ impl Interpreter {
         body: &Block,
         program: &Program,
         host: &mut H,
-    ) -> Result<Option<RunOutcome>, FlowRunError> {
-        let start_value = self.eval_text(id, start)?;
-        let incr_value = self.eval_text(id, incr)?;
-        let end_value = self.eval_text(id, end)?;
+    ) -> Result<Option<RunOutcome>, EvalErr> {
+        let start_value = self.eval_text(id, start, host)?;
+        let incr_value = self.eval_text(id, incr, host)?;
+        let end_value = self.eval_text(id, end, host)?;
 
         let start_int = start_value
             .as_integer()
@@ -532,7 +556,7 @@ impl Interpreter {
         let condition = format!("{var_name} {compare} {end_int}");
 
         loop {
-            if !self.eval_condition(id, &condition)? {
+            if !self.eval_condition(id, &condition, host)? {
                 break;
             }
             self.iteration_boundary(id)?;
@@ -547,7 +571,8 @@ impl Interpreter {
                 return Err(eval_error(
                     id,
                     format!("Loop variable '{var_name}' is not an Integer"),
-                ));
+                )
+                .into());
             };
             self.symbols.set_value(
                 id,
@@ -558,40 +583,73 @@ impl Interpreter {
         Ok(None)
     }
 
-    fn eval_text(&mut self, node_id: &str, text: &str) -> Result<Value, FlowRunError> {
+    fn eval_text<H: Host>(
+        &mut self,
+        node_id: &str,
+        text: &str,
+        host: &mut H,
+    ) -> Result<Value, EvalErr> {
         let expr = parse_expression(node_id, text)?;
-        self.eval_parsed(node_id, &expr)
+        self.eval_parsed(node_id, &expr, host)
     }
 
-    fn eval_parsed(
+    fn eval_parsed<H: Host>(
         &mut self,
         node_id: &str,
         expr: &crate::expression::Expression,
-    ) -> Result<Value, FlowRunError> {
+        host: &mut H,
+    ) -> Result<Value, EvalErr> {
+        // Standalone user function call (e.g. `probe()` or `arr = makeArr()`):
+        // return its result directly so Void and array/matrix returns work
+        // without needing literal AST substitution.
+        if is_bare_user_call(expr) {
+            if let Some((_atom_index, name, args)) = self.find_user_call(node_id, expr, host)? {
+                return self.call_user_function(node_id, &name, args, host);
+            }
+        }
         // Evaluate user calls one at a time, replacing each resolved call
         // atom in a cloned AST. This retains the surrounding expression:
         // `n * fact(n - 1)` becomes `n * 24`, instead of incorrectly returning
         // only the value of `fact(n - 1)`.
         let mut resolved = expr.clone();
-        while let Some((atom_index, name, args)) = self.find_user_call(node_id, &resolved)? {
-            let value = self.call_user_function(node_id, &name, args)?;
+        while let Some((atom_index, name, args)) = self.find_user_call(node_id, &resolved, host)? {
+            let value = self.call_user_function(node_id, &name, args, host)?;
+            if !matches!(
+                value,
+                Value::Integer(_) | Value::Real(_) | Value::String(_) | Value::Boolean(_)
+            ) {
+                return Err(eval_error(
+                    node_id,
+                    format!(
+                        "Cannot use '{}' inside a compound expression",
+                        value.value_and_type_string()
+                    ),
+                )
+                .into());
+            }
             resolved.replace_atom_with_value(atom_index, &value);
         }
-        eval_expression(node_id, &resolved, &self.symbols, &mut self.rng)
+        Ok(eval_expression(
+            node_id,
+            &resolved,
+            &self.symbols,
+            &mut self.rng,
+        )?)
     }
 
     /// Detect the first user function call the pure evaluator cannot resolve.
-    fn find_user_call(
+    fn find_user_call<H: Host>(
         &mut self,
         node_id: &str,
         expr: &crate::expression::Expression,
-    ) -> Result<Option<(usize, String, Vec<Value>)>, FlowRunError> {
+        host: &mut H,
+    ) -> Result<Option<(usize, String, Vec<Value>)>, EvalErr> {
         for (atom_index, atom) in expr.collect_atoms().into_iter().enumerate() {
             if let crate::expression::Atom::FunctionCall { name, arguments } = atom {
                 if crate::builtins::lookup(name).is_none() {
                     let mut values = Vec::with_capacity(arguments.len());
                     for arg in arguments {
-                        values.push(self.eval_parsed(node_id, arg)?);
+                        values.push(self.eval_parsed(node_id, arg, host)?);
                     }
                     return Ok(Some((atom_index, name.clone(), values)));
                 }
@@ -600,12 +658,13 @@ impl Interpreter {
         Ok(None)
     }
 
-    fn call_user_function(
+    fn call_user_function<H: Host>(
         &mut self,
         node_id: &str,
         name: &str,
         args: Vec<Value>,
-    ) -> Result<Value, FlowRunError> {
+        host: &mut H,
+    ) -> Result<Value, EvalErr> {
         let program = self
             .current_program
             .clone()
@@ -617,31 +676,8 @@ impl Interpreter {
             .ok_or_else(|| eval_error(node_id, format!("Function '{name}' is not declared.")))?
             .clone();
         if !self.symbols.is_declared_function(name) {
-            return Err(eval_error(
-                node_id,
-                format!("Function '{name}' is not declared."),
-            ));
+            return Err(eval_error(node_id, format!("Function '{name}' is not declared.")).into());
         }
-        self.call_function(node_id, &program, &fun, args)
-    }
-
-    fn call_user_function_with_host<H: Host>(
-        &mut self,
-        node_id: &str,
-        name: &str,
-        args: Vec<Value>,
-        host: &mut H,
-    ) -> Result<Value, FlowRunError> {
-        let program = self
-            .current_program
-            .clone()
-            .ok_or_else(|| eval_error(node_id, "No program is loaded for a user function call"))?;
-        let fun = program
-            .all_functions()
-            .into_iter()
-            .find(|f| f.name == name)
-            .ok_or_else(|| eval_error(node_id, format!("Function '{name}' is not declared.")))?
-            .clone();
         if args.len() != fun.parameters.len() {
             return Err(eval_error(
                 node_id,
@@ -651,7 +687,8 @@ impl Interpreter {
                     fun.parameters.len(),
                     args.len()
                 ),
-            ));
+            )
+            .into());
         }
         let mut bindings = Vec::with_capacity(args.len());
         for (idx, (param, value)) in fun.parameters.iter().zip(args.iter()).enumerate() {
@@ -663,65 +700,36 @@ impl Interpreter {
                         param.tpe.as_str(),
                         value.value_and_type_string()
                     ),
-                ));
+                )
+                .into());
             }
             bindings.push((param.name.clone(), param.tpe, value.clone()));
         }
         self.return_value = None;
-        self.exec_function(&program, &fun, bindings, host)?;
+        let outcome = self.exec_function(&program, &fun, bindings, host)?;
+        if matches!(outcome, RunOutcome::NeedsInput { .. } | RunOutcome::Paused { .. }) {
+            return Err(EvalErr::Stop(outcome));
+        }
         Ok(self.return_value.take().unwrap_or(Value::None))
     }
 
-    fn call_function(
+    fn eval_condition<H: Host>(
         &mut self,
         node_id: &str,
-        program: &Program,
-        fun: &Function,
-        args: Vec<Value>,
-    ) -> Result<Value, FlowRunError> {
-        if args.len() != fun.parameters.len() {
-            return Err(eval_error(
-                node_id,
-                format!(
-                    "Wrong number of arguments in function {}, expected {} but got {}",
-                    fun.name,
-                    fun.parameters.len(),
-                    args.len()
-                ),
-            ));
-        }
-        let mut bindings = Vec::with_capacity(args.len());
-        for (idx, (param, value)) in fun.parameters.iter().zip(args.iter()).enumerate() {
-            if value.tpe() != param.tpe {
-                return Err(eval_error(
-                    node_id,
-                    format!(
-                        "Expected: '{}' at index {idx}, got value '{}'",
-                        param.tpe.as_str(),
-                        value.value_and_type_string()
-                    ),
-                ));
-            }
-            bindings.push((param.name.clone(), param.tpe, value.clone()));
-        }
-        self.return_value = None;
-        let mut sink = CollectingHost::default();
-        self.exec_function(program, fun, bindings, &mut sink)?;
-        let returned = self.return_value.take().unwrap_or(Value::None);
-        Ok(returned)
-    }
-
-    fn eval_condition(&mut self, node_id: &str, text: &str) -> Result<bool, FlowRunError> {
-        let value = self.eval_text(node_id, text)?;
-        value.as_bool().ok_or_else(|| {
+        text: &str,
+        host: &mut H,
+    ) -> Result<bool, EvalErr> {
+        let value = self.eval_text(node_id, text, host)?;
+        Ok(value.as_bool().ok_or_else(|| {
             eval_error(
                 node_id,
                 format!("Not a valid condition: '{}'", value.value_string()),
             )
-        })
+        })?)
     }
 
-    fn declare(
+    #[allow(clippy::too_many_arguments)]
+    fn declare<H: Host>(
         &mut self,
         id: &str,
         name: &str,
@@ -729,9 +737,10 @@ impl Interpreter {
         init_value: Option<&str>,
         length1_expr: &str,
         length2_expr: &str,
-    ) -> Result<(), FlowRunError> {
+        host: &mut H,
+    ) -> Result<(), EvalErr> {
         if tpe.is_array() {
-            let length = self.eval_text(id, length1_expr)?;
+            let length = self.eval_text(id, length1_expr, host)?;
             let len = length.as_integer().ok_or_else(|| {
                 eval_error(
                     id,
@@ -745,12 +754,13 @@ impl Interpreter {
                 return Err(eval_error(
                     id,
                     format!("Array length can not be negative: '{len}'"),
-                ));
+                )
+                .into());
             }
-            self.create_array(id, name, tpe, len as usize)
+            Ok(self.create_array(id, name, tpe, len as usize)?)
         } else if tpe.is_matrix() {
-            let rows_value = self.eval_text(id, length1_expr)?;
-            let cols_value = self.eval_text(id, length2_expr)?;
+            let rows_value = self.eval_text(id, length1_expr, host)?;
+            let cols_value = self.eval_text(id, length2_expr, host)?;
             let (rows, cols) = match (rows_value.as_integer(), cols_value.as_integer()) {
                 (Some(r), Some(c)) => (r, c),
                 _ => {
@@ -761,22 +771,25 @@ impl Interpreter {
                             rows_value.value_and_type_string(),
                             cols_value.value_and_type_string()
                         ),
-                    ))
+                    )
+                    .into())
                 }
             };
             if rows < 0 {
                 return Err(eval_error(
                     id,
                     format!("Matrix rows length can not be negative: '{rows}'"),
-                ));
+                )
+                .into());
             }
             if cols < 0 {
                 return Err(eval_error(
                     id,
                     format!("Matrix columns length can not be negative: '{cols}'"),
-                ));
+                )
+                .into());
             }
-            self.create_matrix(id, name, tpe, rows as usize, cols as usize)
+            Ok(self.create_matrix(id, name, tpe, rows as usize, cols as usize)?)
         } else {
             match init_value {
                 None => {
@@ -784,7 +797,7 @@ impl Interpreter {
                     Ok(())
                 }
                 Some(text) => {
-                    let value = self.eval_text(id, text)?;
+                    let value = self.eval_text(id, text, host)?;
                     let promoted = value.promote(id, name, tpe)?;
                     self.symbols.add_var(id, name, tpe, Some(promoted))?;
                     Ok(())
@@ -801,10 +814,10 @@ impl Interpreter {
         len: usize,
     ) -> Result<(), FlowRunError> {
         let value = match tpe {
-            ExpressionType::IntegerArray => Value::IntegerArray(vec![0; len]),
-            ExpressionType::RealArray => Value::RealArray(vec![0.0; len]),
-            ExpressionType::StringArray => Value::StringArray(vec![String::new(); len]),
-            ExpressionType::BooleanArray => Value::BooleanArray(vec![false; len]),
+            ExpressionType::IntegerArray => Value::int_array(vec![0; len]),
+            ExpressionType::RealArray => Value::real_array(vec![0.0; len]),
+            ExpressionType::StringArray => Value::string_array(vec![String::new(); len]),
+            ExpressionType::BooleanArray => Value::bool_array(vec![false; len]),
             other => {
                 return Err(eval_error(
                     id,
@@ -825,12 +838,12 @@ impl Interpreter {
         cols: usize,
     ) -> Result<(), FlowRunError> {
         let value = match tpe {
-            ExpressionType::IntegerMatrix => Value::IntegerMatrix(vec![vec![0; cols]; rows]),
-            ExpressionType::RealMatrix => Value::RealMatrix(vec![vec![0.0; cols]; rows]),
+            ExpressionType::IntegerMatrix => Value::int_matrix(vec![vec![0; cols]; rows]),
+            ExpressionType::RealMatrix => Value::real_matrix(vec![vec![0.0; cols]; rows]),
             ExpressionType::StringMatrix => {
-                Value::StringMatrix(vec![vec![String::new(); cols]; rows])
+                Value::string_matrix(vec![vec![String::new(); cols]; rows])
             }
-            ExpressionType::BooleanMatrix => Value::BooleanMatrix(vec![vec![false; cols]; rows]),
+            ExpressionType::BooleanMatrix => Value::bool_matrix(vec![vec![false; cols]; rows]),
             other => {
                 return Err(eval_error(
                     id,
@@ -843,41 +856,50 @@ impl Interpreter {
     }
 
     /// `assignExpr`: plain assignment, array element, or matrix element.
-    fn assign(&mut self, id: &str, name: &str, expr: &str) -> Result<(), FlowRunError> {
+    fn assign<H: Host>(
+        &mut self,
+        id: &str,
+        name: &str,
+        expr: &str,
+        host: &mut H,
+    ) -> Result<(), EvalErr> {
         if let Some((matrix_name, row_expr, col_expr)) = parse_matrix_target(name) {
-            return self.assign_matrix(id, matrix_name, row_expr, col_expr, expr);
+            return self.assign_matrix(id, matrix_name, row_expr, col_expr, expr, host);
         }
         if let Some((array_name, index_expr)) = parse_array_target(name) {
-            return self.assign_array(id, array_name, index_expr, expr);
+            return self.assign_array(id, array_name, index_expr, expr, host);
         }
         if !self.symbols.is_declared_var(name) {
             return Err(eval_error(
                 id,
                 format!("Variable '{name}' is not declared."),
-            ));
+            )
+            .into());
         }
         let sym = self.symbols.get_symbol(id, name)?;
-        let value = self.eval_text(id, expr)?;
+        let value = self.eval_text(id, expr, host)?;
         let promoted = value.promote(id, name, sym.tpe)?;
         self.symbols.set_value(id, name, promoted)?;
         Ok(())
     }
 
-    fn assign_array(
+    fn assign_array<H: Host>(
         &mut self,
         id: &str,
         name: &str,
         index_expr: &str,
         value_expr: &str,
-    ) -> Result<(), FlowRunError> {
+        host: &mut H,
+    ) -> Result<(), EvalErr> {
         if !self.symbols.is_declared_var(name) {
             return Err(eval_error(
                 id,
                 format!("Variable '{name}' is not declared."),
-            ));
+            )
+            .into());
         }
-        let value = self.eval_text(id, value_expr)?;
-        let index_value = self.eval_text(id, index_expr)?;
+        let value = self.eval_text(id, value_expr, host)?;
+        let index_value = self.eval_text(id, index_expr, host)?;
         let index = index_value.as_integer().ok_or_else(|| {
             eval_error(
                 id,
@@ -887,7 +909,7 @@ impl Interpreter {
                 ),
             )
         })?;
-        let mut array = self.symbols.get_value(id, name)?;
+        let array = self.symbols.get_value(id, name)?;
         let sym = self.symbols.get_symbol(id, name)?;
         let oob = |len: usize| {
             eval_error(
@@ -901,7 +923,7 @@ impl Interpreter {
         };
         if index < 0 {
             let len = array.len().unwrap_or(0);
-            return Err(oob(len));
+            return Err(oob(len).into());
         }
         let idx = index as usize;
         let mismatch = |v: &Value| {
@@ -917,31 +939,31 @@ impl Interpreter {
         // Bounds are checked before mutating so the error can quote the length.
         let len = array.len().unwrap_or(0);
         if idx >= len {
-            return Err(oob(len));
+            return Err(oob(len).into());
         }
-        match &mut array {
+        match &array {
             Value::IntegerArray(values) => {
                 let Value::Integer(new_value) = value else {
-                    return Err(mismatch(&value));
+                    return Err(mismatch(&value).into());
                 };
-                values[idx] = new_value;
+                values.borrow_mut()[idx] = new_value;
             }
             Value::RealArray(values) => match value {
-                Value::Real(new_value) => values[idx] = new_value,
-                Value::Integer(new_value) => values[idx] = new_value as f64,
-                other => return Err(mismatch(&other)),
+                Value::Real(new_value) => values.borrow_mut()[idx] = new_value,
+                Value::Integer(new_value) => values.borrow_mut()[idx] = new_value as f64,
+                other => return Err(mismatch(&other).into()),
             },
             Value::StringArray(values) => {
                 let Value::String(new_value) = value else {
-                    return Err(mismatch(&value));
+                    return Err(mismatch(&value).into());
                 };
-                values[idx] = new_value;
+                values.borrow_mut()[idx] = new_value;
             }
             Value::BooleanArray(values) => {
                 let Value::Boolean(new_value) = value else {
-                    return Err(mismatch(&value));
+                    return Err(mismatch(&value).into());
                 };
-                values[idx] = new_value;
+                values.borrow_mut()[idx] = new_value;
             }
             other => {
                 return Err(eval_error(
@@ -953,30 +975,33 @@ impl Interpreter {
                         index,
                         other.tpe().as_str()
                     ),
-                ))
+                )
+                .into())
             }
         }
-        self.symbols.set_value(id, name, array)?;
         Ok(())
     }
 
-    fn assign_matrix(
+    #[allow(clippy::too_many_arguments)]
+    fn assign_matrix<H: Host>(
         &mut self,
         id: &str,
         name: &str,
         row_expr: &str,
         col_expr: &str,
         value_expr: &str,
-    ) -> Result<(), FlowRunError> {
+        host: &mut H,
+    ) -> Result<(), EvalErr> {
         if !self.symbols.is_declared_var(name) {
             return Err(eval_error(
                 id,
                 format!("Variable '{name}' is not declared."),
-            ));
+            )
+            .into());
         }
-        let value = self.eval_text(id, value_expr)?;
-        let row_value = self.eval_text(id, row_expr)?;
-        let col_value = self.eval_text(id, col_expr)?;
+        let value = self.eval_text(id, value_expr, host)?;
+        let row_value = self.eval_text(id, row_expr, host)?;
+        let col_value = self.eval_text(id, col_expr, host)?;
         let row = row_value.as_integer().ok_or_else(|| {
             eval_error(
                 id,
@@ -995,7 +1020,7 @@ impl Interpreter {
                 ),
             )
         })?;
-        let mut matrix = self.symbols.get_value(id, name)?;
+        let matrix = self.symbols.get_value(id, name)?;
         let sym = self.symbols.get_symbol(id, name)?;
         let bounds = |rows: usize, cols: usize| -> Result<(usize, usize), FlowRunError> {
             if row < 0 || row as usize >= rows {
@@ -1030,33 +1055,37 @@ impl Interpreter {
                 ),
             )
         };
-        match &mut matrix {
+        match &matrix {
             Value::IntegerMatrix(m) => {
+                let mut m = m.borrow_mut();
                 let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
                 let Value::Integer(v) = value else {
-                    return Err(mismatch(&value));
+                    return Err(mismatch(&value).into());
                 };
                 m[r][c] = v;
             }
             Value::RealMatrix(m) => {
+                let mut m = m.borrow_mut();
                 let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
                 match value {
                     Value::Real(v) => m[r][c] = v,
                     Value::Integer(v) => m[r][c] = v as f64,
-                    other => return Err(mismatch(&other)),
+                    other => return Err(mismatch(&other).into()),
                 }
             }
             Value::StringMatrix(m) => {
+                let mut m = m.borrow_mut();
                 let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
                 let Value::String(v) = value else {
-                    return Err(mismatch(&value));
+                    return Err(mismatch(&value).into());
                 };
                 m[r][c] = v;
             }
             Value::BooleanMatrix(m) => {
+                let mut m = m.borrow_mut();
                 let (r, c) = bounds(m.len(), m.first().map_or(0, |x| x.len()))?;
                 let Value::Boolean(v) = value else {
-                    return Err(mismatch(&value));
+                    return Err(mismatch(&value).into());
                 };
                 m[r][c] = v;
             }
@@ -1071,10 +1100,10 @@ impl Interpreter {
                         col,
                         other.tpe().as_str()
                     ),
-                ))
+                )
+                .into())
             }
         }
-        self.symbols.set_value(id, name, matrix)?;
         Ok(())
     }
 }
@@ -1092,6 +1121,37 @@ fn length1(length_value: i32, length_value1: &str) -> String {
     } else {
         length_value1.to_string()
     }
+}
+
+fn is_bare_user_call(expr: &crate::expression::Expression) -> bool {
+    if !expr.bool_or_comparisons.is_empty() {
+        return false;
+    }
+    let or = &expr.bool_or_comparison;
+    if !or.bool_and_comparisons.is_empty() {
+        return false;
+    }
+    let and = &or.bool_and_comparison;
+    if !and.num_comparisons.is_empty() {
+        return false;
+    }
+    let num = &and.num_comparison;
+    if num.terms.is_some() {
+        return false;
+    }
+    let term = &num.term;
+    if !term.factors.is_empty() {
+        return false;
+    }
+    let factor = &term.factor;
+    if !factor.unaries.is_empty() {
+        return false;
+    }
+    matches!(
+        &factor.unary,
+        crate::expression::Unary::Simple(crate::expression::Atom::FunctionCall { name, .. })
+            if crate::builtins::lookup(name).is_none()
+    )
 }
 
 fn statement_id(stmt: &Statement) -> String {

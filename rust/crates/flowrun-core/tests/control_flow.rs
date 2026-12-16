@@ -216,3 +216,46 @@ fn two_inputs_resume_sequentially_and_reproduce_prior_state() {
     assert_eq!(outcome, RunOutcome::Finished);
     assert_eq!(host.text(), "4\n10\n");
 }
+
+#[test]
+fn boolean_and_condition_stops_while_loop_when_rhs_becomes_false() {
+    // Regression: BoolOrComparison previously ignored `&&` RHS operands,
+    // making `(i < 2) && (j < 1)` loop until `i == 2` and overshoot `j`.
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"di","name":"i","tpe":"Integer","initValue":"0"},
+           {"@type":"Declare","id":"dj","name":"j","tpe":"Integer","initValue":"0"},
+           {"@type":"While","id":"w","condition":"(i < 5) && (j < 2)","body":{"id":"wb","statements":[
+              {"@type":"Output","id":"o","value":"\"\" + i + \",\" + j","newline":true},
+              {"@type":"Assign","id":"aj","name":"j","value":"j + 1"}]}},
+           {"@type":"Output","id":"done","value":"\"end:\" + j","newline":true}"#,
+        "",
+    ));
+    assert_eq!(out, "0,0\n0,1\nend:2\n");
+}
+
+#[test]
+fn array_and_matrix_parameters_mutate_caller_in_place() {
+    // Scala FlowRun passes Array[T] / Array[Array[T]] by reference so helpers
+    // like mergeSort / BubbleSort mutate the caller's array directly.
+    let out = run(&program(
+        r#"{"@type":"Begin","id":"b"},
+           {"@type":"Declare","id":"da","name":"a","tpe":"Integer[]","lengthValue1":"2"},
+           {"@type":"Assign","id":"a0","name":"a[0]","value":"10"},
+           {"@type":"Assign","id":"a1","name":"a[1]","value":"20"},
+           {"@type":"Declare","id":"dr","name":"r","tpe":"Integer","initValue":"swap(a, 0, 1)"},
+           {"@type":"Output","id":"o","value":"\"\" + a[0] + \",\" + a[1] + \":\" + r","newline":true}"#,
+        r#"{"rawId":"swap","name":"swap","tpe":"Integer","parameters":[
+             {"id":"p1","name":"arr","tpe":"Integer[]"},
+             {"id":"p2","name":"x","tpe":"Integer"},
+             {"id":"p3","name":"y","tpe":"Integer"}],"statements":[
+             {"@type":"Begin","id":"sb"},
+             {"@type":"Declare","id":"dt","name":"tmp","tpe":"Integer","initValue":"arr[x]"},
+             {"@type":"Assign","id":"s1","name":"arr[x]","value":"arr[y]"},
+             {"@type":"Assign","id":"s2","name":"arr[y]","value":"tmp"},
+             {"@type":"Output","id":"so","value":"\"swapped\"","newline":true},
+             {"@type":"Return","id":"sr","maybeValue":"1"}]}"#,
+    ));
+    assert_eq!(out, "swapped\n20,10:1\n");
+}
+

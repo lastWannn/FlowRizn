@@ -112,9 +112,11 @@ pub fn eval_expression(
 ) -> Result<Value, FlowRunError> {
     let mut current = eval_bool_or_comparison(node_id, &expr.bool_or_comparison, symbols, rng)?;
     for next in &expr.bool_or_comparisons {
+        if truthy_operand(node_id, &current)? {
+            return Ok(Value::Boolean(true));
+        }
         let rhs = eval_bool_or_comparison(node_id, next, symbols, rng)?;
-        current =
-            Value::Boolean(truthy_operand(node_id, &current)? || truthy_operand(node_id, &rhs)?);
+        current = Value::Boolean(truthy_operand(node_id, &rhs)?);
     }
     Ok(current)
 }
@@ -134,7 +136,15 @@ fn eval_bool_or_comparison(
     symbols: &SymbolTable,
     rng: &mut Rng,
 ) -> Result<Value, FlowRunError> {
-    eval_bool_and_comparison(node_id, &e.bool_and_comparison, symbols, rng)
+    let mut current = eval_bool_and_comparison(node_id, &e.bool_and_comparison, symbols, rng)?;
+    for next in &e.bool_and_comparisons {
+        if !truthy_operand(node_id, &current)? {
+            return Ok(Value::Boolean(false));
+        }
+        let rhs = eval_bool_and_comparison(node_id, next, symbols, rng)?;
+        current = Value::Boolean(truthy_operand(node_id, &rhs)?);
+    }
+    Ok(current)
 }
 
 fn eval_bool_and_comparison(
@@ -510,22 +520,30 @@ fn index_array(
     };
     let idx = index as usize;
     match array {
-        Value::IntegerArray(v) => v
-            .get(idx)
-            .map(|x| Value::Integer(*x))
-            .ok_or_else(|| oob(v.len())),
-        Value::RealArray(v) => v
-            .get(idx)
-            .map(|x| Value::Real(*x))
-            .ok_or_else(|| oob(v.len())),
-        Value::StringArray(v) => v
-            .get(idx)
-            .map(|x| Value::String(x.clone()))
-            .ok_or_else(|| oob(v.len())),
-        Value::BooleanArray(v) => v
-            .get(idx)
-            .map(|x| Value::Boolean(*x))
-            .ok_or_else(|| oob(v.len())),
+        Value::IntegerArray(v) => {
+            let v = v.borrow();
+            v.get(idx)
+                .map(|x| Value::Integer(*x))
+                .ok_or_else(|| oob(v.len()))
+        }
+        Value::RealArray(v) => {
+            let v = v.borrow();
+            v.get(idx)
+                .map(|x| Value::Real(*x))
+                .ok_or_else(|| oob(v.len()))
+        }
+        Value::StringArray(v) => {
+            let v = v.borrow();
+            v.get(idx)
+                .map(|x| Value::String(x.clone()))
+                .ok_or_else(|| oob(v.len()))
+        }
+        Value::BooleanArray(v) => {
+            let v = v.borrow();
+            v.get(idx)
+                .map(|x| Value::Boolean(*x))
+                .ok_or_else(|| oob(v.len()))
+        }
         other => Err(bad(other)),
     }
 }
@@ -562,18 +580,22 @@ fn index_matrix(
     };
     match matrix {
         Value::IntegerMatrix(m) => {
+            let m = m.borrow();
             let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
             Ok(Value::Integer(m[r][c]))
         }
         Value::RealMatrix(m) => {
+            let m = m.borrow();
             let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
             Ok(Value::Real(m[r][c]))
         }
         Value::StringMatrix(m) => {
+            let m = m.borrow();
             let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
             Ok(Value::String(m[r][c].clone()))
         }
         Value::BooleanMatrix(m) => {
+            let m = m.borrow();
             let (r, c) = check(m.len(), m.first().map_or(0, |r| r.len()))?;
             Ok(Value::Boolean(m[r][c]))
         }
@@ -704,10 +726,10 @@ pub fn call_builtin(
             )),
         },
         Builtin::NumRows => match &args[0] {
-            Value::IntegerMatrix(m) => Ok(Value::Integer(m.len() as i32)),
-            Value::RealMatrix(m) => Ok(Value::Integer(m.len() as i32)),
-            Value::StringMatrix(m) => Ok(Value::Integer(m.len() as i32)),
-            Value::BooleanMatrix(m) => Ok(Value::Integer(m.len() as i32)),
+            Value::IntegerMatrix(m) => Ok(Value::Integer(m.borrow().len() as i32)),
+            Value::RealMatrix(m) => Ok(Value::Integer(m.borrow().len() as i32)),
+            Value::StringMatrix(m) => Ok(Value::Integer(m.borrow().len() as i32)),
+            Value::BooleanMatrix(m) => Ok(Value::Integer(m.borrow().len() as i32)),
             _ => Err(eval_error(
                 node_id,
                 format!("Expected Matrix argument in function {name}"),
@@ -715,10 +737,10 @@ pub fn call_builtin(
         },
         Builtin::NumCols => {
             let cols = match &args[0] {
-                Value::IntegerMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
-                Value::RealMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
-                Value::StringMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
-                Value::BooleanMatrix(m) => Some(m.first().map_or(0, |r| r.len())),
+                Value::IntegerMatrix(m) => Some(m.borrow().first().map_or(0, |r| r.len())),
+                Value::RealMatrix(m) => Some(m.borrow().first().map_or(0, |r| r.len())),
+                Value::StringMatrix(m) => Some(m.borrow().first().map_or(0, |r| r.len())),
+                Value::BooleanMatrix(m) => Some(m.borrow().first().map_or(0, |r| r.len())),
                 _ => None,
             };
             cols.map(|c| Value::Integer(c as i32)).ok_or_else(|| {
@@ -789,7 +811,7 @@ mod tests {
                 "n",
                 "arr",
                 ExpressionType::IntegerArray,
-                Some(Value::IntegerArray(vec![10, 20, 30])),
+                Some(Value::int_array(vec![10, 20, 30])),
             )
             .unwrap();
         (symbols, Rng::new(42))
@@ -974,5 +996,31 @@ mod tests {
             };
             assert!((0..10).contains(&v));
         }
+    }
+
+    #[test]
+    fn evaluates_and_and_or_with_short_circuiting() {
+        let (symbols, mut rng) = setup();
+        assert_eq!(
+            eval("(a > 5) && (b < 5)", &symbols, &mut rng).unwrap(),
+            Value::Boolean(true)
+        );
+        assert_eq!(
+            eval("(a > 5) && (b > 5)", &symbols, &mut rng).unwrap(),
+            Value::Boolean(false)
+        );
+        assert_eq!(
+            eval("(a < 5) && (b < 5)", &symbols, &mut rng).unwrap(),
+            Value::Boolean(false)
+        );
+        // Short-circuit: RHS division by zero must NOT be evaluated.
+        assert_eq!(
+            eval("(a < 5) && (1 / 0 == 0)", &symbols, &mut rng).unwrap(),
+            Value::Boolean(false)
+        );
+        assert_eq!(
+            eval("(a > 5) || (1 / 0 == 0)", &symbols, &mut rng).unwrap(),
+            Value::Boolean(true)
+        );
     }
 }

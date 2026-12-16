@@ -8,12 +8,18 @@
 //! reals print with Rust's shortest round-trip form, which matches Scala.js
 //! `Double.toString` for every value FlowRun can produce.
 
+use std::cell::RefCell;
 use std::fmt;
+use std::rc::Rc;
 
 use crate::ast::ExpressionType;
 use crate::errors::FlowRunError;
 
 /// A runtime value: the `RunVal` enum of the Scala interpreter.
+///
+/// Arrays and matrices are wrapped in `Rc<RefCell<...>>` so passing them into
+/// user functions shares the underlying mutable buffer by reference — matching
+/// Scala `Array[T]` / `Array[Array[T]]` semantics (e.g. in-place sorting).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     /// `NoVal`: the absence of a value (`Void`, prints as `()`).
@@ -22,17 +28,49 @@ pub enum Value {
     Real(f64),
     String(String),
     Boolean(bool),
-    IntegerArray(Vec<i32>),
-    RealArray(Vec<f64>),
-    StringArray(Vec<String>),
-    BooleanArray(Vec<bool>),
-    IntegerMatrix(Vec<Vec<i32>>),
-    RealMatrix(Vec<Vec<f64>>),
-    StringMatrix(Vec<Vec<String>>),
-    BooleanMatrix(Vec<Vec<bool>>),
+    IntegerArray(Rc<RefCell<Vec<i32>>>),
+    RealArray(Rc<RefCell<Vec<f64>>>),
+    StringArray(Rc<RefCell<Vec<String>>>),
+    BooleanArray(Rc<RefCell<Vec<bool>>>),
+    IntegerMatrix(Rc<RefCell<Vec<Vec<i32>>>>),
+    RealMatrix(Rc<RefCell<Vec<Vec<f64>>>>),
+    StringMatrix(Rc<RefCell<Vec<Vec<String>>>>),
+    BooleanMatrix(Rc<RefCell<Vec<Vec<bool>>>>),
 }
 
 impl Value {
+    pub fn int_array(values: Vec<i32>) -> Self {
+        Value::IntegerArray(Rc::new(RefCell::new(values)))
+    }
+
+    pub fn real_array(values: Vec<f64>) -> Self {
+        Value::RealArray(Rc::new(RefCell::new(values)))
+    }
+
+    pub fn string_array(values: Vec<String>) -> Self {
+        Value::StringArray(Rc::new(RefCell::new(values)))
+    }
+
+    pub fn bool_array(values: Vec<bool>) -> Self {
+        Value::BooleanArray(Rc::new(RefCell::new(values)))
+    }
+
+    pub fn int_matrix(values: Vec<Vec<i32>>) -> Self {
+        Value::IntegerMatrix(Rc::new(RefCell::new(values)))
+    }
+
+    pub fn real_matrix(values: Vec<Vec<f64>>) -> Self {
+        Value::RealMatrix(Rc::new(RefCell::new(values)))
+    }
+
+    pub fn string_matrix(values: Vec<Vec<String>>) -> Self {
+        Value::StringMatrix(Rc::new(RefCell::new(values)))
+    }
+
+    pub fn bool_matrix(values: Vec<Vec<bool>>) -> Self {
+        Value::BooleanMatrix(Rc::new(RefCell::new(values)))
+    }
+
     /// The static type this value carries (`RunVal.tpe`).
     pub fn tpe(&self) -> ExpressionType {
         match self {
@@ -60,14 +98,14 @@ impl Value {
             Value::Real(v) => v.to_string(),
             Value::String(s) => s.clone(),
             Value::Boolean(b) => b.to_string(),
-            Value::IntegerArray(v) => join(v, |x| x.to_string()),
-            Value::RealArray(v) => join(v, |x| x.to_string()),
-            Value::StringArray(v) => join(v, |x| x.clone()),
-            Value::BooleanArray(v) => join(v, |x| x.to_string()),
-            Value::IntegerMatrix(v) => matrix(v, |x| x.to_string()),
-            Value::RealMatrix(v) => matrix(v, |x| x.to_string()),
-            Value::StringMatrix(v) => matrix(v, |x| x.clone()),
-            Value::BooleanMatrix(v) => matrix(v, |x| x.to_string()),
+            Value::IntegerArray(v) => join(&v.borrow(), |x| x.to_string()),
+            Value::RealArray(v) => join(&v.borrow(), |x| x.to_string()),
+            Value::StringArray(v) => join(&v.borrow(), |x| x.clone()),
+            Value::BooleanArray(v) => join(&v.borrow(), |x| x.to_string()),
+            Value::IntegerMatrix(v) => matrix(&v.borrow(), |x| x.to_string()),
+            Value::RealMatrix(v) => matrix(&v.borrow(), |x| x.to_string()),
+            Value::StringMatrix(v) => matrix(&v.borrow(), |x| x.clone()),
+            Value::BooleanMatrix(v) => matrix(&v.borrow(), |x| x.to_string()),
         }
     }
 
@@ -152,14 +190,14 @@ impl Value {
     pub fn len(&self) -> Option<usize> {
         match self {
             Value::String(s) => Some(s.chars().count()),
-            Value::IntegerArray(v) => Some(v.len()),
-            Value::RealArray(v) => Some(v.len()),
-            Value::StringArray(v) => Some(v.len()),
-            Value::BooleanArray(v) => Some(v.len()),
-            Value::IntegerMatrix(v) => Some(v.len()),
-            Value::RealMatrix(v) => Some(v.len()),
-            Value::StringMatrix(v) => Some(v.len()),
-            Value::BooleanMatrix(v) => Some(v.len()),
+            Value::IntegerArray(v) => Some(v.borrow().len()),
+            Value::RealArray(v) => Some(v.borrow().len()),
+            Value::StringArray(v) => Some(v.borrow().len()),
+            Value::BooleanArray(v) => Some(v.borrow().len()),
+            Value::IntegerMatrix(v) => Some(v.borrow().len()),
+            Value::RealMatrix(v) => Some(v.borrow().len()),
+            Value::StringMatrix(v) => Some(v.borrow().len()),
+            Value::BooleanMatrix(v) => Some(v.borrow().len()),
             _ => None,
         }
     }
@@ -206,16 +244,16 @@ mod tests {
 
     #[test]
     fn renders_arrays_and_matrices_like_the_original() {
-        assert_eq!(Value::IntegerArray(vec![1, 2, 3]).value_string(), "[1,2,3]");
+        assert_eq!(Value::int_array(vec![1, 2, 3]).value_string(), "[1,2,3]");
         assert_eq!(
-            Value::StringArray(vec!["a".into(), "b".into()]).value_string(),
+            Value::string_array(vec!["a".into(), "b".into()]).value_string(),
             "[a,b]"
         );
         assert_eq!(
-            Value::IntegerMatrix(vec![vec![1, 2], vec![3, 4]]).value_string(),
+            Value::int_matrix(vec![vec![1, 2], vec![3, 4]]).value_string(),
             "[[1,2],\n [3,4]]"
         );
-        assert_eq!(Value::IntegerArray(vec![]).value_string(), "[]");
+        assert_eq!(Value::int_array(vec![]).value_string(), "[]");
     }
 
     #[test]
@@ -224,7 +262,7 @@ mod tests {
         assert_eq!(Value::Integer(1).value_and_type_string(), "1: Integer");
         assert_eq!(Value::Real(1.5).value_and_type_string(), "1.5: Real");
         assert_eq!(
-            Value::IntegerMatrix(vec![vec![1]]).value_and_type_string(),
+            Value::int_matrix(vec![vec![1]]).value_and_type_string(),
             "[[1]]: Integer[][]"
         );
     }
