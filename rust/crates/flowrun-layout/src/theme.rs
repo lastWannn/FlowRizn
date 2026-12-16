@@ -129,7 +129,7 @@ impl FlowRunTheme {
             io_node: Color::new("#0277bd", "#01436d", "white"),
             output_node: Color::new("#0f766e", "#094a45", "white"),
             loop_node: Color::new("#ffd166", "#8f6400", "black"),
-            call_node: Color::new("#4338ca", "#1e1b4b", "white"),
+            call_node: Color::new("#015692", "#002a3a", "white"),
             comment_node: Color::new("#f1f5f9", "#64748b", "#334155"),
         }
     }

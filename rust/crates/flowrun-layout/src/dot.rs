@@ -11,20 +11,6 @@ use crate::geometry::{dimensions, edge_attrs, first_node_id, label, pos, to_grap
 use crate::theme::{FlowRunTheme, SymbolStyle};
 use flowrun_core::{Function, Statement};
 
-fn record_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '{' | '}' | '|' | '<' | '>' | '"' | '\\' => {
-                out.push('\\');
-                out.push(ch);
-            }
-            _ => out.push(ch),
-        }
-    }
-    out
-}
-
 /// Emit the whole `digraph { … }` document for one function.
 pub fn generate(function: &Function, theme: &FlowRunTheme) -> String {
     let mut gen = Gen::new(function, theme);
@@ -124,21 +110,12 @@ impl<'a> Gen<'a> {
             }
             Statement::Declare { id, .. } => {
                 let verbose = declare_verbose(stmt);
-                let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
-                    flat(&format!(
-                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{verbose}\" shape=\"hexagon\" {}]",
-                        pos(x, y, 0),
-                        dimensions(&g, true),
-                        theme.declare_node.graphviz_colors()
-                    ))
-                } else {
-                    flat(&format!(
-                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{verbose}\" {}]",
-                        pos(x, y, 0),
-                        dimensions(&g, false),
-                        theme.declare_node.graphviz_colors()
-                    ))
-                };
+                let dot = flat(&format!(
+                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{verbose}\" {}]",
+                    pos(x, y, 0),
+                    dimensions(&g, false),
+                    theme.declare_node.graphviz_colors()
+                ));
                 (dot, y)
             }
             Statement::Assign { id, .. } => {
@@ -187,23 +164,12 @@ impl<'a> Gen<'a> {
                 (dot, y)
             }
             Statement::Call { id, .. } => {
-                let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
-                    let rec_lbl = record_escape(&lbl);
-                    let padded = format!("   {lbl}   ");
-                    flat(&format!(
-                        "{id} [id=\"{stmt_id}\" {} {} {group} shape=\"record\" label=\" |  {rec_lbl}  | \" tooltip=\"{g}\" {}]",
-                        pos(x, y, 0),
-                        dimensions(&padded, true),
-                        theme.call_node.graphviz_colors()
-                    ))
-                } else {
-                    flat(&format!(
-                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" {}]",
-                        pos(x, y, 0),
-                        dimensions(&g, false),
-                        theme.call_node.graphviz_colors()
-                    ))
-                };
+                let dot = flat(&format!(
+                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" {}]",
+                    pos(x, y, 0),
+                    dimensions(&g, false),
+                    theme.call_node.graphviz_colors()
+                ));
                 (dot, y)
             }
             Statement::Comment { id, .. } => {
