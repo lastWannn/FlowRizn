@@ -574,6 +574,9 @@
             right: 0.65rem;
             bottom: 0.65rem;
             z-index: 8;
+            max-width: calc(100% - 165px);
+            max-height: 36%;
+            overflow: auto;
         }
 
         .flowrun-debug-vars table {
@@ -3716,6 +3719,7 @@
             border-color: #293c57 !important;
         }
         [data-theme="dark"] .flowrun-zoom-controls button {
+            background: transparent !important;
             color: #94a3b8 !important;
         }
         [data-theme="dark"] .flowrun-zoom-controls .flowrun-zoom-pct {
