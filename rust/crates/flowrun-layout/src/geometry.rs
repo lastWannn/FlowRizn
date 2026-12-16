@@ -68,13 +68,27 @@ pub fn wrap_label(text: &str, max_cols: usize, max_lines: usize) -> String {
     lines.join("\n")
 }
 
-/// Graphviz node width in inches for a label, with the diamond `luft` slack.
+/// Graphviz node width in inches for a label, with the diamond/parallelogram `luft` slack.
 /// Supports multiline labels separated by `\n` or Graphviz-escaped `\\n`.
+/// Multiline slanted shapes (`luft == true`) get extra horizontal slack so top-left
+/// and bottom-right characters never touch the slanted parallelogram walls.
 pub fn node_width(label: &str, luft: bool) -> f64 {
-    let extra = if luft { 0.5 } else { 0.2 };
-    let max_chars = label
+    let lines: Vec<&str> = label
         .split('\n')
         .flat_map(|s| s.split("\\n"))
+        .collect();
+    let line_count = lines.len().max(1);
+    let extra = if luft {
+        0.5 + if line_count > 1 {
+            0.35 + (line_count - 1) as f64 * 0.35
+        } else {
+            0.0
+        }
+    } else {
+        0.2
+    };
+    let max_chars = lines
+        .iter()
         .map(|line| line.chars().count())
         .max()
         .unwrap_or(0);
