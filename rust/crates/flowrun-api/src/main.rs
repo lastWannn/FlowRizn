@@ -1208,7 +1208,7 @@ fn handle_save_program(
             stream,
             "401 Unauthorized",
             "application/json",
-            "{\"error\":\"login_required\",\"message\":\"Silakan masuk dengan Google untuk menyimpan program.\"}",
+            "{\"error\":\"login_required\",\"message\":\"Masuk dengan Google terlebih dahulu untuk menyimpan proyek.\"}",
         );
     }
     if body.len() > 1 << 20 {
@@ -1321,7 +1321,7 @@ fn handle_save_program(
                     stream,
                     "403 Forbidden",
                     "application/json",
-                    "{\"error\":\"forbidden\",\"message\":\"Program ini milik akun lain. Gunakan Fork untuk menyalin ke akun Anda.\"}",
+                    "{\"error\":\"forbidden\",\"message\":\"Proyek ini milik akun lain. Buat salinan untuk mengeditnya.\"}",
                 );
             }
         }
@@ -1513,7 +1513,7 @@ fn handle_get_program(
             stream,
             "403 Forbidden",
             "application/json",
-            "{\"error\":\"private\",\"message\":\"Program ini bersifat privat oleh pemiliknya.\"}",
+            "{\"error\":\"private\",\"message\":\"Proyek ini bersifat privat.\"}",
         );
     }
     // Strip internal ownerSub before returning to client, attach isOwner flag
@@ -1637,38 +1637,38 @@ fn examples_json() -> String {
     let raw_list = [
         (
             "fibonacci",
-            "Fibonacci 10",
-            "Deret 10 bilangan Fibonacci pertama menggunakan For Loop",
+            "Deret Fibonacci",
+            "Menghasilkan 10 bilangan Fibonacci pertama dengan For Loop",
             SAMPLE,
         ),
         (
             "input_echo",
             "Input & Sapaan",
-            "Contoh membaca input pengguna lalu mencetak hasil ke Output",
+            "Membaca masukan pengguna lalu menampilkannya ke Output",
             EX_INPUT_ECHO,
         ),
         (
             "loops",
-            "Perulangan (For, While, Do-While)",
-            "Contoh lengkap tiga jenis perulangan dan percabangan If",
+            "Perulangan Lengkap",
+            "Latihan For, While, Do-While, dan percabangan If",
             EX_LOOPS,
         ),
         (
             "functions",
-            "Fungsi & Pemanggilan (Call)",
-            "Memecah logika ke fungsi terpisah dengan parameter & return",
+            "Fungsi & Parameter",
+            "Memecah logika ke fungsi terpisah lengkap dengan nilai balik",
             EX_FUNCTIONS,
         ),
         (
             "arrays",
             "Array & Indeks",
-            "Deklarasi array, pengisian elemen dalam loop, dan pembacaan",
+            "Deklarasi array, pengisian data dalam loop, dan pembacaan elemen",
             EX_ARRAYS,
         ),
         (
             "input_math",
-            "Kalkulasi Input",
-            "Membaca beberapa input angka lalu memproses hasil hitungan",
+            "Hitung Input Angka",
+            "Membaca beberapa angka lalu menghitung hasilnya secara otomatis",
             EX_INPUT,
         ),
     ];

@@ -1652,44 +1652,44 @@
     <template id="flowrun-template">
         <div class="flowrun-functions-list flowrun--panel">
             <div class="flowrun-fun-chooser"></div>
-            <button class="flowrun-btn-fun-add" title="Add new function"> <span class="material-icons">add</span> </button>
+            <button class="flowrun-btn-fun-add" title="Tambah fungsi"> <span class="material-icons">add</span> </button>
         </div>
 
         <div class="flowrun-diagram flowrun--panel">
             <div class="flowrun-draw-io-btns">
-                <button class="flowrun-btn-library" title="Program Tersimpan &amp; Contoh"> <span class="material-icons">folder_open</span> </button>
-                <button class="flowrun-btn-save" title="Simpan ke Server (Ctrl/Cmd+S)"> <span class="material-icons">save</span> </button>
-                <button class="flowrun-btn-share" title="Bagikan Link &amp; Embed"> <span class="material-icons">share</span> </button>
-                <button class="flowrun-btn-download" title="Export Gambar &amp; Dokumen (PNG, SVG, JPG, WebP, PDF, HTML, Mermaid, Kode)"> <span class="material-icons">file_download</span> </button>
-                <button class="flowrun-btn-load" title="Buka file .flowrun dari komputer"> <span class="material-icons">file_upload</span> </button>
+                <button class="flowrun-btn-library" title="Proyek &amp; Template"> <span class="material-icons">folder_open</span> </button>
+                <button class="flowrun-btn-save" title="Simpan (Ctrl+S)"> <span class="material-icons">save</span> </button>
+                <button class="flowrun-btn-share" title="Bagikan"> <span class="material-icons">share</span> </button>
+                <button class="flowrun-btn-download" title="Ekspor"> <span class="material-icons">file_download</span> </button>
+                <button class="flowrun-btn-load" title="Impor file .flowrun"> <span class="material-icons">file_upload</span> </button>
             </div>
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
-                <button class="flowrun-btn-layout" title="Atur posisi & ukuran panel"><span class="material-icons">view_quilt</span></button>
-                <button class="flowrun-btn-config" title="Settings"><span class="material-icons">settings</span></button>
+                <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
+                <button class="flowrun-btn-config" title="Pengaturan"><span class="material-icons">settings</span></button>
                 <button class="flowrun-btn-zoom-reset" title="Reset zoom"><span class="material-icons">zoom_out_map</span></button>
             </div>
             <div class="flowrun-draw-exec-btns">
-                <button class="flowrun-btn-undo" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"> <span class="material-icons">undo</span> </button>
-                <button class="flowrun-btn-redo" title="Redo (Ctrl/Cmd+Shift+Z or Ctrl+Y)" aria-label="Redo"> <span class="material-icons">redo</span> </button>
-                <button class="flowrun-btn-run" title="Run"> <span class="material-icons">play_arrow</span> </button>
-                <button class="flowrun-btn-run-step" title="Run Step By Step"> <span class="material-icons">skip_next</span> </button>
-                <button class="flowrun-btn-breakpoint" title="Select an executable statement, then toggle its temporary breakpoint" aria-label="Toggle breakpoint"> <span class="material-icons">fiber_manual_record</span> </button>
-                <button class="flowrun-btn-stop flowrun--disabled" title="Stop"> <span class="material-icons">stop</span> </button>
+                <button class="flowrun-btn-undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan"> <span class="material-icons">undo</span> </button>
+                <button class="flowrun-btn-redo" title="Ulangi (Ctrl+Shift+Z)" aria-label="Ulangi"> <span class="material-icons">redo</span> </button>
+                <button class="flowrun-btn-run" title="Jalankan"> <span class="material-icons">play_arrow</span> </button>
+                <button class="flowrun-btn-run-step" title="Jalankan per langkah"> <span class="material-icons">skip_next</span> </button>
+                <button class="flowrun-btn-breakpoint" title="Pasang atau hapus breakpoint" aria-label="Breakpoint"> <span class="material-icons">fiber_manual_record</span> </button>
+                <button class="flowrun-btn-stop flowrun--disabled" title="Hentikan"> <span class="material-icons">stop</span> </button>
                 <span class="flowrun-auth-sep"></span>
-                <button type="button" class="flowrun-btn-auth" title="Masuk dengan Google untuk menyimpan program"> </button>
+                <button type="button" class="flowrun-btn-auth" title="Masuk dengan Google"> </button>
             </div>
             <div class="flowrun-canvas-shell">
                 <aside class="flowrun-palette" aria-label="Komponen Flowchart">
                     <div class="flowrun-palette-header">
                         <span class="flowrun-palette-title">KOMPONEN</span>
-                        <button type="button" class="flowrun-palette-toggle" title="Ciutkan / lebarkan panel komponen">
+                        <button type="button" class="flowrun-palette-toggle" title="Sembunyikan / tampilkan panel">
                             <span class="material-icons" style="font-size:16px">chevron_left</span>
                         </button>
                     </div>
                     <div class="flowrun-palette-list"></div>
-                    <div class="flowrun-palette-hint">Tarik ke garis panah</div>
+                    <div class="flowrun-palette-hint">Seret ke garis alur</div>
                 </aside>
                 <div class="flowrun-draw-wrap">
                     <div class="flowrun-draw"> </div>
@@ -1706,23 +1706,23 @@
                 <div class="flowrun-output-syntax"></div>
                 <div class="flowrun-output-runtime"></div>
             </div>
-            <button class="flowrun-btn-clear-output" title="Clear Output"> <span class="material-icons">clear</span> </button>
+            <button class="flowrun-btn-clear-output" title="Bersihkan output"> <span class="material-icons">clear</span> </button>
         </div>
 
         <div class="flowrun-gen-code flowrun--panel line-numbers">
             <pre class="flowrun-code"></pre>
             <div class="flowrun-gen-code-btns">
-                <button class="flowrun-btn-copy-gencode" title="Copy Generated Code"> <span class="material-icons">code</span> </button>
+                <button class="flowrun-btn-copy-gencode" title="Salin kode"> <span class="material-icons">code</span> </button>
                 <select class="flowrun-gencode-lang"></select>
             </div>
         </div>
 
         <!-- this whole div will be deleted -->
         <div class="flowrun-template-transient">
-            <button class="flowrun-btn-fun-delete" title="Delete function"> <span class="material-icons">remove</span> </button>
-            <button class="flowrun-btn-duplicate-fun" title="Duplicate function (calls keep their original targets)" aria-label="Duplicate function"> <span class="material-icons">content_copy</span> </button>
-            <button class="flowrun-btn-fun-add-param" title="Add new parameter"> <span class="material-icons">add</span> </button>
-            <button class="flowrun-btn-fun-delete-param" title="Delete parameter"> <span class="material-icons">remove</span> </button>
+            <button class="flowrun-btn-fun-delete" title="Hapus fungsi"> <span class="material-icons">remove</span> </button>
+            <button class="flowrun-btn-duplicate-fun" title="Duplikat fungsi" aria-label="Duplikat fungsi"> <span class="material-icons">content_copy</span> </button>
+            <button class="flowrun-btn-fun-add-param" title="Tambah parameter"> <span class="material-icons">add</span> </button>
+            <button class="flowrun-btn-fun-delete-param" title="Hapus parameter"> <span class="material-icons">remove</span> </button>
             <select class="flowrun-input-select"></select>
             <input class="flowrun-input-text" type="text" size="10">
             <input type="radio" class="flowrun-input-radio">
@@ -1746,42 +1746,42 @@
         </div>
 
         <div class="flowrun-node-context-menu flowrun-context-menu">
-            <button class="flowrun-copy-stmt"> <span class="material-icons">content_copy</span> Copy</button>
-            <button class="flowrun-delete"> <span class="material-icons">remove</span> Delete</button>
+            <button class="flowrun-copy-stmt"> <span class="material-icons">content_copy</span> Salin</button>
+            <button class="flowrun-delete"> <span class="material-icons">remove</span> Hapus</button>
         </div>
 
         <dialog class="flowrun-config">
-            <button class="flowrun-btn-config-close"><span class="material-icons">close</span></button>
+            <button class="flowrun-btn-config-close" title="Tutup"><span class="material-icons">close</span></button>
             <div class="flowrun-config-layout">
                 <label>
                     <input class="flowrun-cb-show-functions" type="checkbox">
-                    Show functions
+                    Tampilkan panel fungsi
                 </label>
                 <label>
                     <input class="flowrun-cb-show-gen-code" type="checkbox">
-                    Show generated code
+                    Tampilkan kode sumber
                 </label>
                 <label>
                     <input class="flowrun-cb-show-debug-vars" type="checkbox">
-                    Show debug variables
+                    Tampilkan variabel debug
                 </label>
                 <label>
                     <input class="flowrun-cb-show-io-btns" type="checkbox">
-                    Show import/export buttons
+                    Tampilkan tombol file
                 </label>
                 <label>
                     <input class="flowrun-cb-use-input-prompt" type="checkbox">
-                    Use input prompt
+                    Gunakan prompt input
                 </label>
                 <label>
                     <input class="flowrun-cb-echo-entered-value" type="checkbox">
-                    Echo entered value
+                    Tampilkan nilai input di output
                 </label>
                 <label style="margin-top:0.4rem;padding-top:0.4rem;border-top:1px solid #dbe7ea;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                    <span>Gaya Simbol</span>
+                    <span>Gaya simbol</span>
                     <select class="flowrun-sel-symbol-style" style="padding:2px 6px;border:1px solid #9ec5d1;border-radius:4px;font-size:12px;">
-                        <option value="iso">Standar ISO 5807</option>
-                        <option value="classic">FlowRun Classic</option>
+                        <option value="iso">ISO 5807 (Standar)</option>
+                        <option value="classic">Klasik FlowRun</option>
                     </select>
                 </label>
             </div>
@@ -2114,8 +2114,8 @@
             if (el.saveButton) {
                 el.saveButton.classList.toggle('is-dirty', isDirty && !readOnlyMode);
                 el.saveButton.title = currentCloudId
-                    ? (isDirty ? `Simpan perubahan ke #${currentCloudId} (Ctrl+S)` : `Tersimpan di server (#${currentCloudId}) · Ctrl+S`)
-                    : 'Simpan ke Server (Ctrl/Cmd+S)';
+                    ? (isDirty ? 'Simpan perubahan (Ctrl+S)' : `Tersimpan (#${currentCloudId}) · Ctrl+S`)
+                    : 'Simpan (Ctrl+S)';
             }
         }
 
@@ -2434,7 +2434,7 @@
                     keys.forEach((key, idx) => {
                         if (idx > 0) {
                             const innerSp = makeSplitter(isHorizDock ? 'v' : 'h');
-                            innerSp.title = 'Tarik untuk mengubah ukuran · Klik 2x untuk reset';
+                            innerSp.title = 'Geser untuk ubah ukuran · Klik 2× untuk reset';
                             bindInnerSplitter(innerSp, isHorizDock, keys[idx - 1], key);
                             dockElem.append(innerSp);
                         }
@@ -3407,7 +3407,7 @@
             });
 
             el.dropLayer.innerText = '';
-            const actionLabel = excludedIds ? 'Pindahkan ke sini' : 'Sisipkan di sini';
+            const actionLabel = excludedIds ? 'Pindah ke sini' : 'Taruh di sini';
             const list = [];
             for (const target of groups.values()) {
                 const { x, y } = target.bestMid;
@@ -3666,7 +3666,7 @@
                     const onInitUp = () => {
                         cleanupInit();
                         if (!started) {
-                            toast(`Tarik "${item.label}" lalu lepas ke salah satu garis panah flowchart`, '#015692');
+                            toast(`Seret "${item.label}" lalu lepas di garis alur`, '#015692');
                         }
                     };
                     const cleanupInit = () => {
@@ -4235,7 +4235,7 @@
             const ext = codeFileExt(program.config.lang);
             const blob = new Blob([lastCodeText || ''], { type: 'text/plain;charset=utf-8' });
             downloadBlob(blob, `${safeFilename(program.name)}.${ext}`);
-            toast(`Kode sumber (.${ext}) diunduh`, '#258139');
+            toast(`Kode .${ext} diunduh`, '#258139');
         }
 
         function exportSvgFile(opts = {}) {
@@ -4243,7 +4243,7 @@
             if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
             const blob = new Blob([res.xml], { type: 'image/svg+xml;charset=utf-8' });
             downloadBlob(blob, `${safeFilename(program.name)}.svg`);
-            toast('Diagram SVG diunduh', '#258139');
+            toast('SVG diunduh', '#258139');
         }
 
         async function exportRasterFile(format, opts = {}) {
@@ -4260,16 +4260,16 @@
                     bg: opts.bg || 'white',
                 });
                 downloadBlob(blob, `${safeFilename(program.name)}.${cfg.ext}`);
-                toast(`Gambar ${cfg.label} (${width}×${height} px) diunduh`, '#258139');
+                toast(`${cfg.label} diunduh (${width}×${height})`, '#258139');
             } catch (e) {
-                toast(`Gagal export ${cfg.label}: ${e.message}`, '#d32f2f');
+                toast(`Gagal mengekspor ${cfg.label}: ${e.message}`, '#d32f2f');
             }
         }
 
         async function copyDiagramImage(opts = {}) {
             try {
                 if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-                    toast('Browser tidak mendukung salin gambar ke clipboard — gunakan unduh PNG', '#ffd166');
+                    toast('Browser belum mendukung salin gambar — gunakan unduh PNG', '#ffd166');
                     return;
                 }
                 const { blob, width, height } = await renderDiagramToBlob({
@@ -4278,7 +4278,7 @@
                     bg: opts.bg || 'white',
                 });
                 await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                toast(`Gambar PNG (${width}×${height}) disalin ke clipboard!`, '#258139');
+                toast(`Gambar disalin (${width}×${height})`, '#258139');
             } catch (e) {
                 toast('Gagal menyalin gambar: ' + e.message, '#d32f2f');
             }
@@ -4295,7 +4295,7 @@
                 const buf = new Uint8Array(await blob.arrayBuffer());
                 const pdfBlob = buildPdfFromJpegBytes(buf, width, height, svgWidth, svgHeight);
                 downloadBlob(pdfBlob, `${safeFilename(program.name)}.pdf`);
-                toast(`Dokumen PDF (${Math.round(pdfBlob.size / 1024)} KB) diunduh`, '#258139');
+                toast(`PDF diunduh (${Math.round(pdfBlob.size / 1024)} KB)`, '#258139');
             } catch (e) {
                 toast('Gagal membuat PDF: ' + e.message, '#d32f2f');
             }
@@ -4328,7 +4328,7 @@
 <div class="wrap">
   <div class="card">
     <h1>${escHtml(program.name)}</h1>
-    <div class="meta">Fungsi: ${escHtml(funLabel(currFun()))} · Diekspor ${escHtml(fmtTime(new Date()))} · FlowRun Rust</div>
+    <div class="meta">Fungsi ${escHtml(funLabel(currFun()))} · ${escHtml(fmtTime(new Date()))} · FlowRun</div>
   </div>
   <div class="card svg-box">${res.xml}</div>
   <div class="card">
@@ -4340,7 +4340,7 @@
 </html>`;
             const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
             downloadBlob(blob, `${safeFilename(program.name)}.html`);
-            toast('File HTML mandiri diunduh', '#258139');
+            toast('HTML diunduh', '#258139');
         }
 
         function exportMarkdownFile() {
@@ -4349,14 +4349,14 @@
             const md = `# ${program.name}\n\n## Flowchart (${funLabel(currFun())})\n\n\`\`\`mermaid\n${mmd}\n\`\`\`\n\n## Kode Sumber (${lang})\n\n\`\`\`${lang}\n${lastCodeText || ''}\n\`\`\`\n`;
             const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
             downloadBlob(blob, `${safeFilename(program.name)}.md`);
-            toast('Dokumen Markdown + Mermaid (.md) diunduh', '#258139');
+            toast('Markdown (.md) diunduh', '#258139');
         }
 
         function printFlowchart(opts = {}) {
             const res = buildStandaloneSvgString({ bg: opts.bg === 'grid' ? 'grid' : 'white' });
             if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
             const w = window.open('', '_blank', 'width=960,height=760');
-            if (!w) { toast('Popup diblokir — gunakan Export PDF langsung', '#ffd166'); return; }
+            if (!w) { toast('Popup diblokir — gunakan unduh PDF saja', '#ffd166'); return; }
             const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             w.document.write(`<!DOCTYPE html><html><head><title>${esc(program.name)}</title><style>body{margin:20px;font-family:system-ui,sans-serif;text-align:center;}h2{color:#015692;margin:0 0 12px;}svg{max-width:100%;height:auto;}@media print{body{margin:0;}}</style></head><body><h2>${esc(program.name)}</h2>${res.xml}</body></html>`);
             w.document.close();
@@ -4372,7 +4372,7 @@
             const ext = codeFileExt(program.config.lang);
             dlg.innerHTML = `
                 <div class="fm-head">
-                    <h3><span class="material-icons">file_download</span> Export Flowchart &amp; Dokumen</h3>
+                    <h3><span class="material-icons">file_download</span> Ekspor</h3>
                     <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
                 </div>
                 <div class="fm-body">
@@ -4380,15 +4380,15 @@
                         <div class="ex-preview-box"></div>
                         <div class="ex-opts-col">
                             <div class="ex-opt-row">
-                                <span class="ex-opt-label">Resolusi Gambar</span>
+                                <span class="ex-opt-label">Resolusi</span>
                                 <div class="ex-seg" data-opt="scale">
-                                    <button type="button" data-val="1">1× Standar</button>
+                                    <button type="button" data-val="1">1×</button>
                                     <button type="button" data-val="2">2× HD</button>
-                                    <button type="button" data-val="3">3× Ultra HD</button>
+                                    <button type="button" data-val="3">3× Ultra</button>
                                 </div>
                             </div>
                             <div class="ex-opt-row">
-                                <span class="ex-opt-label">Latar Belakang</span>
+                                <span class="ex-opt-label">Latar</span>
                                 <div class="ex-seg" data-opt="bg">
                                     <button type="button" data-val="white">Putih</button>
                                     <button type="button" data-val="transparent">Transparan</button>
@@ -4403,55 +4403,55 @@
                     <div class="ex-grid">
                         <button type="button" class="ex-tile primary" data-act="png">
                             <span class="material-icons">image</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">PNG (HD)</span><span class="ex-tile-sub">Gambar tajam</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">PNG</span><span class="ex-tile-sub">Resolusi tinggi</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="svg">
                             <span class="material-icons">crop_original</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">SVG Vektor</span><span class="ex-tile-sub">Zoom tak terbatas</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">SVG</span><span class="ex-tile-sub">Vektor tajam</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="pdf">
                             <span class="material-icons">picture_as_pdf</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">PDF Dokumen</span><span class="ex-tile-sub">Siap cetak / kirim</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">PDF</span><span class="ex-tile-sub">Siap cetak &amp; kirim</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="jpg">
                             <span class="material-icons">photo</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">JPG / JPEG</span><span class="ex-tile-sub">Ukuran ringan</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">JPG</span><span class="ex-tile-sub">Ukuran ringkas</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="webp">
                             <span class="material-icons">photo_library</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">WebP</span><span class="ex-tile-sub">Modern &amp; hemat</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">WebP</span><span class="ex-tile-sub">Kompresi modern</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="copy-img">
                             <span class="material-icons">content_copy</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Salin Gambar</span><span class="ex-tile-sub">Tempel ke WA/Docs</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Salin Gambar</span><span class="ex-tile-sub">Tempel ke chat/dokumen</span></span>
                         </button>
                     </div>
 
-                    <div class="ex-section-title">Web, Laporan &amp; Kode</div>
+                    <div class="ex-section-title">Web, Kode &amp; Proyek</div>
                     <div class="ex-grid">
                         <button type="button" class="ex-tile" data-act="html">
                             <span class="material-icons">public</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">HTML Mandiri</span><span class="ex-tile-sub">Diagram + Kode offline</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">HTML</span><span class="ex-tile-sub">Halaman offline</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="md">
                             <span class="material-icons">article</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Markdown / Mermaid</span><span class="ex-tile-sub">Diagram .md</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Markdown</span><span class="ex-tile-sub">Diagram Mermaid (.md)</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="code">
                             <span class="material-icons">code</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Kode Sumber</span><span class="ex-tile-sub">Unduh file .${ext}</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Kode Sumber</span><span class="ex-tile-sub">File .${ext}</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="flowrun">
                             <span class="material-icons">description</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Proyek .flowrun</span><span class="ex-tile-sub">Cadangan JSON</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">File .flowrun</span><span class="ex-tile-sub">Format proyek asli</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="dot">
                             <span class="material-icons">account_tree</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Graphviz .dot</span><span class="ex-tile-sub">Sumber tata letak</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Graphviz .dot</span><span class="ex-tile-sub">Struktur graf</span></span>
                         </button>
                         <button type="button" class="ex-tile" data-act="print">
                             <span class="material-icons">print</span>
-                            <span class="ex-tile-text"><span class="ex-tile-name">Cetak Langsung</span><span class="ex-tile-sub">Dialog printer</span></span>
+                            <span class="ex-tile-text"><span class="ex-tile-name">Cetak</span><span class="ex-tile-sub">Kirim ke printer</span></span>
                         </button>
                     </div>
 
@@ -4484,7 +4484,7 @@
                     const pw = Math.round(svgRes.width * sc);
                     const ph = Math.round(svgRes.height * sc);
                     const bgLbl = exportPrefs.bg === 'transparent' ? 'Transparan' : (exportPrefs.bg === 'grid' ? 'Grid' : 'Putih');
-                    dimNote.textContent = `Output: ${pw} × ${ph} px · Latar ${bgLbl}`;
+                    dimNote.textContent = `${pw} × ${ph} px · ${bgLbl}`;
                 } else {
                     previewBox.textContent = 'Kosong';
                     dimNote.textContent = '';
@@ -4520,11 +4520,11 @@
                 else if (act === 'print') printFlowchart(opts);
                 else if (act === 'copy-svg') {
                     const r = buildStandaloneSvgString(opts);
-                    if (r) copyToClipboard(r.xml, 'Kode SVG disalin ke clipboard.');
+                    if (r) copyToClipboard(r.xml, 'SVG disalin');
                 }
-                else if (act === 'copy-mermaid') copyToClipboard(generateMermaid(currFun()), 'Diagram Mermaid disalin ke clipboard.');
-                else if (act === 'copy-json') copyToClipboard(JSON.stringify(program, null, 2), 'Source JSON disalin ke clipboard.');
-                else if (act === 'copy-dot') copyToClipboard(currentDOT(), 'DOT disalin ke clipboard.');
+                else if (act === 'copy-mermaid') copyToClipboard(generateMermaid(currFun()), 'Mermaid disalin');
+                else if (act === 'copy-json') copyToClipboard(JSON.stringify(program, null, 2), 'JSON disalin');
+                else if (act === 'copy-dot') copyToClipboard(currentDOT(), 'DOT disalin');
                 else if (act === 'paste-json') {
                     dlg.close();
                     if (isRunning) return;
@@ -4536,7 +4536,7 @@
                             if (txt && txt.trim()) { replaceProgramFromJson(txt); return; }
                         } catch (_) {}
                     }
-                    showClipFallback('Tempel Source JSON FlowRun', '', txt => replaceProgramFromJson(txt));
+                    showClipFallback('Tempel JSON FlowRun', '', txt => replaceProgramFromJson(txt));
                 }
             };
 
@@ -4623,7 +4623,7 @@
                 el.authButton.title = `${authUser.name} (${authUser.email})`;
             } else {
                 el.authButton.innerHTML = `${GOOGLE_G_SVG}<span class="auth-label">Masuk</span>`;
-                el.authButton.title = 'Masuk dengan Google untuk menyimpan program';
+                el.authButton.title = 'Masuk dengan Google';
             }
         }
 
@@ -4674,14 +4674,14 @@
                 renderAuthButton();
                 const dlg = document.querySelector('dialog.flowrun-auth-dialog');
                 if (dlg && dlg.open) dlg.close();
-                toast(`Masuk sebagai ${authUser.name}`, '#258139');
+                toast(`Halo, ${authUser.name}!`, '#258139');
                 const next = pendingAuthAction;
                 pendingAuthAction = null;
                 if (typeof next === 'function') {
                     await next();
                 }
             } catch (e) {
-                toast('Gagal menghubungi server login: ' + e.message, '#d32f2f');
+                toast('Gagal menghubungi server: ' + e.message, '#d32f2f');
             }
         }
 
@@ -4695,7 +4695,7 @@
                 try { window.google.accounts.id.disableAutoSelect(); } catch (_) {}
             }
             renderAuthButton();
-            toast('Berhasil keluar dari akun Google', '#258139');
+            toast('Anda sudah keluar', '#258139');
         }
 
         function openAccountPopover() {
@@ -4729,7 +4729,7 @@
             const info = document.createElement('div');
             const nm = document.createElement('div');
             nm.className = 'ap-name';
-            nm.textContent = authUser.name || 'Pengguna Google';
+            nm.textContent = authUser.name || 'Akun Google';
             const em = document.createElement('div');
             em.className = 'ap-email';
             em.textContent = authUser.email || '';
@@ -4739,12 +4739,12 @@
 
             const btnProg = document.createElement('button');
             btnProg.type = 'button';
-            btnProg.innerHTML = '<span class="material-icons">folder_open</span>Program Tersimpan Saya';
+            btnProg.innerHTML = '<span class="material-icons">folder_open</span>Proyek Saya';
             btnProg.onclick = () => { hideAllMenus(); openLibraryDialog('saved'); };
 
             const btnSave = document.createElement('button');
             btnSave.type = 'button';
-            btnSave.innerHTML = '<span class="material-icons">save</span>Simpan Flowchart (Ctrl+S)';
+            btnSave.innerHTML = '<span class="material-icons">save</span>Simpan (Ctrl+S)';
             btnSave.onclick = () => { hideAllMenus(); saveToServer(); };
 
             const sep = document.createElement('div');
@@ -4753,7 +4753,7 @@
             const btnOut = document.createElement('button');
             btnOut.type = 'button';
             btnOut.className = 'ap-logout';
-            btnOut.innerHTML = '<span class="material-icons">logout</span>Keluar dari Akun';
+            btnOut.innerHTML = '<span class="material-icons">logout</span>Keluar';
             btnOut.onclick = () => logoutGoogle();
 
             accountPopover.append(btnProg, btnSave, sep, btnOut);
@@ -4767,11 +4767,11 @@
         async function openAuthDialog(opts = {}) {
             hideAllMenus();
             pendingAuthAction = opts.onSuccess || null;
-            const reason = opts.reason || 'Masuk dengan akun Google Anda untuk menyimpan flowchart secara aman di cloud, mengatur privasi link, dan membukanya dari perangkat mana saja.';
+            const reason = opts.reason || 'Masuk dengan Google untuk menyimpan proyek ke cloud, mengatur akses tautan, dan membukanya di perangkat mana saja.';
             const dlg = document.querySelector('dialog.flowrun-auth-dialog');
             dlg.innerHTML = `
                 <div class="fm-head">
-                    <h3>${GOOGLE_G_SVG} Masuk dengan Google</h3>
+                    <h3>${GOOGLE_G_SVG} Masuk ke FlowRun</h3>
                     <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
                 </div>
                 <div class="fm-body">
@@ -4788,7 +4788,7 @@
             const extraSlot = dlg.querySelector('.auth-extra-slot');
 
             if (authConfig.googleEnabled && authConfig.googleClientId) {
-                gsiSlot.textContent = 'Memuat tombol Google...';
+                gsiSlot.textContent = 'Memuat...';
                 dlg.showModal();
                 try {
                     await loadGsiScript();
@@ -4810,7 +4810,7 @@
                     gsiSlot.innerHTML = `<span style="color:#c62828;font-size:12.5px;">${e.message}</span>`;
                 }
                 if (authConfig.oauthRedirectEnabled) {
-                    extraSlot.innerHTML = `<a class="fm-btn" href="../auth/google" style="text-decoration:none;margin-top:4px;">${GOOGLE_G_SVG} Lanjutkan via halaman login Google</a>`;
+                    extraSlot.innerHTML = `<a class="fm-btn" href="../auth/google" style="text-decoration:none;margin-top:4px;">${GOOGLE_G_SVG} Lanjutkan lewat halaman Google</a>`;
                 }
             } else {
                 const origin = location.origin;
@@ -4819,12 +4819,12 @@
                 extraSlot.style.width = '100%';
                 extraSlot.innerHTML = `
                     <div class="auth-setup-note">
-                        <strong>Login Google siap — tinggal pasang Google Client ID di server.</strong>
+                        <strong>Login Google belum aktif — pasang Google Client ID di server.</strong>
                         <ol>
                             <li>Buat OAuth Client ID (<em>Web application</em>) di Google Cloud Console.</li>
                             <li>Tambahkan Authorized JavaScript origin:<br><code>${origin}</code></li>
                             <li>(Opsional) Authorized redirect URI:<br><code>${redir}</code></li>
-                            <li>Simpan <code>GOOGLE_CLIENT_ID</code> ke server (<code>data/oauth.json</code> atau env systemd).</li>
+                            <li>Simpan ke <code>data/oauth.json</code> atau env systemd.</li>
                         </ol>
                     </div>
                 `;
@@ -4834,12 +4834,12 @@
 
         async function saveToServer(opts = {}) {
             if (readOnlyMode && !opts.forceNew) {
-                toast('Mode lihat saja — klik Fork & Edit untuk menyimpan salinan Anda', '#ffd166');
+                toast('Sedang dalam mode pratinjau — klik Salin & Edit untuk menyimpan versi Anda', '#ffd166');
                 return null;
             }
             if (authConfig.googleEnabled && !authUser) {
                 openAuthDialog({
-                    reason: 'Masuk dengan akun Google terlebih dahulu agar flowchart Anda tersimpan di akun pribadi Anda.',
+                    reason: 'Masuk dengan Google untuk menyimpan proyek ini ke akun Anda.',
                     onSuccess: () => saveToServer(opts),
                 });
                 return null;
@@ -4859,13 +4859,13 @@
                     authUser = null;
                     renderAuthButton();
                     openAuthDialog({
-                        reason: 'Sesi login Anda diperlukan untuk menyimpan flowchart ke server.',
+                        reason: 'Sesi Anda berakhir. Masuk kembali dengan Google untuk menyimpan.',
                         onSuccess: () => saveToServer(opts),
                     });
                     return null;
                 }
                 if (res.status === 403 && data.error === 'forbidden') {
-                    toast('Program ini milik akun lain — menyalin sebagai Fork baru...', '#ffd166');
+                    toast('Proyek ini milik akun lain — membuat salinan baru...', '#ffd166');
                     return await saveToServer({ ...opts, forceNew: true });
                 }
                 if (!res.ok) {
@@ -4881,11 +4881,11 @@
                 syncUrlWithCloudId();
                 markDirty(false);
                 if (!opts.silent) {
-                    toast(`Tersimpan di server! (#${data.id})`, '#258139');
+                    toast('Proyek tersimpan', '#258139');
                 }
                 return data;
             } catch (e) {
-                toast('Gagal terhubung ke server: ' + e.message, '#d32f2f');
+                toast('Koneksi ke server terganggu: ' + e.message, '#d32f2f');
                 return null;
             }
         }
@@ -4893,15 +4893,15 @@
         async function forkCurrentProgram() {
             if (authConfig.googleEnabled && !authUser) {
                 openAuthDialog({
-                    reason: 'Masuk dengan Google untuk menyalin (Fork) flowchart ini ke akun Anda.',
+                    reason: 'Masuk dengan Google untuk membuat salinan proyek ini ke akun Anda.',
                     onSuccess: () => forkCurrentProgram(),
                 });
                 return;
             }
             const copy = JSON.parse(JSON.stringify(program));
             copy.id = uid();
-            if (!/\(Copy\)|\(Fork\)/i.test(copy.name)) {
-                copy.name = `${copy.name} (Fork)`;
+            if (!/\(Copy\)|\(Fork\)|\(Salinan\)/i.test(copy.name)) {
+                copy.name = `${copy.name} (Salinan)`;
             }
             program = copy;
             currentCloudId = null;
@@ -4917,9 +4917,9 @@
             onProgramReplaced();
             const saved = await saveToServer({ forceNew: true, silent: true });
             if (saved) {
-                toast(`Berhasil Fork ke program baru (#${saved.id})`, '#258139');
+                toast('Salinan proyek dibuat', '#258139');
             } else {
-                toast('Berhasil Fork di editor lokal', '#258139');
+                toast('Salinan siap diedit', '#258139');
             }
         }
 
@@ -4927,16 +4927,16 @@
             try {
                 const res = await fetch(`../api/programs/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
                 if (res.status === 403) {
-                    toast('Program ini bersifat privat oleh pemiliknya. Masuk dengan akun pemilik untuk membuka.', '#ffd166');
+                    toast('Proyek ini bersifat privat. Masuk dengan akun pemiliknya untuk membuka.', '#ffd166');
                     return false;
                 }
                 if (!res.ok) {
-                    toast(`Program #${id} tidak ditemukan`, '#ffd166');
+                    toast(`Proyek #${id} tidak ditemukan`, '#ffd166');
                     return false;
                 }
                 const data = await res.json();
                 if (!data || !data.program) {
-                    toast('Data program tidak valid', '#ffd166');
+                    toast('Format proyek tidak valid', '#ffd166');
                     return false;
                 }
                 currentCloudVisibility = data.visibility || 'public';
@@ -4950,7 +4950,7 @@
                 applyReadOnlyState();
                 return ok;
             } catch (e) {
-                toast('Gagal memuat program dari server: ' + e.message, '#d32f2f');
+                toast('Gagal memuat proyek: ' + e.message, '#d32f2f');
                 return false;
             }
         }
@@ -4959,7 +4959,7 @@
             hideAllMenus();
             if (authConfig.googleEnabled && !authUser && !currentCloudId) {
                 openAuthDialog({
-                    reason: 'Masuk dengan Google terlebih dahulu agar Anda bisa menyimpan dan membagikan link flowchart ini.',
+                    reason: 'Masuk dengan Google untuk menyimpan dan membagikan tautan proyek ini.',
                     onSuccess: () => openShareDialog(),
                 });
                 return;
@@ -4972,13 +4972,13 @@
             const editUrl = shareUrlFor(id, false);
             const viewUrl = shareUrlFor(id, true);
             const embedCode = `<iframe src="${viewUrl}" width="100%" height="600" style="border:1px solid #dbe7ea;border-radius:8px;" allowfullscreen></iframe>`;
-            const shareText = `Cek flowchart "${program.name}" di FlowRun Rust: ${viewUrl}`;
+            const shareText = `Lihat flowchart "${program.name}" di FlowRun: ${viewUrl}`;
 
             const dlg = document.querySelector('dialog.flowrun-share-dialog');
             const visHtml = currentCloudIsOwner ? `
                 <div class="fm-vis-row">
                     <div>
-                        <div style="font-size:12px;font-weight:700;color:#16323f;">Akses Link</div>
+                        <div style="font-size:12px;font-weight:700;color:#16323f;">Akses Tautan</div>
                         <div class="sh-vis-hint" style="font-size:11px;color:#557482;"></div>
                     </div>
                     <div class="ex-seg sh-vis-seg">
@@ -4989,34 +4989,34 @@
             ` : '';
             dlg.innerHTML = `
                 <div class="fm-head">
-                    <h3><span class="material-icons">share</span> Bagikan Flowchart</h3>
+                    <h3><span class="material-icons">share</span> Bagikan</h3>
                     <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
                 </div>
                 <div class="fm-body">
                     ${visHtml}
                     <div class="fm-field">
-                        <label>Link Bagikan (Lihat Saja · Direkomendasikan)</label>
+                        <label>Tautan Pratinjau</label>
                         <div class="fm-copy-row">
                             <input type="text" readonly class="sh-view-url">
                             <button type="button" class="fm-btn primary sh-copy-view"><span class="material-icons">content_copy</span>Salin</button>
                         </div>
                     </div>
                     <div class="fm-field">
-                        <label>Link Kolaborasi (Langsung Buka di Editor)</label>
+                        <label>Tautan Editor</label>
                         <div class="fm-copy-row">
                             <input type="text" readonly class="sh-edit-url">
                             <button type="button" class="fm-btn sh-copy-edit"><span class="material-icons">content_copy</span>Salin</button>
                         </div>
                     </div>
                     <div class="fm-field">
-                        <label>Embed HTML (&lt;iframe&gt;)</label>
+                        <label>Kode Embed (&lt;iframe&gt;)</label>
                         <div class="fm-copy-row">
                             <textarea rows="3" readonly class="sh-embed"></textarea>
                             <button type="button" class="fm-btn sh-copy-embed"><span class="material-icons">code</span>Salin</button>
                         </div>
                     </div>
                     <div class="fm-quick-share">
-                        <button type="button" class="fm-btn sh-fork"><span class="material-icons">call_split</span>Fork Baru</button>
+                        <button type="button" class="fm-btn sh-fork"><span class="material-icons">call_split</span>Buat Salinan</button>
                         <a class="fm-btn sh-tg" target="_blank" rel="noopener" style="text-decoration:none;"><span class="material-icons">send</span>Telegram</a>
                         <a class="fm-btn sh-wa" target="_blank" rel="noopener" style="text-decoration:none;"><span class="material-icons">chat</span>WhatsApp</a>
                         <button type="button" class="fm-btn sh-open-view"><span class="material-icons">visibility</span>Pratinjau</button>
@@ -5026,7 +5026,7 @@
             dlg.querySelector('.sh-view-url').value = viewUrl;
             dlg.querySelector('.sh-edit-url').value = editUrl;
             dlg.querySelector('.sh-embed').value = embedCode;
-            dlg.querySelector('.sh-tg').href = `https://t.me/share/url?url=${encodeURIComponent(viewUrl)}&text=${encodeURIComponent('Flowchart: ' + program.name)}`;
+            dlg.querySelector('.sh-tg').href = `https://t.me/share/url?url=${encodeURIComponent(viewUrl)}&text=${encodeURIComponent(program.name)}`;
             dlg.querySelector('.sh-wa').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
             const syncVisUi = () => {
@@ -5037,8 +5037,8 @@
                     b.classList.toggle('active', b.dataset.vis === currentCloudVisibility)
                 );
                 hint.textContent = currentCloudVisibility === 'private'
-                    ? 'Hanya akun Google Anda yang dapat membuka link ini.'
-                    : 'Siapa saja dengan link dapat melihat, menjalankan, dan Fork.';
+                    ? 'Hanya akun Google Anda yang bisa membuka proyek ini.'
+                    : 'Siapa saja yang punya tautan bisa melihat, menjalankan, dan menyalin.';
             };
             syncVisUi();
             dlg.querySelectorAll('.sh-vis-seg button').forEach(b => {
@@ -5054,17 +5054,17 @@
                     if (r.ok) {
                         currentCloudVisibility = nextVis;
                         syncVisUi();
-                        toast(nextVis === 'private' ? 'Program diubah ke Privat' : 'Program diubah ke Publik', '#258139');
+                        toast(nextVis === 'private' ? 'Akses diubah ke Privat' : 'Akses diubah ke Publik', '#258139');
                     } else {
-                        toast('Gagal mengubah akses link', '#d32f2f');
+                        toast('Gagal memperbarui akses tautan', '#d32f2f');
                     }
                 };
             });
 
             dlg.querySelector('.fm-close').onclick = () => dlg.close();
-            dlg.querySelector('.sh-copy-view').onclick = () => copyToClipboard(viewUrl, 'Link lihat saja disalin!');
-            dlg.querySelector('.sh-copy-edit').onclick = () => copyToClipboard(editUrl, 'Link editor disalin!');
-            dlg.querySelector('.sh-copy-embed').onclick = () => copyToClipboard(embedCode, 'Kode embed <iframe> disalin!');
+            dlg.querySelector('.sh-copy-view').onclick = () => copyToClipboard(viewUrl, 'Tautan pratinjau disalin');
+            dlg.querySelector('.sh-copy-edit').onclick = () => copyToClipboard(editUrl, 'Tautan editor disalin');
+            dlg.querySelector('.sh-copy-embed').onclick = () => copyToClipboard(embedCode, 'Kode embed disalin');
             dlg.querySelector('.sh-fork').onclick = async () => { dlg.close(); await forkCurrentProgram(); };
             dlg.querySelector('.sh-open-view').onclick = () => { window.open(viewUrl, '_blank', 'noopener'); };
             dlg.showModal();
@@ -5073,8 +5073,9 @@
         function fmtTimestamp(sec) {
             if (!sec) return '';
             const d = new Date(sec * 1000);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             const p = n => String(n).padStart(2, '0');
-            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+            return `${d.getDate()} ${months[d.getMonth()]} ${p(d.getHours())}:${p(d.getMinutes())}`;
         }
 
         async function openLibraryDialog(initialTab = 'saved') {
@@ -5082,19 +5083,19 @@
             const dlg = document.querySelector('dialog.flowrun-library-dialog');
             dlg.innerHTML = `
                 <div class="fm-head">
-                    <h3><span class="material-icons">folder_open</span> Program Tersimpan &amp; Contoh</h3>
+                    <h3><span class="material-icons">folder_open</span> Proyek &amp; Template</h3>
                     <div class="fm-head-actions">
-                        <button type="button" class="fm-btn primary lib-new"><span class="material-icons">add</span>Program Baru</button>
+                        <button type="button" class="fm-btn primary lib-new"><span class="material-icons">add</span>Proyek Baru</button>
                         <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
                     </div>
                 </div>
                 <div class="fm-body">
                     <div class="fm-tabs">
                         <div class="fm-tab-group">
-                            <button type="button" class="fm-tab" data-tab="saved">Tersimpan di Server</button>
-                            <button type="button" class="fm-tab" data-tab="examples">Contoh Siap Pakai</button>
+                            <button type="button" class="fm-tab" data-tab="saved">Proyek Saya</button>
+                            <button type="button" class="fm-tab" data-tab="examples">Template</button>
                         </div>
-                        <input type="search" class="fm-search" placeholder="Cari nama atau ID...">
+                        <input type="search" class="fm-search" placeholder="Cari proyek...">
                     </div>
                     <div class="fm-list"></div>
                 </div>
@@ -5116,13 +5117,13 @@
                         const box = document.createElement('div');
                         box.className = 'fm-empty';
                         box.innerHTML = `
-                            <div style="margin-bottom:10px;">Masuk dengan akun Google untuk melihat dan menyimpan daftar flowchart pribadi Anda.</div>
+                            <div style="margin-bottom:10px;">Masuk dengan Google untuk menyimpan dan membuka proyek dari perangkat mana saja.</div>
                             <button type="button" class="fm-btn primary lib-google-btn">${GOOGLE_G_SVG} Masuk dengan Google</button>
                         `;
                         box.querySelector('.lib-google-btn').onclick = () => {
                             dlg.close();
                             openAuthDialog({
-                                reason: 'Masuk dengan Google untuk mengakses daftar program tersimpan Anda.',
+                                reason: 'Masuk dengan Google untuk membuka daftar proyek Anda.',
                                 onSuccess: () => openLibraryDialog('saved'),
                             });
                         };
@@ -5136,8 +5137,8 @@
                         const empty = document.createElement('div');
                         empty.className = 'fm-empty';
                         empty.textContent = savedItems.length
-                            ? 'Tidak ada program tersimpan yang cocok dengan pencarian.'
-                            : 'Belum ada program tersimpan di akun Anda. Klik tombol Simpan (Ctrl+S) untuk menyimpan flowchart ini.';
+                            ? 'Tidak ada proyek yang cocok dengan pencarian.'
+                            : 'Belum ada proyek tersimpan. Tekan Ctrl+S untuk menyimpan proyek ini.';
                         listEl.append(empty);
                         return;
                     }
@@ -5150,7 +5151,7 @@
                         const titleRow = document.createElement('div');
                         titleRow.className = 'fm-card-title';
                         const nameSpan = document.createElement('span');
-                        nameSpan.textContent = it.name || 'Untitled';
+                        nameSpan.textContent = it.name || 'Tanpa Judul';
                         const idBadge = document.createElement('span');
                         idBadge.className = 'fm-card-id';
                         idBadge.textContent = '#' + it.id;
@@ -5169,7 +5170,7 @@
                         }
                         const meta = document.createElement('div');
                         meta.className = 'fm-card-meta';
-                        meta.textContent = `${it.functionsCount || 1} fungsi · ${it.statementsCount || 0} blok · Diperbarui ${fmtTimestamp(it.updatedAt)}`;
+                        meta.textContent = `${it.functionsCount || 1} fungsi · ${it.statementsCount || 0} blok · ${fmtTimestamp(it.updatedAt)}`;
                         info.append(titleRow, meta);
 
                         const acts = document.createElement('div');
@@ -5182,23 +5183,23 @@
                         openBtn.onclick = async () => {
                             dlg.close();
                             await loadCloudProgram(it.id, false);
-                            toast(`Membuka "${it.name}" (#${it.id})`, '#258139');
+                            toast(`Membuka "${it.name}"`, '#258139');
                         };
 
                         const copyBtn = document.createElement('button');
                         copyBtn.type = 'button';
                         copyBtn.className = 'fm-btn';
-                        copyBtn.title = 'Salin link share';
+                        copyBtn.title = 'Salin tautan';
                         copyBtn.innerHTML = '<span class="material-icons">link</span>';
-                        copyBtn.onclick = () => copyToClipboard(shareUrlFor(it.id, true), `Link #${it.id} disalin!`);
+                        copyBtn.onclick = () => copyToClipboard(shareUrlFor(it.id, true), 'Tautan disalin');
 
                         const delBtn = document.createElement('button');
                         delBtn.type = 'button';
                         delBtn.className = 'fm-btn danger';
-                        delBtn.title = 'Hapus dari server';
+                        delBtn.title = 'Hapus proyek';
                         delBtn.innerHTML = '<span class="material-icons">delete_outline</span>';
                         delBtn.onclick = async () => {
-                            if (!confirm(`Hapus program "${it.name}" (#${it.id}) dari server?`)) return;
+                            if (!confirm(`Hapus proyek "${it.name}"?`)) return;
                             const r = await fetch(`../api/programs/${encodeURIComponent(it.id)}`, {
                                 method: 'DELETE',
                                 credentials: 'same-origin',
@@ -5211,9 +5212,9 @@
                                     markDirty(true);
                                 }
                                 renderList();
-                                toast(`Program #${it.id} dihapus`, '#258139');
+                                toast('Proyek dihapus', '#258139');
                             } else {
-                                toast('Gagal menghapus program', '#d32f2f');
+                                toast('Gagal menghapus proyek', '#d32f2f');
                             }
                         };
 
@@ -5228,7 +5229,7 @@
                     if (!filtered.length) {
                         const empty = document.createElement('div');
                         empty.className = 'fm-empty';
-                        empty.textContent = 'Contoh tidak ditemukan.';
+                        empty.textContent = 'Template tidak ditemukan.';
                         listEl.append(empty);
                         return;
                     }
@@ -5250,13 +5251,13 @@
                         const useBtn = document.createElement('button');
                         useBtn.type = 'button';
                         useBtn.className = 'fm-btn primary';
-                        useBtn.innerHTML = '<span class="material-icons">play_circle_outline</span>Muat Contoh';
+                        useBtn.innerHTML = '<span class="material-icons">play_circle_outline</span>Pakai';
                         useBtn.onclick = () => {
                             dlg.close();
                             readOnlyMode = false;
                             replaceProgramFromJson(JSON.stringify(ex.program), { cloudId: null });
                             applyReadOnlyState();
-                            toast(`Contoh "${ex.title}" dimuat`, '#258139');
+                            toast(`Template "${ex.title}" siap digunakan`, '#258139');
                         };
                         acts.append(useBtn);
                         card.append(info, acts);
@@ -5271,14 +5272,14 @@
                 readOnlyMode = false;
                 replaceProgramFromJson(JSON.stringify(defaultProgram()), { cloudId: null });
                 applyReadOnlyState();
-                toast('Program baru dibuat', '#258139');
+                toast('Proyek baru dibuat', '#258139');
             };
             dlg.querySelectorAll('.fm-tab').forEach(b => {
                 b.onclick = () => { activeTab = b.dataset.tab; renderList(); };
             });
             searchEl.oninput = renderList;
 
-            listEl.innerHTML = '<div class="fm-empty">Memuat daftar program...</div>';
+            listEl.innerHTML = '<div class="fm-empty">Memuat proyek...</div>';
             dlg.showModal();
 
             try {
@@ -5291,12 +5292,12 @@
                 exampleItems = exRes.examples || [];
                 cachedExamples = exampleItems;
                 const savedTabBtn = dlg.querySelector('.fm-tab[data-tab="saved"]');
-                if (savedTabBtn) savedTabBtn.textContent = savedLoginRequired ? 'Tersimpan' : `Tersimpan (${savedItems.length})`;
+                if (savedTabBtn) savedTabBtn.textContent = savedLoginRequired ? 'Proyek Saya' : `Proyek Saya (${savedItems.length})`;
                 const exTabBtn = dlg.querySelector('.fm-tab[data-tab="examples"]');
-                if (exTabBtn) exTabBtn.textContent = `Contoh (${exampleItems.length})`;
+                if (exTabBtn) exTabBtn.textContent = `Template (${exampleItems.length})`;
                 renderList();
             } catch (e) {
-                listEl.innerHTML = `<div class="fm-empty">Gagal memuat data server: ${e.message}</div>`;
+                listEl.innerHTML = `<div class="fm-empty">Gagal memuat data: ${e.message}</div>`;
             }
         }
 
@@ -5410,7 +5411,7 @@
                 const sp = makeSplitter(side === 'left' || side === 'right' ? 'v' : 'h');
                 sp.classList.add('flowrun--hidden');
                 sp.dataset.dock = side;
-                sp.title = 'Tarik sisi ini untuk memperlebar/memperkecil panel · Klik 2x untuk reset';
+                sp.title = 'Geser untuk ubah ukuran · Klik 2× untuk reset';
                 bindOuterSplitter(sp, side);
                 splitters[side] = sp;
             }
@@ -5424,12 +5425,12 @@
             readonlyBanner.innerHTML = `
                 <div class="rb-left">
                     <span class="material-icons" style="font-size:18px">visibility</span>
-                    <span>Mode Lihat Saja · <span class="rb-title"></span></span>
+                    <span>Pratinjau · <span class="rb-title"></span></span>
                 </div>
                 <div class="rb-actions">
-                    <button type="button" class="rb-primary rb-fork"><span class="material-icons" style="font-size:15px">call_split</span>Fork &amp; Edit</button>
+                    <button type="button" class="rb-primary rb-fork"><span class="material-icons" style="font-size:15px">call_split</span>Salin &amp; Edit</button>
                     <button type="button" class="rb-share"><span class="material-icons" style="font-size:15px">share</span>Bagikan</button>
-                    <button type="button" class="rb-export"><span class="material-icons" style="font-size:15px">file_download</span>Export</button>
+                    <button type="button" class="rb-export"><span class="material-icons" style="font-size:15px">file_download</span>Ekspor</button>
                 </div>
             `;
 
@@ -5441,14 +5442,14 @@
             exportMenu = document.createElement('div');
             exportMenu.className = 'flowrun-export-menu';
             exportMenu.innerHTML = `
-                <button type="button" data-act="png"><span class="material-icons">image</span>Export Gambar PNG (HD)</button>
-                <button type="button" data-act="svg"><span class="material-icons">crop_original</span>Export Vektor SVG</button>
-                <button type="button" data-act="flowrun"><span class="material-icons">description</span>Download .flowrun (JSON)</button>
-                <button type="button" data-act="dot"><span class="material-icons">account_tree</span>Download .dot (Graphviz)</button>
-                <button type="button" data-act="code"><span class="material-icons">code</span>Download Kode Sumber</button>
+                <button type="button" data-act="png"><span class="material-icons">image</span>PNG (HD)</button>
+                <button type="button" data-act="svg"><span class="material-icons">crop_original</span>SVG Vektor</button>
+                <button type="button" data-act="flowrun"><span class="material-icons">description</span>File .flowrun</button>
+                <button type="button" data-act="dot"><span class="material-icons">account_tree</span>Graphviz .dot</button>
+                <button type="button" data-act="code"><span class="material-icons">code</span>Kode Sumber</button>
                 <div class="em-sep"></div>
-                <button type="button" data-act="copy-json"><span class="material-icons">content_copy</span>Salin Source JSON</button>
-                <button type="button" data-act="paste-json"><span class="material-icons">content_paste</span>Tempel Source JSON</button>
+                <button type="button" data-act="copy-json"><span class="material-icons">content_copy</span>Salin JSON</button>
+                <button type="button" data-act="paste-json"><span class="material-icons">content_paste</span>Tempel JSON</button>
                 <button type="button" data-act="copy-dot"><span class="material-icons">content_copy</span>Salin DOT</button>
             `;
             document.body.appendChild(exportMenu);
@@ -5462,35 +5463,35 @@
             layoutPopover = document.createElement('div');
             layoutPopover.className = 'flowrun-layout-popover';
             layoutPopover.innerHTML = `
-                <div class="lp-title">Posisi Cepat (Diagram &amp; Output)</div>
+                <div class="lp-title">Tata Letak Cepat</div>
                 <div class="lp-presets">
-                    <button type="button" class="lp-preset-btn" data-preset="right">${DOCK_SVGS.right}<span>Output Kanan</span></button>
-                    <button type="button" class="lp-preset-btn" data-preset="left">${DOCK_SVGS.left}<span>Output Kiri</span></button>
-                    <button type="button" class="lp-preset-btn" data-preset="bottom">${DOCK_SVGS.bottom}<span>Output Bawah</span></button>
-                    <button type="button" class="lp-preset-btn" data-preset="top">${DOCK_SVGS.top}<span>Output Atas</span></button>
+                    <button type="button" class="lp-preset-btn" data-preset="right">${DOCK_SVGS.right}<span>Kanan</span></button>
+                    <button type="button" class="lp-preset-btn" data-preset="left">${DOCK_SVGS.left}<span>Kiri</span></button>
+                    <button type="button" class="lp-preset-btn" data-preset="bottom">${DOCK_SVGS.bottom}<span>Bawah</span></button>
+                    <button type="button" class="lp-preset-btn" data-preset="top">${DOCK_SVGS.top}<span>Atas</span></button>
                 </div>
-                <div class="lp-title">Atur Tiap Panel</div>
+                <div class="lp-title">Posisi Panel</div>
                 <div class="lp-row">
                     <label class="lp-row-label"><input type="checkbox" class="lp-cb-output"> Output</label>
                     <span class="lp-docks" data-row="output"></span>
                 </div>
                 <div class="lp-row">
-                    <label class="lp-row-label"><input type="checkbox" class="lp-cb-functions"> Functions</label>
+                    <label class="lp-row-label"><input type="checkbox" class="lp-cb-functions"> Fungsi</label>
                     <span class="lp-docks" data-row="functions"></span>
                 </div>
                 <div class="lp-row">
-                    <label class="lp-row-label"><input type="checkbox" class="lp-cb-code"> Code</label>
+                    <label class="lp-row-label"><input type="checkbox" class="lp-cb-code"> Kode</label>
                     <span class="lp-docks" data-row="code"></span>
                 </div>
                 <div class="lp-row">
                     <span class="lp-row-label">Gaya Simbol</span>
                     <select class="lp-sel-symbol" style="padding:2px 6px;border:1px solid #cde0e7;border-radius:4px;font-size:11.5px;background:#f7fbfd;color:#16323f;">
-                        <option value="iso">Standar ISO 5807</option>
-                        <option value="classic">FlowRun Classic</option>
+                        <option value="iso">ISO 5807 (Standar)</option>
+                        <option value="classic">Klasik FlowRun</option>
                     </select>
                 </div>
                 <div class="lp-footer">
-                    <span class="lp-hint">Tarik garis batas panel untuk ubah ukuran</span>
+                    <span class="lp-hint">Geser pembatas panel untuk ubah ukuran</span>
                     <button type="button" class="lp-reset-btn"><span class="material-icons" style="font-size:14px">restart_alt</span>Reset</button>
                 </div>
             `;
@@ -5741,7 +5742,7 @@
                         if (parsed && parsed['@type']) stmt = parsed;
                     } catch (_) {}
                 }
-                if (!stmt) { toast('Not a valid statement', '#ffd166'); return; }
+                if (!stmt) { toast('Blok tidak valid', '#ffd166'); return; }
                 reid(stmt);
                 insertStatementOnEdge(stmt);
             };
@@ -5753,7 +5754,7 @@
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(JSON.stringify(s)).catch(() => {});
                 }
-                toast('Copied statement to clipboard.', '#258139');
+                toast('Blok disalin', '#258139');
             };
             nodeContextMenu.querySelector('.flowrun-delete').onclick = () => {
                 hideAllMenus();
@@ -5865,7 +5866,7 @@
                 };
                 inp.click();
             };
-            el.copyGencodeButton.onclick = () => copyToClipboard(lastCodeText, 'Kode sumber disalin ke clipboard.');
+            el.copyGencodeButton.onclick = () => copyToClipboard(lastCodeText, 'Kode disalin');
 
             // Read-Only banner quick actions
             readonlyBanner.querySelector('.rb-fork').onclick = () => forkCurrentProgram();
@@ -5954,11 +5955,11 @@
             // Check shared URL params (?p=<id>&view=1, ?login=ok, ?login_err=...)
             const params = new URLSearchParams(location.search);
             if (params.get('login') === 'ok' && authUser) {
-                toast(`Berhasil masuk sebagai ${authUser.name}`, '#258139');
+                toast(`Halo, ${authUser.name}!`, '#258139');
                 params.delete('login');
                 history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
             } else if (params.get('login_err')) {
-                toast('Login Google gagal: ' + params.get('login_err'), '#d32f2f');
+                toast('Gagal masuk: ' + params.get('login_err'), '#d32f2f');
                 params.delete('login_err');
                 history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
             }
