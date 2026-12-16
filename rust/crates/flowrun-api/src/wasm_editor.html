@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>FlowRun</title>
+    <script>try{if(localStorage.getItem('flowrun-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 
     <link href="./vendor/prism.css" rel="stylesheet" />
     <link href="./vendor/material-icons.css" rel="stylesheet">
@@ -547,12 +548,24 @@
         .flowrun-diagram {
             max-height: none;
             gap: 0.35rem;
-            grid-template-rows: 1.9rem 1.9rem minmax(0, 1fr);
+            container-type: inline-size;
+            grid-template-rows: 2rem 2rem minmax(0, 1fr);
         }
 
         @media screen and (min-width: 1000px) {
             .flowrun-diagram {
-                grid-template-rows: 1.9rem minmax(0, 1fr);
+                grid-template-columns: auto minmax(180px, 1fr) auto !important;
+                grid-template-rows: 2rem minmax(0, 1fr);
+            }
+            @container (max-width: 780px) {
+                .flowrun-diagram {
+                    grid-template-columns: minmax(0, auto) minmax(0, 1fr) !important;
+                    grid-template-rows: 2rem 2rem minmax(0, 1fr) !important;
+                    grid-template-areas:
+                        "flowrun-diagram-info  flowrun-diagram-info"
+                        "flowrun-draw-io-btns  flowrun-draw-exec-btns"
+                        "flowrun-draw          flowrun-draw" !important;
+                }
             }
         }
 
@@ -3313,6 +3326,10 @@
             gap: 4px;
         }
         .flowrun-instance .flowrun-program-name {
+            flex: 1 1 140px;
+            min-width: 115px;
+            max-width: 280px;
+            width: auto !important;
             height: 28px;
             box-sizing: border-box;
             padding: 0 10px !important;
@@ -3469,6 +3486,400 @@
         .flowrun-btn-enter:hover {
             background: #dfeff9 !important;
         }
+        /* ================= Word Wrap Toggle & Complete Dark Mode Theme ================= */
+        .flowrun-instance .flowrun-panel-head .flowrun-btn-wrap-code.is-active {
+            background: #e1f2fa !important;
+            border-color: #8bbdd0 !important;
+            color: var(--flowrun-blue) !important;
+        }
+        .flowrun-gen-code.flowrun-code--wrap > pre.flowrun-code,
+        .flowrun-gen-code.flowrun-code--wrap > pre.flowrun-code code {
+            white-space: pre-wrap !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+            overflow-x: hidden !important;
+        }
+        .flowrun-btn-theme .icon-sun { display: none; }
+        [data-theme="dark"] .flowrun-btn-theme .icon-moon { display: none; }
+        [data-theme="dark"] .flowrun-btn-theme .icon-sun { display: block; color: #fbbf24; }
+
+        [data-theme="dark"] {
+            color-scheme: dark;
+        }
+        [data-theme="dark"] body {
+            background-color: #0b1220 !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun--panel,
+        [data-theme="dark"] .flowrun-functions-list,
+        [data-theme="dark"] .flowrun-diagram,
+        [data-theme="dark"] .flowrun-output,
+        [data-theme="dark"] .flowrun-gen-code {
+            background: #111a2c !important;
+            border-color: #24344d !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+        }
+        [data-theme="dark"] .flowrun-panel-head,
+        [data-theme="dark"] .flowrun-functions-header,
+        [data-theme="dark"] .flowrun-palette-header {
+            background: #162236 !important;
+            border-bottom-color: #24344d !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-functions-header-label,
+        [data-theme="dark"] .flowrun-structs-header-label,
+        [data-theme="dark"] .flowrun-palette-title {
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-functions-count,
+        [data-theme="dark"] .flowrun-structs-count {
+            background: #1e3552 !important;
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-structs-divider {
+            background: #24344d !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row {
+            background: transparent;
+            color: #cbd5e1;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row:hover {
+            background: #192840 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row.is-active {
+            background: #1b2f4d !important;
+            border-color: #2c4c76 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-fun-chooser > div.flowrun-fun-row label {
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-fun-badge-main {
+            background: #1e3a5f !important;
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-fun-actions {
+            background: linear-gradient(90deg, rgba(25, 40, 64, 0) 0%, rgba(25, 40, 64, 0.96) 24%, #192840 100%) !important;
+        }
+        [data-theme="dark"] .flowrun-struct-item {
+            background: #162236 !important;
+            border-color: #263a57 !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-struct-item:hover {
+            border-color: #3b6091 !important;
+            background: #1b2a42 !important;
+        }
+        [data-theme="dark"] .flowrun-struct-name { color: #f1f5f9 !important; }
+        [data-theme="dark"] .flowrun-struct-fields { color: #94a3b8 !important; }
+        [data-theme="dark"] .flowrun-struct-badge {
+            background: #3b2316 !important;
+            color: #fdba74 !important;
+        }
+        [data-theme="dark"] .flowrun-structs-empty { color: #64748b !important; }
+        [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-fun-add,
+        [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add {
+            background: #15243b !important;
+            border-color: #2f4d73 !important;
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-fun-add .material-icons,
+        [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add .material-icons {
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-fun-add:hover:not(:disabled),
+        [data-theme="dark"] .flowrun-instance .flowrun-functions-list .flowrun-btn-struct-add:hover:not(:disabled) {
+            background: #1d3352 !important;
+            border-color: #38bdf8 !important;
+        }
+
+        /* Dark Mode: Toolbar */
+        [data-theme="dark"] .flowrun-instance .flowrun-program-name {
+            background: #0d1526 !important;
+            border-color: #293c57 !important;
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-program-name:hover:not(:disabled),
+        [data-theme="dark"] .flowrun-instance .flowrun-program-name:focus {
+            background: #0a101e !important;
+            border-color: #38bdf8 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-io-btns > button,
+        [data-theme="dark"] .flowrun-instance .flowrun-diagram-info > button:not(.flowrun-lint-pill),
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-exec-btns > button:not(.flowrun-btn-auth):not(.flowrun-btn-run):not(.flowrun-btn-run-step) {
+            color: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-io-btns > button:hover:not(:disabled):not(.flowrun--disabled),
+        [data-theme="dark"] .flowrun-instance .flowrun-diagram-info > button:not(.flowrun-lint-pill):hover:not(:disabled):not(.flowrun--disabled),
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-exec-btns > button:not(.flowrun-btn-auth):not(.flowrun-btn-run):not(.flowrun-btn-run-step):not(.flowrun-btn-stop):hover:not(:disabled):not(.flowrun--disabled) {
+            background: #1c2e4a !important;
+            border-color: #314b70 !important;
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-btn-save.is-dirty { color: #38bdf8 !important; }
+        [data-theme="dark"] .flowrun-tb-sep,
+        [data-theme="dark"] .flowrun-auth-sep { background: #263854 !important; }
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run {
+            background: #0284c7 !important;
+            border-color: #0284c7 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run:hover:not(:disabled) {
+            background: #0369a1 !important;
+            border-color: #0369a1 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-draw-exec-btns > button.flowrun-btn-run-step {
+            background: #152b44 !important;
+            border-color: #274a73 !important;
+            color: #38bdf8 !important;
+        }
+        [data-theme="dark"] .flowrun-btn-auth {
+            background: #162236 !important;
+            border-color: #2b405f !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-btn-auth:hover {
+            background: #1e304d !important;
+            border-color: #3b5882 !important;
+        }
+
+        /* Dark Mode: Palette & Flowchart Canvas */
+        [data-theme="dark"] .flowrun-palette {
+            background: #111a2c !important;
+            border-color: #24344d !important;
+        }
+        [data-theme="dark"] .flowrun-palette-toggle {
+            background: #1a2940 !important;
+            border-color: #2b4160 !important;
+            color: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-palette-item {
+            background: #152136 !important;
+            border-color: #22324d !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .flowrun-palette-item:hover {
+            background: #1c2d48 !important;
+            border-color: #3b5e8a !important;
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .flowrun-palette-hint { color: #64748b !important; border-top-color: #22324d !important; }
+        [data-theme="dark"] .flowrun-draw {
+            background-color: #0d1526 !important;
+            background-image: radial-gradient(#243552 0.9px, transparent 0.9px) !important;
+            border-color: #24344d !important;
+        }
+        [data-theme="dark"] .flowrun-draw svg .edge path {
+            stroke: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-draw svg .edge polygon {
+            stroke: #94a3b8 !important;
+            fill: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-draw svg .edge text {
+            fill: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .flowrun-zoom-controls {
+            background: rgba(17, 26, 44, 0.94) !important;
+            border-color: #293c57 !important;
+        }
+        [data-theme="dark"] .flowrun-zoom-controls button {
+            color: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-zoom-controls .flowrun-zoom-pct {
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-zoom-controls .flowrun-zoom-fitw {
+            border-left-color: #293c57 !important;
+        }
+        [data-theme="dark"] .flowrun-zoom-controls button:hover {
+            background: #1e314e !important;
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-debug-vars table {
+            background: rgba(17, 26, 44, 0.96) !important;
+            border-color: #293c57 !important;
+        }
+        [data-theme="dark"] .flowrun-debug-vars th {
+            background: #162236 !important;
+            color: #7dd3fc !important;
+            border-bottom-color: #293c57 !important;
+        }
+        [data-theme="dark"] .flowrun-debug-vars td {
+            color: #e2e8f0 !important;
+            border-bottom-color: #1f2e47 !important;
+        }
+
+        /* Dark Mode: Output, Batch, Panel Controls & Code Editor */
+        [data-theme="dark"] .flowrun-instance .flowrun-panel-head .flowrun-gencode-lang,
+        [data-theme="dark"] .flowrun-instance .flowrun-batch-toggle,
+        [data-theme="dark"] .flowrun-instance .flowrun-dock-trigger {
+            background-color: #0e1726 !important;
+            border-color: #2a3e5b !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-panel-head .flowrun-gencode-lang {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-panel-head .flowrun-icon-btn {
+            color: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-instance .flowrun-panel-head .flowrun-icon-btn:hover,
+        [data-theme="dark"] .flowrun-instance .flowrun-panel-head .flowrun-btn-wrap-code.is-active,
+        [data-theme="dark"] .flowrun-instance .flowrun-dock-trigger:hover,
+        [data-theme="dark"] .flowrun-instance .flowrun-dock-trigger.active {
+            background: #1c2e4a !important;
+            border-color: #385885 !important;
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-code-head-ic { color: #38bdf8 !important; }
+        [data-theme="dark"] .flowrun-batch-body {
+            background: #0e1726 !important;
+            border-color: #263854 !important;
+        }
+        [data-theme="dark"] .flowrun-batch-textarea,
+        [data-theme="dark"] .flowrun-output-statement input[type="text"],
+        [data-theme="dark"] .flowrun-output-statement select {
+            background: #09101d !important;
+            border-color: #2b405f !important;
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .flowrun-batch-hint { color: #94a3b8 !important; }
+        [data-theme="dark"] .flowrun-output-help {
+            background: #172338 !important;
+            color: #94a3b8 !important;
+        }
+        [data-theme="dark"] .flowrun-output-runtime {
+            color: #e2e8f0 !important;
+            border-left-color: #38bdf8 !important;
+        }
+        [data-theme="dark"] .flowrun-batch-echo { color: #38bdf8 !important; }
+        [data-theme="dark"] .flowrun-splitter { background: transparent !important; }
+        [data-theme="dark"] .flowrun-splitter-grip { background: #2d4261 !important; }
+
+        /* Dark Mode: Prism Syntax Highlighting (VS Code Dark+ / One Dark palette) */
+        [data-theme="dark"] .flowrun-gen-code > pre.flowrun-code,
+        [data-theme="dark"] .flowrun-gen-code > pre.flowrun-code code {
+            background: #0c1424 !important;
+            color: #e2e8f0 !important;
+            text-shadow: none !important;
+        }
+        [data-theme="dark"] .line-numbers .line-numbers-rows {
+            border-right-color: #22324d !important;
+        }
+        [data-theme="dark"] .line-numbers-rows > span:before {
+            color: #64748b !important;
+        }
+        [data-theme="dark"] .line-highlight {
+            background: rgba(56, 189, 248, 0.14) !important;
+        }
+        [data-theme="dark"] .token.comment,
+        [data-theme="dark"] .token.prolog,
+        [data-theme="dark"] .token.doctype,
+        [data-theme="dark"] .token.cdata { color: #64748b !important; }
+        [data-theme="dark"] .token.punctuation { color: #94a3b8 !important; }
+        [data-theme="dark"] .token.keyword,
+        [data-theme="dark"] .token.atrule { color: #c084fc !important; }
+        [data-theme="dark"] .token.string,
+        [data-theme="dark"] .token.char,
+        [data-theme="dark"] .token.attr-value { color: #86efac !important; }
+        [data-theme="dark"] .token.number,
+        [data-theme="dark"] .token.boolean,
+        [data-theme="dark"] .token.constant { color: #fcd34d !important; }
+        [data-theme="dark"] .token.function,
+        [data-theme="dark"] .token.class-name { color: #60a5fa !important; }
+        [data-theme="dark"] .token.operator,
+        [data-theme="dark"] .token.entity,
+        [data-theme="dark"] .token.url { color: #7dd3fc !important; background: transparent !important; }
+        [data-theme="dark"] .token.macro,
+        [data-theme="dark"] .token.directive,
+        [data-theme="dark"] .token.builtin,
+        [data-theme="dark"] .token.property { color: #38bdf8 !important; }
+
+        /* Dark Mode: Modals, Popovers, Autocomplete, Lint & Mobile Tabs */
+        [data-theme="dark"] .flowrun-modal,
+        [data-theme="dark"] .flowrun-struct-dialog,
+        [data-theme="dark"] .flowrun-stdlib-dialog,
+        [data-theme="dark"] dialog.flowrun-config,
+        [data-theme="dark"] .flowrun-dock-menu,
+        [data-theme="dark"] .flowrun-layout-popover,
+        [data-theme="dark"] .flowrun-export-menu,
+        [data-theme="dark"] .flowrun-account-popover,
+        [data-theme="dark"] .flowrun-lint-popover,
+        [data-theme="dark"] .flowrun-ac-popup,
+        [data-theme="dark"] .flowrun-context-menu {
+            background: #111a2c !important;
+            border-color: #293d5a !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-head,
+        [data-theme="dark"] .flowrun-struct-dlg-head,
+        [data-theme="dark"] .fm-head {
+            background: #162236 !important;
+            border-bottom-color: #24344d !important;
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-head h3,
+        [data-theme="dark"] .flowrun-struct-dlg-head h3,
+        [data-theme="dark"] .fm-card-title { color: #f1f5f9 !important; }
+        [data-theme="dark"] .flowrun-stdlib-sub,
+        [data-theme="dark"] .fm-card-meta,
+        [data-theme="dark"] .flowrun-dock-menu-title { color: #94a3b8 !important; }
+        [data-theme="dark"] .flowrun-stdlib-controls,
+        [data-theme="dark"] .flowrun-stdlib-body,
+        [data-theme="dark"] .flowrun-struct-dlg-body,
+        [data-theme="dark"] .flowrun-struct-dlg-foot {
+            background: #111a2c !important;
+            border-color: #24344d !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-card,
+        [data-theme="dark"] .fm-card,
+        [data-theme="dark"] .flowrun-dock-btn {
+            background: #162236 !important;
+            border-color: #263a57 !important;
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-sig,
+        [data-theme="dark"] .flowrun-stdlib-ex { color: #7dd3fc !important; }
+        [data-theme="dark"] .flowrun-stdlib-desc { color: #cbd5e1 !important; }
+        [data-theme="dark"] .flowrun-stdlib-search,
+        [data-theme="dark"] .flowrun-struct-dialog input,
+        [data-theme="dark"] .flowrun-struct-dialog select {
+            background: #0b1322 !important;
+            border-color: #2a3e5b !important;
+            color: #f1f5f9 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-chip {
+            background: #162236 !important;
+            border-color: #2a3e5b !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .flowrun-stdlib-chip.active {
+            background: #0284c7 !important;
+            border-color: #0284c7 !important;
+            color: #fff !important;
+        }
+        [data-theme="dark"] .flowrun-ac-item,
+        [data-theme="dark"] .flowrun-lint-row,
+        [data-theme="dark"] .flowrun-export-menu button,
+        [data-theme="dark"] .flowrun-context-menu button {
+            color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .flowrun-ac-item:hover,
+        [data-theme="dark"] .flowrun-ac-item.is-active,
+        [data-theme="dark"] .flowrun-export-menu button:hover,
+        [data-theme="dark"] .flowrun-context-menu button:hover {
+            background: #1c2e4a !important;
+            color: #7dd3fc !important;
+        }
+        [data-theme="dark"] .flowrun-mobile-tabs {
+            background: #111a2c !important;
+            border-top-color: #24344d !important;
+        }
+        [data-theme="dark"] .flowrun-mobile-tab { color: #94a3b8 !important; }
+        [data-theme="dark"] .flowrun-mobile-tab.active {
+            background: #1b2f4d !important;
+            color: #7dd3fc !important;
+        }
         .flowrun-mobile-tab span:not(.material-icons) {
             white-space: nowrap;
             font-size: 10.5px;
@@ -3528,10 +3939,10 @@
             </div>
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
-                <span>&nbsp;</span>
                 <button type="button" class="flowrun-lint-pill flowrun--hidden" title="Lihat daftar peringatan / kesalahan program"><span class="material-icons">error_outline</span><span class="flowrun-lint-pill-txt">0</span></button>
                 <button type="button" class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;stack&gt;, &lt;queue&gt;, &lt;map&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><svg viewBox="0 0 24 24"><path d="M18 7V4H6l6 8-6 8h12v-3"/></svg></button>
                 <button type="button" class="flowrun-btn-layout" title="Tata letak panel"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/><path d="M15 12h6"/></svg></button>
+                <button type="button" class="flowrun-btn-theme" title="Ganti Tema Terang / Gelap" aria-label="Ganti Tema"><svg class="icon-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
                 <button type="button" class="flowrun-btn-config" title="Pengaturan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
                 <button type="button" class="flowrun-btn-zoom-reset" title="Reset zoom"><svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
             </div>
@@ -3606,6 +4017,7 @@
                     <select class="flowrun-gencode-lang" aria-label="Pilih bahasa kode sumber"></select>
                 </div>
                 <div class="flowrun-panel-head-right flowrun-code-head-right">
+                    <button type="button" class="flowrun-btn-wrap-code flowrun-icon-btn" title="Bungkus baris panjang (Word Wrap)" aria-pressed="false"><span class="material-icons">wrap_text</span></button>
                     <button type="button" class="flowrun-btn-copy-gencode flowrun-icon-btn" title="Salin kode sumber"><span class="material-icons">content_copy</span></button>
                 </div>
             </div>
@@ -5478,7 +5890,11 @@
                 el.codeArea.dataset.line = lh;
                 el.codeArea.innerText = '';
                 const codeElem = document.createElement('code');
-                codeElem.className = 'language-' + res.prism;
+                const prismLang = res.prism === 'golang' ? 'go' : res.prism;
+                if (window.Prism && window.Prism.languages && window.Prism.languages.go && !window.Prism.languages.golang) {
+                    window.Prism.languages.golang = window.Prism.languages.go;
+                }
+                codeElem.className = 'language-' + prismLang;
                 codeElem.textContent = res.code;
                 el.codeArea.append(codeElem);
                 if (window.Prism && typeof window.Prism.highlightElement === 'function') {
@@ -8743,6 +9159,8 @@
                 downloadButton: q('.flowrun-btn-download'),
                 loadButton: q('.flowrun-btn-load'),
                 copyGencodeButton: q('.flowrun-btn-copy-gencode'),
+                wrapCodeButton: q('.flowrun-btn-wrap-code'),
+                themeButton: q('.flowrun-btn-theme'),
                 addFunButton: q('.flowrun-btn-fun-add'),
                 addStructButton: q('.flowrun-btn-struct-add'),
                 showFunctionsCheckbox: q('.flowrun-cb-show-functions'),
@@ -9543,6 +9961,48 @@
                 };
             }
             syncBatchUI();
+
+            // Theme (Light / Dark) & Code Word-Wrap toggles
+            const THEME_KEY = 'flowrun-theme';
+            const WRAP_KEY = 'flowrun-code-wrap';
+            const applyTheme = mode => {
+                const dark = mode === 'dark';
+                document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+                if (el.themeButton) {
+                    el.themeButton.title = dark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap';
+                    el.themeButton.setAttribute('aria-pressed', String(dark));
+                }
+                try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (_) {}
+            };
+            const applyCodeWrap = on => {
+                const wrap = !!on;
+                if (el.genCode) el.genCode.classList.toggle('flowrun-code--wrap', wrap);
+                if (el.wrapCodeButton) {
+                    el.wrapCodeButton.classList.toggle('is-active', wrap);
+                    el.wrapCodeButton.setAttribute('aria-pressed', String(wrap));
+                    el.wrapCodeButton.title = wrap ? 'Matikan bungkus baris (Word Wrap)' : 'Bungkus baris panjang (Word Wrap)';
+                }
+                try { localStorage.setItem(WRAP_KEY, wrap ? '1' : '0'); } catch (_) {}
+            };
+            try {
+                const savedTheme = localStorage.getItem(THEME_KEY);
+                if (savedTheme === 'dark' || savedTheme === 'light') applyTheme(savedTheme);
+                const savedWrap = localStorage.getItem(WRAP_KEY);
+                if (savedWrap === '1') applyCodeWrap(true);
+            } catch (_) {}
+            if (el.themeButton) {
+                el.themeButton.onclick = () => {
+                    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+                    applyTheme(next);
+                };
+            }
+            if (el.wrapCodeButton) {
+                el.wrapCodeButton.onclick = () => {
+                    const next = !el.genCode.classList.contains('flowrun-code--wrap');
+                    applyCodeWrap(next);
+                    renderCode();
+                };
+            }
 
             // Language selector
             el.codeLang.onchange = () => {
