@@ -31,13 +31,18 @@ pub struct Symbol {
     pub name: String,
     pub kind: SymbolKind,
     pub tpe: ExpressionType,
+    pub struct_name: Option<String>,
     pub value: Option<Value>,
 }
 
 impl Symbol {
     /// `Symbol.asVar`: `name: Type`, used in assignment error messages.
     pub fn as_var(&self) -> String {
-        format!("{}: {}", self.name, self.tpe.as_str())
+        format!(
+            "{}: {}",
+            self.name,
+            self.tpe.display_name(self.struct_name.as_deref())
+        )
     }
 }
 
@@ -132,6 +137,7 @@ impl SymbolTable {
         name: &str,
         kind: SymbolKind,
         tpe: ExpressionType,
+        struct_name: Option<String>,
         value: Option<Value>,
     ) -> Result<(), FlowRunError> {
         let key = (name.to_string(), kind);
@@ -147,6 +153,7 @@ impl SymbolTable {
                 name: name.to_string(),
                 kind,
                 tpe,
+                struct_name,
                 value,
             },
         );
@@ -160,7 +167,18 @@ impl SymbolTable {
         tpe: ExpressionType,
         value: Option<Value>,
     ) -> Result<(), FlowRunError> {
-        self.define(node_id, name, SymbolKind::Variable, tpe, value)
+        self.define(node_id, name, SymbolKind::Variable, tpe, None, value)
+    }
+
+    pub fn add_struct_var(
+        &mut self,
+        node_id: &str,
+        name: &str,
+        tpe: ExpressionType,
+        struct_name: Option<String>,
+        value: Option<Value>,
+    ) -> Result<(), FlowRunError> {
+        self.define(node_id, name, SymbolKind::Variable, tpe, struct_name, value)
     }
 
     pub fn add_function(
@@ -169,7 +187,7 @@ impl SymbolTable {
         name: &str,
         tpe: ExpressionType,
     ) -> Result<(), FlowRunError> {
-        self.define(node_id, name, SymbolKind::Function, tpe, None)
+        self.define(node_id, name, SymbolKind::Function, tpe, None, None)
     }
 
     pub fn set_value(

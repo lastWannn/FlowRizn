@@ -361,6 +361,17 @@ fn compare_values(
         (Value::RealArray(a), Value::RealArray(b)) => a == b,
         (Value::StringArray(a), Value::StringArray(b)) => a == b,
         (Value::BooleanArray(a), Value::BooleanArray(b)) => a == b,
+        (Value::Struct(a), Value::Struct(b)) => *a.borrow() == *b.borrow(),
+        (
+            Value::StructArray {
+                type_name: ta,
+                items: ia,
+            },
+            Value::StructArray {
+                type_name: tb,
+                items: ib,
+            },
+        ) => ta == tb && *ia.borrow() == *ib.borrow(),
         (a, b) => {
             return Err(eval_error(
                 node_id,
@@ -657,6 +668,37 @@ fn eval_atom<C: EvalContext>(
                 ctx.call_user_function(node_id, name, args)
             }
         }
+        Atom::FieldAccess { target, field } => {
+            let receiver = eval_atom(node_id, target, ctx)?;
+            match receiver {
+                Value::Struct(sv) => {
+                    let borrowed = sv.borrow();
+                    borrowed
+                        .fields
+                        .iter()
+                        .find(|(k, _)| k == field)
+                        .map(|(_, v)| v.clone())
+                        .ok_or_else(|| {
+                            eval_error(
+                                node_id,
+                                format!(
+                                    "Struct '{}' has no field '{field}'",
+                                    borrowed.type_name
+                                ),
+                            )
+                            .into()
+                        })
+                }
+                other => Err(eval_error(
+                    node_id,
+                    format!(
+                        "Cannot access field '.{field}' on non-struct '{}'",
+                        other.value_and_type_string()
+                    ),
+                )
+                .into()),
+            }
+        }
     }
 }
 
@@ -736,6 +778,13 @@ fn index_array(
             v.get(idx)
                 .map(|x| Value::Boolean(*x))
                 .ok_or_else(|| oob(v.len()))
+        }
+        Value::StructArray { items, .. } => {
+            let items = items.borrow();
+            items
+                .get(idx)
+                .map(|x| Value::Struct(std::rc::Rc::clone(x)))
+                .ok_or_else(|| oob(items.len()))
         }
         other => Err(bad(other)),
     }

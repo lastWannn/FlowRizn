@@ -32,6 +32,7 @@ fn program(statements: Vec<Statement>, functions: Vec<Function>) -> Program {
         name: "main".into(),
         parameters: vec![],
         tpe: ExpressionType::Void,
+        return_struct_name: None,
         statements: all,
     };
     Program {
@@ -40,6 +41,7 @@ fn program(statements: Vec<Statement>, functions: Vec<Function>) -> Program {
         config: FlowRunConfig::default(),
         main,
         functions,
+        structs: Vec::new(),
         version: "0.3".into(),
         revision: 1,
     }
@@ -59,6 +61,7 @@ fn breakpoints_in_called_functions_rearm_in_loops_step_then_continue() {
         name: "f".into(),
         parameters: vec![],
         tpe: ExpressionType::Void,
+        return_struct_name: None,
         statements: vec![
             statement("Begin", "fb", serde_json::json!({})),
             statement(

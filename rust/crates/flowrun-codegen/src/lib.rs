@@ -127,10 +127,45 @@ impl<'a> Gen<'a> {
         let _ = self.sym.add_var(id, name, tpe, None);
     }
 
-    /// Type of a variable visible from the innermost scope outwards.
+    pub fn declare_struct(
+        &mut self,
+        id: &str,
+        name: &str,
+        tpe: ExpressionType,
+        struct_name: Option<String>,
+    ) {
+        let _ = self.sym.add_struct_var(id, name, tpe, struct_name, None);
+    }
+
+    /// Struct type name of a variable visible from the innermost scope outwards.
+    pub fn var_struct_name(&self, name: &str) -> Option<String> {
+        let base = flowrun_core::interpreter::target_root_ident(name);
+        self.sym
+            .get_symbol("", base)
+            .ok()
+            .and_then(|s| s.struct_name)
+    }
+
+    /// Type of a variable (or struct field chain like `mhs[i].nilai`) visible
+    /// from the innermost scope outwards.
     pub fn var_type(&self, name: &str) -> Option<ExpressionType> {
-        let base = name.split('[').next().unwrap_or(name);
-        self.sym.get_symbol("", base).ok().map(|s| s.tpe)
+        let root = flowrun_core::interpreter::target_root_ident(name);
+        let sym = self.sym.get_symbol("", root).ok()?;
+        let mut tpe = sym.tpe;
+        let mut sname = sym.struct_name;
+        if let Some((receiver, fields)) = flowrun_core::interpreter::split_field_target(name) {
+            if receiver.contains('[') {
+                tpe = tpe.element();
+            }
+            for field in fields {
+                let def = self.program.struct_def(sname.as_deref()?)?;
+                let f = def.fields.iter().find(|f| f.name == field)?;
+                tpe = f.tpe;
+                sname = f.struct_name.clone();
+            }
+            return Some(tpe);
+        }
+        Some(tpe)
     }
 
     pub fn finish(self) -> CodeGenRes {
@@ -162,6 +197,10 @@ pub trait CodeGen {
 
     fn matrix_get(&self, name: &str, index1: &str, index2: &str) -> String {
         format!("{name}[{index1}][{index2}]")
+    }
+
+    fn field_get(&self, target: &str, field: &str) -> String {
+        format!("{target}.{field}")
     }
 
     fn ident_prefix(&self) -> &str {
@@ -301,6 +340,10 @@ pub trait CodeGen {
                 let i2 = self.gen_expression(g, index_expr2);
                 self.matrix_get(name, &i1, &i2)
             }
+            Atom::FieldAccess { target, field } => {
+                let recv = self.gen_atom(g, target);
+                self.field_get(&recv, field)
+            }
         }
     }
 }
@@ -439,6 +482,7 @@ fn expr_uses_any_builtin(expr: &Expression, targets: &[Builtin]) -> bool {
                 }
                 arguments.iter().any(|a| expr_uses_any_builtin(a, targets))
             }
+            Atom::FieldAccess { target, .. } => atom_uses(target, targets),
             _ => false,
         }
     }

@@ -99,9 +99,22 @@ pub fn label(function: &Function, stmt: &Statement) -> String {
             name,
             init_value,
             tpe,
+            struct_name,
+            length_value1,
             ..
         } => match init_value {
-            Some(v) if !tpe.is_array() => format!("{name} = {v}"),
+            Some(v) if !tpe.is_array() && !v.trim().is_empty() => format!("{name} = {v}"),
+            _ if *tpe == flowrun_core::ExpressionType::Struct => {
+                format!("{name}: {}", tpe.display_name(struct_name.as_deref()))
+            }
+            _ if *tpe == flowrun_core::ExpressionType::StructArray => {
+                let sname = struct_name.as_deref().unwrap_or("Struct");
+                if length_value1.trim().is_empty() {
+                    format!("{name}: {sname}[]")
+                } else {
+                    format!("{name}: {sname}[{length_value1}]")
+                }
+            }
             _ => name.clone(),
         },
         Statement::Assign { name, value, .. } => format!("{name} = {value}"),

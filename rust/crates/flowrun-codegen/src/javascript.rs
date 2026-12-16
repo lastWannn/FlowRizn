@@ -7,6 +7,31 @@ pub struct Javascript;
 
 impl CodeGen for Javascript {
     fn generate(&self, g: &mut Gen<'_>) -> Result<(), String> {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_line(&format!("class {} {{", s.name));
+            g.incr_indent();
+            g.add_line("constructor() {");
+            g.incr_indent();
+            for f in &s.fields {
+                let def_val = match f.tpe {
+                    ExpressionType::Integer => "0".to_string(),
+                    ExpressionType::Real => "0.0".to_string(),
+                    ExpressionType::String => "\"\"".to_string(),
+                    ExpressionType::Boolean => "false".to_string(),
+                    ExpressionType::Struct => {
+                        format!("new {}()", f.struct_name.as_deref().unwrap_or("Object"))
+                    }
+                    _ => "null".to_string(),
+                };
+                g.add_line(&format!("this.{} = {def_val};", f.name));
+            }
+            g.decr_indent();
+            g.add_line("}");
+            g.decr_indent();
+            g.add_line("}");
+            g.add_empty_line();
+        }
         let program = g.program;
         let funcs: Vec<Function> = program.functions.clone();
         gen_main(self, g)?;
@@ -121,12 +146,13 @@ fn gen_statement(gen: &Javascript, g: &mut Gen<'_>, stmt: &Statement) -> Result<
             id,
             name,
             tpe,
+            struct_name,
             init_value,
             length_value1,
             length_value2,
             ..
         } => {
-            g.declare(id, name, *tpe);
+            g.declare_struct(id, name, *tpe, struct_name.clone());
             let init = decl_init(
                 gen,
                 g,
@@ -276,7 +302,7 @@ fn gen_statement(gen: &Javascript, g: &mut Gen<'_>, stmt: &Statement) -> Result<
 fn decl_init(
     gen: &Javascript,
     g: &mut Gen<'_>,
-    _name: &str,
+    name: &str,
     tpe: ExpressionType,
     init_value: Option<&str>,
     length_value1: &str,
@@ -318,6 +344,17 @@ fn decl_init(
         }
         ExpressionType::BooleanMatrix => {
             format!("Array({}).fill(Array({}).fill(false))", dim1, dim2)
+        }
+        ExpressionType::Struct => {
+            let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
+            match init_value.filter(|s| !s.trim().is_empty()) {
+                Some(v) => gen.parse_gen_expr(g, v)?,
+                None => format!("new {sname}()"),
+            }
+        }
+        ExpressionType::StructArray => {
+            let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
+            format!("Array.from({{ length: {dim1} }}, () => new {sname}())")
         }
     })
 }

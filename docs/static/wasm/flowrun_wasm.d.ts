@@ -29,6 +29,8 @@ export class WasmRunner {
     start(): string;
 }
 
+export function builtins_catalog(): string;
+
 export function check_expr(text: string): string;
 
 export function function_names(json: string): string;
@@ -53,6 +55,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_wasmdebugger_free: (a: number, b: number) => void;
     readonly __wbg_wasmrunner_free: (a: number, b: number) => void;
+    readonly builtins_catalog: () => [number, number];
     readonly check_expr: (a: number, b: number) => [number, number, number, number];
     readonly function_names: (a: number, b: number) => [number, number, number, number];
     readonly generate_code: (a: number, b: number, c: number, d: number) => [number, number, number, number];
@@ -75,9 +78,9 @@ export interface InitOutput {
     readonly wasmrunner_resume: (a: number, b: number, c: number) => [number, number];
     readonly wasmrunner_start: (a: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }

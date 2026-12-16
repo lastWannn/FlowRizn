@@ -16,6 +16,9 @@ pub trait Brace: CodeGen {
         Ok(())
     }
 
+    /// Optional user-defined `struct` / record definitions emitted before `main`.
+    fn emit_structs(&self, _g: &mut Gen<'_>) {}
+
     /// Optional wrapper around main and the functions (a class or an object).
     fn root_open(&self, _g: &mut Gen<'_>) -> Option<String> {
         None
@@ -129,6 +132,8 @@ pub fn generate_gen<L: Brace>(lang: &L, g: &mut Gen<'_>) -> Result<(), String> {
         g.incr_indent();
     }
 
+    lang.emit_structs(g);
+
     let funcs: Vec<flowrun_core::Function> = g.program.functions.clone();
     if lang.functions_first() {
         for function in &funcs {
@@ -180,7 +185,9 @@ fn gen_function<L: Brace>(
 ) -> Result<(), String> {
     g.enter_scope(&function.id(), &function.name);
     for p in &function.parameters {
-        let _ = g.sym.add_var(&function.id(), &p.name, p.tpe, None);
+        let _ = g
+            .sym
+            .add_struct_var(&function.id(), &p.name, p.tpe, p.struct_name.clone(), None);
     }
     let first = crate::first_id(&function.statements);
     let header = lang.function_header(g, function);
@@ -204,12 +211,13 @@ pub fn gen_statement<L: Brace>(lang: &L, g: &mut Gen<'_>, stmt: &Statement) -> R
             id,
             name,
             tpe,
+            struct_name,
             init_value,
             length_value1,
             length_value2,
             ..
         } => {
-            g.declare(id, name, *tpe);
+            g.declare_struct(id, name, *tpe, struct_name.clone());
             let local = lang.var_name(name);
             let init = lang.decl_init(
                 g,

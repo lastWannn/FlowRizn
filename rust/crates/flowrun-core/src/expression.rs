@@ -324,6 +324,11 @@ pub enum Atom {
         name: String,
         arguments: Vec<Expression>,
     },
+    /// Struct field access (`m.nama`, `mhs[i].nilai`, `m.alamat.kota`).
+    FieldAccess {
+        target: Box<Atom>,
+        field: String,
+    },
 }
 
 /// Parse expression text, the equivalent of `parseExpr(nodeId, str)`.
@@ -525,6 +530,19 @@ impl Parser {
     }
 
     fn atom(&mut self) -> Result<Atom, FlowRunError> {
+        let mut base = self.primary_atom()?;
+        while self.lookahead().tpe == TokenType::Dot {
+            self.eat(TokenType::Dot)?;
+            let field = self.eat(TokenType::Identifier)?;
+            base = Atom::FieldAccess {
+                target: Box::new(base),
+                field: field.text,
+            };
+        }
+        Ok(base)
+    }
+
+    fn primary_atom(&mut self) -> Result<Atom, FlowRunError> {
         let tok = self.lookahead().clone();
         match tok.tpe {
             TokenType::True => {

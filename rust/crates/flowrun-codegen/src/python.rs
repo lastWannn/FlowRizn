@@ -44,6 +44,35 @@ impl CodeGen for Python {
         ) {
             g.add_line("import time");
         }
+        if !g.program.structs.is_empty() {
+            g.add_line("from dataclasses import dataclass, field");
+            let structs = g.program.structs.clone();
+            for s in &structs {
+                g.add_empty_line();
+                g.add_line("@dataclass");
+                g.add_line(&format!("class {}:", s.name));
+                g.incr_indent();
+                if s.fields.is_empty() {
+                    g.add_line("pass");
+                } else {
+                    for f in &s.fields {
+                        let line = match f.tpe {
+                            ExpressionType::Integer => format!("{}: int = 0", f.name),
+                            ExpressionType::Real => format!("{}: float = 0.0", f.name),
+                            ExpressionType::String => format!("{}: str = \"\"", f.name),
+                            ExpressionType::Boolean => format!("{}: bool = False", f.name),
+                            ExpressionType::Struct => {
+                                let sn = f.struct_name.as_deref().unwrap_or("object");
+                                format!("{}: {sn} = field(default_factory={sn})", f.name)
+                            }
+                            _ => format!("{} = None", f.name),
+                        };
+                        g.add_line(&line);
+                    }
+                }
+                g.decr_indent();
+            }
+        }
         let funcs: Vec<Function> = g.program.functions.clone();
         for function in &funcs {
             gen_function(self, g, function)?;
@@ -162,12 +191,13 @@ fn gen_statement(gen: &Python, g: &mut Gen<'_>, stmt: &Statement) -> Result<(), 
             id,
             name,
             tpe,
+            struct_name,
             init_value,
             length_value1,
             length_value2,
             ..
         } => {
-            g.declare(id, name, *tpe);
+            g.declare_struct(id, name, *tpe, struct_name.clone());
             let init = decl_init(
                 gen,
                 g,
@@ -309,7 +339,7 @@ fn gen_body(gen: &Python, g: &mut Gen<'_>, statements: &[Statement]) -> Result<(
 fn decl_init(
     gen: &Python,
     g: &mut Gen<'_>,
-    _name: &str,
+    name: &str,
     tpe: ExpressionType,
     init_value: Option<&str>,
     length_value1: &str,
@@ -346,5 +376,16 @@ fn decl_init(
         ExpressionType::RealMatrix => format!("[ [0.0] * {} ] * {}", dim2, dim1),
         ExpressionType::StringMatrix => format!("[ [''] * {} ] * {}", dim2, dim1),
         ExpressionType::BooleanMatrix => format!("[ [False] * {} ] * {}", dim2, dim1),
+        ExpressionType::Struct => {
+            let sname = g.var_struct_name(name).unwrap_or_else(|| "dict".into());
+            match init_value.filter(|s| !s.trim().is_empty()) {
+                Some(v) => gen.parse_gen_expr(g, v)?,
+                None => format!("{sname}()"),
+            }
+        }
+        ExpressionType::StructArray => {
+            let sname = g.var_struct_name(name).unwrap_or_else(|| "dict".into());
+            format!("[{sname}() for _ in range({dim1})]")
+        }
     })
 }

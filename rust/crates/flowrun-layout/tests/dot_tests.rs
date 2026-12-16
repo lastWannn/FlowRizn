@@ -35,6 +35,7 @@ fn chart(stmts: Vec<Statement>) -> String {
         name: "main".into(),
         parameters: vec![],
         tpe: ExpressionType::Void,
+        return_struct_name: None,
         statements,
     };
     generate_dot(&f)
@@ -139,6 +140,7 @@ fn check_insertion_targets(root: &Statement, dot: &str) {
             name: "main".into(),
             parameters: vec![],
             tpe: ExpressionType::Void,
+            return_struct_name: None,
             statements: vec![
                 Statement::Begin { id: "begin".into() },
                 root.clone(),
@@ -154,6 +156,7 @@ fn check_insertion_targets(root: &Statement, dot: &str) {
             config: Default::default(),
             main,
             functions: vec![],
+            structs: Vec::new(),
             version: "0.3".into(),
             revision: 1,
         };

@@ -145,6 +145,34 @@ impl Brace for C {
         Ok(())
     }
 
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let defs = g.program.structs.clone();
+        for s in &defs {
+            g.add_empty_line();
+            g.add_line("typedef struct {");
+            g.incr_indent();
+            for f in &s.fields {
+                let line = match f.tpe {
+                    ExpressionType::Integer => format!("int {};", f.name),
+                    ExpressionType::Real => format!("double {};", f.name),
+                    ExpressionType::String => format!("char {}[100];", f.name),
+                    ExpressionType::Boolean => format!("bool {};", f.name),
+                    ExpressionType::Struct => {
+                        format!(
+                            "{} {};",
+                            f.struct_name.as_deref().unwrap_or("Struct"),
+                            f.name
+                        )
+                    }
+                    other => format!("{} {};", gen_type(other), f.name),
+                };
+                g.add_line(&line);
+            }
+            g.decr_indent();
+            g.add_line(&format!("}} {};", s.name));
+        }
+    }
+
     fn main_header(&self) -> String {
         "int main() {".to_string()
     }
@@ -157,10 +185,15 @@ impl Brace for C {
         let params = f
             .parameters
             .iter()
-            .map(|p| format!("{} {}", gen_type(p.tpe), p.name))
+            .map(|p| format!("{} {}", gen_type_named(p.tpe, p.struct_name.as_deref()), p.name))
             .collect::<Vec<_>>()
             .join(", ");
-        format!("{} {}({}) {{", gen_type(f.tpe), f.name, params)
+        format!(
+            "{} {}({}) {{",
+            gen_type_named(f.tpe, f.return_struct_name.as_deref()),
+            f.name,
+            params
+        )
     }
 
     fn declare_line(&self, _g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
@@ -286,7 +319,30 @@ impl Brace for C {
             ExpressionType::BooleanMatrix => format!(
                 "bool {name}[{d1}];\nfor (int i = 0; i < {d1}; i++) {{\n  for (int j = 0; j < {d2}; j++) {{\n    {name}[i][j] = false;\n  }}\n}}\n"
             ),
+            ExpressionType::Struct => {
+                let sname = g
+                    .var_struct_name(name)
+                    .unwrap_or_else(|| "Struct".to_string());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => format!("{sname} {name} = {};", self.parse_gen_expr(g, v)?),
+                    None => format!("{sname} {name} = {{0}};"),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g
+                    .var_struct_name(name)
+                    .unwrap_or_else(|| "Struct".to_string());
+                format!("{sname} {name}[{d1}];")
+            }
         })
+    }
+}
+
+fn gen_type_named(tpe: ExpressionType, struct_name: Option<&str>) -> String {
+    match tpe {
+        ExpressionType::Struct => struct_name.unwrap_or("Struct").to_string(),
+        ExpressionType::StructArray => format!("{}*", struct_name.unwrap_or("Struct")),
+        other => gen_type(other),
     }
 }
 
@@ -301,6 +357,8 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::StringArray | ExpressionType::StringMatrix => "char",
         ExpressionType::Boolean => "bool",
         ExpressionType::BooleanArray | ExpressionType::BooleanMatrix => "bool",
+        ExpressionType::Struct => "Struct",
+        ExpressionType::StructArray => "Struct*",
     }
     .to_string()
 }

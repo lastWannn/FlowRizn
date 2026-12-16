@@ -42,6 +42,7 @@ pub enum TokenType {
     LeftBracket,
     RightBracket,
     Comma,
+    Dot,
     Eof,
 }
 
@@ -74,6 +75,7 @@ impl fmt::Display for TokenType {
             TokenType::LeftBracket => "LeftBracket",
             TokenType::RightBracket => "RightBracket",
             TokenType::Comma => "Comma",
+            TokenType::Dot => "Dot",
             TokenType::Eof => "EOF",
         };
         f.write_str(s)
@@ -132,6 +134,7 @@ pub fn lex(input: &str) -> Result<Vec<Token>, FlowRunError> {
             '[' => Some(TokenType::LeftBracket),
             ']' => Some(TokenType::RightBracket),
             ',' => Some(TokenType::Comma),
+            '.' => Some(TokenType::Dot),
             '+' => Some(TokenType::Plus),
             '-' => Some(TokenType::Minus),
             '*' => Some(TokenType::Times),

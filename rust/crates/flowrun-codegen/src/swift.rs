@@ -177,7 +177,7 @@ impl Brace for Swift {
     fn decl_init(
         &self,
         g: &mut Gen<'_>,
-        _name: &str,
+        name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
         len1: &str,
@@ -225,7 +225,43 @@ impl Brace for Swift {
                 "Array(repeating: Array(repeating: false, count: {}), count: {})",
                 d2, d1
             ),
+            ExpressionType::Struct => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "Any".into());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => self.parse_gen_expr(g, v)?,
+                    None => format!("{sname}()"),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "Any".into());
+                format!("Array(repeating: {sname}(), count: {d1})")
+            }
         })
+    }
+
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_empty_line();
+            g.add_line(&format!("struct {} {{", s.name));
+            g.incr_indent();
+            for f in &s.fields {
+                let line = match f.tpe {
+                    ExpressionType::Integer => format!("var {}: Int = 0", f.name),
+                    ExpressionType::Real => format!("var {}: Double = 0.0", f.name),
+                    ExpressionType::String => format!("var {}: String = \"\"", f.name),
+                    ExpressionType::Boolean => format!("var {}: Bool = false", f.name),
+                    ExpressionType::Struct => {
+                        let sn = f.struct_name.as_deref().unwrap_or("Any");
+                        format!("var {}: {sn} = {sn}()", f.name)
+                    }
+                    _ => format!("var {}: Any? = nil", f.name),
+                };
+                g.add_line(&line);
+            }
+            g.decr_indent();
+            g.add_line("}");
+        }
     }
 }
 
@@ -244,6 +280,8 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::Boolean => "Bool",
         ExpressionType::BooleanArray => "[Bool]",
         ExpressionType::BooleanMatrix => "[[Bool]]",
+        ExpressionType::Struct => "Any",
+        ExpressionType::StructArray => "[Any]",
     }
     .to_string()
 }

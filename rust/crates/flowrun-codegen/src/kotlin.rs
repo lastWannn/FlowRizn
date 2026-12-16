@@ -154,7 +154,7 @@ impl Brace for Kotlin {
     fn decl_init(
         &self,
         g: &mut Gen<'_>,
-        _name: &str,
+        name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
         len1: &str,
@@ -198,7 +198,42 @@ impl Brace for Kotlin {
             ExpressionType::BooleanMatrix => {
                 format!("Array({}) {{ Array<Boolean>({}) {{ false }} }}", d1, d2)
             }
+            ExpressionType::Struct => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "Any".into());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => self.parse_gen_expr(g, v)?,
+                    None => format!("{sname}()"),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "Any".into());
+                format!("Array({d1}) {{ {sname}() }}")
+            }
         })
+    }
+
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_empty_line();
+            let fields = s
+                .fields
+                .iter()
+                .map(|f| match f.tpe {
+                    ExpressionType::Integer => format!("var {}: Int = 0", f.name),
+                    ExpressionType::Real => format!("var {}: Double = 0.0", f.name),
+                    ExpressionType::String => format!("var {}: String = \"\"", f.name),
+                    ExpressionType::Boolean => format!("var {}: Boolean = false", f.name),
+                    ExpressionType::Struct => {
+                        let sn = f.struct_name.as_deref().unwrap_or("Any");
+                        format!("var {}: {sn} = {sn}()", f.name)
+                    }
+                    _ => format!("var {}: Any? = null", f.name),
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            g.add_line(&format!("data class {}({fields})", s.name));
+        }
     }
 }
 
@@ -217,6 +252,8 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::Boolean => "Boolean",
         ExpressionType::BooleanArray => "Boolean[]",
         ExpressionType::BooleanMatrix => "Boolean[][]",
+        ExpressionType::Struct => "Any",
+        ExpressionType::StructArray => "Array<Any>",
     }
     .to_string()
 }

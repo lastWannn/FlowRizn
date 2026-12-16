@@ -95,6 +95,7 @@ pub fn duplicate_statement(stmt: &Statement, ids: &mut IdGen) -> Statement {
         Statement::Declare {
             name,
             tpe,
+            struct_name,
             init_value,
             length_value,
             length_value1,
@@ -104,6 +105,7 @@ pub fn duplicate_statement(stmt: &Statement, ids: &mut IdGen) -> Statement {
             id: ids.fresh(),
             name: name.clone(),
             tpe: *tpe,
+            struct_name: struct_name.clone(),
             init_value: init_value.clone(),
             length_value: *length_value,
             length_value1: length_value1.clone(),
@@ -797,6 +799,7 @@ impl ProgramModel {
                 id: self.ids.fresh(),
                 name: p.name.clone(),
                 tpe: p.tpe,
+                struct_name: p.struct_name.clone(),
             })
             .collect();
         let statements: Vec<Statement> = source
@@ -810,6 +813,7 @@ impl ProgramModel {
             name,
             parameters,
             tpe: source.tpe,
+            return_struct_name: source.return_struct_name.clone(),
             statements,
         }))
     }
@@ -832,6 +836,7 @@ impl ProgramModel {
             name,
             parameters: Vec::new(),
             tpe: ExpressionType::Void,
+            return_struct_name: None,
             statements: vec![
                 Statement::Begin { id: begin },
                 Statement::Return {

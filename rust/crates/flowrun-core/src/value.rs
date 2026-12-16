@@ -15,6 +15,38 @@ use std::rc::Rc;
 use crate::ast::ExpressionType;
 use crate::errors::FlowRunError;
 
+/// Runtime instance of a user-defined `struct`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StructValue {
+    pub type_name: String,
+    /// Ordered `(field_name, value)` pairs preserving declaration order.
+    pub fields: Vec<(String, Value)>,
+}
+
+impl StructValue {
+    /// Deep-copy all fields (including nested structs) so assigning `b = a`
+    /// reproduces C++ struct value-copy semantics without aliasing.
+    pub fn deep_clone(&self) -> Self {
+        Self {
+            type_name: self.type_name.clone(),
+            fields: self
+                .fields
+                .iter()
+                .map(|(k, v)| (k.clone(), v.deep_clone_struct()))
+                .collect(),
+        }
+    }
+
+    pub fn render(&self) -> String {
+        let body: Vec<String> = self
+            .fields
+            .iter()
+            .map(|(k, v)| format!("{k}: {}", v.value_string()))
+            .collect();
+        format!("{{{}}}", body.join(", "))
+    }
+}
+
 /// A runtime value: the `RunVal` enum of the Scala interpreter.
 ///
 /// Arrays and matrices are wrapped in `Rc<RefCell<...>>` so passing them into
@@ -36,9 +68,46 @@ pub enum Value {
     RealMatrix(Rc<RefCell<Vec<Vec<f64>>>>),
     StringMatrix(Rc<RefCell<Vec<Vec<String>>>>),
     BooleanMatrix(Rc<RefCell<Vec<Vec<bool>>>>),
+    Struct(Rc<RefCell<StructValue>>),
+    StructArray {
+        type_name: String,
+        items: Rc<RefCell<Vec<Rc<RefCell<StructValue>>>>>,
+    },
 }
 
 impl Value {
+    pub fn struct_val(sv: StructValue) -> Self {
+        Value::Struct(Rc::new(RefCell::new(sv)))
+    }
+
+    pub fn struct_array(type_name: String, items: Vec<StructValue>) -> Self {
+        let wrapped = items
+            .into_iter()
+            .map(|s| Rc::new(RefCell::new(s)))
+            .collect();
+        Value::StructArray {
+            type_name,
+            items: Rc::new(RefCell::new(wrapped)),
+        }
+    }
+
+    /// Deep-clone a struct value for value-copy assignment (`b = a`, `tmp = arr[i]`).
+    /// Non-struct values clone normally (arrays remain shared references).
+    pub fn deep_clone_struct(&self) -> Self {
+        match self {
+            Value::Struct(sv) => Value::struct_val(sv.borrow().deep_clone()),
+            other => other.clone(),
+        }
+    }
+
+    /// Struct type name when this value is a `Struct` or `StructArray`.
+    pub fn struct_type_name(&self) -> Option<String> {
+        match self {
+            Value::Struct(sv) => Some(sv.borrow().type_name.clone()),
+            Value::StructArray { type_name, .. } => Some(type_name.clone()),
+            _ => None,
+        }
+    }
     pub fn int_array(values: Vec<i32>) -> Self {
         Value::IntegerArray(Rc::new(RefCell::new(values)))
     }
@@ -87,6 +156,8 @@ impl Value {
             Value::RealMatrix(_) => ExpressionType::RealMatrix,
             Value::StringMatrix(_) => ExpressionType::StringMatrix,
             Value::BooleanMatrix(_) => ExpressionType::BooleanMatrix,
+            Value::Struct(_) => ExpressionType::Struct,
+            Value::StructArray { .. } => ExpressionType::StructArray,
         }
     }
 
@@ -106,6 +177,12 @@ impl Value {
             Value::RealMatrix(v) => matrix(&v.borrow(), |x| x.to_string()),
             Value::StringMatrix(v) => matrix(&v.borrow(), |x| x.clone()),
             Value::BooleanMatrix(v) => matrix(&v.borrow(), |x| x.to_string()),
+            Value::Struct(sv) => sv.borrow().render(),
+            Value::StructArray { items, .. } => {
+                let list = items.borrow();
+                let body: Vec<String> = list.iter().map(|it| it.borrow().render()).collect();
+                format!("[{}]", body.join(", "))
+            }
         }
     }
 
@@ -113,6 +190,10 @@ impl Value {
     pub fn value_and_type_string(&self) -> String {
         match self {
             Value::None => "(): Void".into(),
+            Value::Struct(sv) => format!("{}: {}", sv.borrow().render(), sv.borrow().type_name),
+            Value::StructArray { type_name, .. } => {
+                format!("{}: {}[]", self.value_string(), type_name)
+            }
             _ => format!("{}: {}", self.value_string(), self.tpe().as_str()),
         }
     }
@@ -198,6 +279,7 @@ impl Value {
             Value::RealMatrix(v) => Some(v.borrow().len()),
             Value::StringMatrix(v) => Some(v.borrow().len()),
             Value::BooleanMatrix(v) => Some(v.borrow().len()),
+            Value::StructArray { items, .. } => Some(items.borrow().len()),
             _ => None,
         }
     }

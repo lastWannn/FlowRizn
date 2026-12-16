@@ -15,6 +15,10 @@ impl CodeGen for Php {
         "$"
     }
 
+    fn field_get(&self, target: &str, field: &str) -> String {
+        format!("{target}->{field}")
+    }
+
     /// FlowRun statements carry bare names (`n = 10`), so PHP needs the `$`
     /// added on both sides: in expressions and in statement targets.
     fn var_name(&self, name: &str) -> String {
@@ -127,7 +131,8 @@ impl Brace for Php {
     }
 
     fn assign_line(&self, name: &str, value: &str) -> String {
-        format!("${} = {};", name, value)
+        let php_target = name.replace('.', "->");
+        format!("${} = {};", php_target, value)
     }
 
     fn call_line(&self, value: &str) -> String {
@@ -171,7 +176,7 @@ impl Brace for Php {
     fn decl_init(
         &self,
         g: &mut Gen<'_>,
-        _name: &str,
+        name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
         len1: &str,
@@ -200,6 +205,43 @@ impl Brace for Php {
             ExpressionType::Integer => self.parse_gen_expr(g, init_value.unwrap_or("0")),
             ExpressionType::Real => self.parse_gen_expr(g, init_value.unwrap_or("0.0")),
             ExpressionType::String => self.parse_gen_expr(g, init_value.unwrap_or("\"\"")),
+            ExpressionType::Struct => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "stdClass".into());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => self.parse_gen_expr(g, v),
+                    None => Ok(format!("new {sname}()")),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "stdClass".into());
+                let d1 = if len1.trim().is_empty() {
+                    "0".to_string()
+                } else {
+                    self.parse_gen_expr(g, len1)?
+                };
+                Ok(format!("array_map(fn() => new {sname}(), range(1, {d1}))"))
+            }
+        }
+    }
+
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_empty_line();
+            g.add_line(&format!("class {} {{", s.name));
+            g.incr_indent();
+            for f in &s.fields {
+                let def_val = match f.tpe {
+                    ExpressionType::Integer => "0",
+                    ExpressionType::Real => "0.0",
+                    ExpressionType::String => "\"\"",
+                    ExpressionType::Boolean => "false",
+                    _ => "null",
+                };
+                g.add_line(&format!("public ${} = {def_val};", f.name));
+            }
+            g.decr_indent();
+            g.add_line("}");
         }
     }
 }

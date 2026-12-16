@@ -24,7 +24,7 @@ pub use expression::{
 pub use interpreter::{Interpreter, RunOutcome, StepEvent};
 pub use lexer::{lex, Token, TokenType};
 pub use symbol_table::{Symbol, SymbolKind, SymbolTable};
-pub use value::Value;
+pub use value::{StructValue, Value};
 
 /// Result type shared by the core crate.
 pub type Result<T> = std::result::Result<T, FlowRunError>;

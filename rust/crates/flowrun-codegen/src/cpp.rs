@@ -153,7 +153,13 @@ impl Brace for CPlusPlus {
         {
             g.add_line("#include <cstdlib>");
         }
-        if g.program.uses_any_builtin(&[
+        let struct_has_string = g.program.structs.iter().any(|s| {
+            s.fields
+                .iter()
+                .any(|f| f.tpe == ExpressionType::String)
+        });
+        if struct_has_string
+            || g.program.uses_any_builtin(&[
             Builtin::Substring,
             Builtin::IndexOf,
             Builtin::Contains,
@@ -175,6 +181,30 @@ impl Brace for CPlusPlus {
         Ok(())
     }
 
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let defs = g.program.structs.clone();
+        for s in &defs {
+            g.add_empty_line();
+            g.add_line(&format!("struct {} {{", s.name));
+            g.incr_indent();
+            for f in &s.fields {
+                let ft = match f.tpe {
+                    ExpressionType::Integer => "int".to_string(),
+                    ExpressionType::Real => "double".to_string(),
+                    ExpressionType::String => "string".to_string(),
+                    ExpressionType::Boolean => "bool".to_string(),
+                    ExpressionType::Struct => {
+                        f.struct_name.clone().unwrap_or_else(|| "Struct".into())
+                    }
+                    other => gen_type(other),
+                };
+                g.add_line(&format!("{ft} {};", f.name));
+            }
+            g.decr_indent();
+            g.add_line("};");
+        }
+    }
+
     fn main_header(&self) -> String {
         "int main() {".to_string()
     }
@@ -187,10 +217,15 @@ impl Brace for CPlusPlus {
         let params = f
             .parameters
             .iter()
-            .map(|p| format!("{} {}", gen_type(p.tpe), p.name))
+            .map(|p| format!("{} {}", gen_type_named(p.tpe, p.struct_name.as_deref()), p.name))
             .collect::<Vec<_>>()
             .join(", ");
-        format!("{} {}({}) {{", gen_type(f.tpe), f.name, params)
+        format!(
+            "{} {}({}) {{",
+            gen_type_named(f.tpe, f.return_struct_name.as_deref()),
+            f.name,
+            params
+        )
     }
 
     fn declare_line(&self, _g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
@@ -302,7 +337,30 @@ impl Brace for CPlusPlus {
             ExpressionType::BooleanMatrix => format!(
                 "bool {name}[{d1}];\nfor (int i = 0; i < {d1}; i++) {{\n  for (int j = 0; j < {d2}; j++) {{\n    {name}[i][j] = false;\n  }}\n}}\n"
             ),
+            ExpressionType::Struct => {
+                let sname = g
+                    .var_struct_name(name)
+                    .unwrap_or_else(|| "Struct".to_string());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => format!("{sname} {name} = {};", self.parse_gen_expr(g, v)?),
+                    None => format!("{sname} {name}{{}};"),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g
+                    .var_struct_name(name)
+                    .unwrap_or_else(|| "Struct".to_string());
+                format!("{sname} {name}[{d1}]{{}};")
+            }
         })
+    }
+}
+
+fn gen_type_named(tpe: ExpressionType, struct_name: Option<&str>) -> String {
+    match tpe {
+        ExpressionType::Struct => struct_name.unwrap_or("Struct").to_string(),
+        ExpressionType::StructArray => format!("{}*", struct_name.unwrap_or("Struct")),
+        other => gen_type(other),
     }
 }
 
@@ -318,6 +376,8 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::StringArray | ExpressionType::StringMatrix => "char",
         ExpressionType::Boolean => "bool",
         ExpressionType::BooleanArray | ExpressionType::BooleanMatrix => "bool",
+        ExpressionType::Struct => "Struct",
+        ExpressionType::StructArray => "Struct*",
     }
     .to_string()
 }

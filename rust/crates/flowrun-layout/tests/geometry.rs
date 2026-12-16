@@ -20,6 +20,7 @@ fn chart(stmts: Vec<Statement>) -> String {
         name: "main".into(),
         parameters: Vec::<Parameter>::new(),
         tpe: ExpressionType::Void,
+        return_struct_name: None,
         statements: all,
     };
     generate(&f, &FlowRunTheme::default())

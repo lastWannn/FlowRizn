@@ -175,7 +175,7 @@ impl Brace for Scala {
     fn decl_init(
         &self,
         g: &mut Gen<'_>,
-        _name: &str,
+        name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
         len1: &str,
@@ -211,7 +211,42 @@ impl Brace for Scala {
             ExpressionType::RealMatrix => format!("Array.ofDim[Double]({}, {})", d1, d2),
             ExpressionType::StringMatrix => format!("Array.ofDim[String]({}, {})", d1, d2),
             ExpressionType::BooleanMatrix => format!("Array.ofDim[Boolean]({}, {})", d1, d2),
+            ExpressionType::Struct => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "AnyRef".into());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => self.parse_gen_expr(g, v)?,
+                    None => format!("new {sname}()"),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "AnyRef".into());
+                format!("Array.fill({d1})(new {sname}())")
+            }
         })
+    }
+
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_empty_line();
+            let fields = s
+                .fields
+                .iter()
+                .map(|f| match f.tpe {
+                    ExpressionType::Integer => format!("var {}: Int = 0", f.name),
+                    ExpressionType::Real => format!("var {}: Double = 0.0", f.name),
+                    ExpressionType::String => format!("var {}: String = \"\"", f.name),
+                    ExpressionType::Boolean => format!("var {}: Boolean = false", f.name),
+                    ExpressionType::Struct => {
+                        let sn = f.struct_name.as_deref().unwrap_or("AnyRef");
+                        format!("var {}: {sn} = new {sn}()", f.name)
+                    }
+                    _ => format!("var {}: Any = null", f.name),
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            g.add_line(&format!("case class {}({fields})", s.name));
+        }
     }
 }
 
@@ -230,6 +265,8 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::Boolean => "Boolean",
         ExpressionType::BooleanArray => "Array[Boolean]",
         ExpressionType::BooleanMatrix => "Array[Array[Boolean]]",
+        ExpressionType::Struct => "AnyRef",
+        ExpressionType::StructArray => "Array[AnyRef]",
     }
     .to_string()
 }

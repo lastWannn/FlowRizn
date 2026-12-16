@@ -16,7 +16,7 @@ use crate::evaluator::{
 };
 use crate::expression::parse_expression;
 use crate::symbol_table::SymbolTable;
-use crate::value::{eval_error, Value};
+use crate::value::{eval_error, StructValue, Value};
 
 type EvalErr = EvalControl<RunOutcome>;
 
@@ -278,7 +278,7 @@ impl Interpreter {
         &mut self,
         program: &Program,
         fun: &Function,
-        arguments: Vec<(String, ExpressionType, Value)>,
+        arguments: Vec<(String, ExpressionType, Option<String>, Value)>,
         host: &mut H,
     ) -> Result<RunOutcome, FlowRunError> {
         let fun_id = fun.id();
@@ -286,8 +286,9 @@ impl Interpreter {
         self.events.push(StepEvent::FunctionStarted(fun_id.clone()));
 
         let outcome = (|| -> Result<RunOutcome, FlowRunError> {
-            for (name, tpe, value) in arguments {
-                self.symbols.add_var(&fun_id, &name, tpe, Some(value))?;
+            for (name, tpe, struct_name, value) in arguments {
+                self.symbols
+                    .add_struct_var(&fun_id, &name, tpe, struct_name, Some(value))?;
             }
             for statement in &fun.statements {
                 if let Some(outcome) = self.exec_statement(program, statement, host)? {
@@ -385,6 +386,7 @@ impl Interpreter {
                 id,
                 name,
                 tpe,
+                struct_name,
                 init_value,
                 length_value,
                 length_value1,
@@ -394,6 +396,7 @@ impl Interpreter {
                     id,
                     name,
                     *tpe,
+                    struct_name.as_deref(),
                     init_value.as_deref(),
                     &length1(*length_value, length_value1),
                     length_value2,
@@ -413,7 +416,7 @@ impl Interpreter {
             }
 
             Statement::Input { id, name, prompt } => {
-                let base = name.split('[').next().unwrap_or(name);
+                let base = target_root_ident(name);
                 if !self.symbols.is_declared_var(base) {
                     return Err(eval_error(
                         id,
@@ -697,13 +700,37 @@ impl Interpreter {
                     node_id,
                     format!(
                         "Expected: '{}' at index {idx}, got value '{}'",
-                        param.tpe.as_str(),
+                        param.tpe.display_name(param.struct_name.as_deref()),
                         value.value_and_type_string()
                     ),
                 )
                 .into());
             }
-            bindings.push((param.name.clone(), param.tpe, value.clone()));
+            if let Some(expected_sn) = param.struct_name.as_deref() {
+                if value.struct_type_name().as_deref() != Some(expected_sn) {
+                    return Err(eval_error(
+                        node_id,
+                        format!(
+                            "Expected: '{}' at index {idx}, got value '{}'",
+                            param.tpe.display_name(Some(expected_sn)),
+                            value.value_and_type_string()
+                        ),
+                    )
+                    .into());
+                }
+            }
+            // Scalar struct parameters pass by value (copy), while struct arrays pass by reference.
+            let bound_val = if param.tpe == ExpressionType::Struct {
+                value.deep_clone_struct()
+            } else {
+                value.clone()
+            };
+            bindings.push((
+                param.name.clone(),
+                param.tpe,
+                param.struct_name.clone(),
+                bound_val,
+            ));
         }
         self.return_value = None;
         let outcome = self.exec_function(&program, &fun, bindings, host)?;
@@ -734,11 +761,42 @@ impl Interpreter {
         id: &str,
         name: &str,
         tpe: ExpressionType,
+        struct_name: Option<&str>,
         init_value: Option<&str>,
         length1_expr: &str,
         length2_expr: &str,
         host: &mut H,
     ) -> Result<(), EvalErr> {
+        if tpe == ExpressionType::Struct {
+            let sname = struct_name.filter(|s| !s.is_empty()).ok_or_else(|| {
+                eval_error(id, format!("Struct declaration '{name}' is missing struct type name"))
+            })?;
+            let val = match init_value.filter(|s| !s.trim().is_empty()) {
+                None => self.default_struct_value(id, sname, 0)?,
+                Some(text) => {
+                    let prev_target = self.current_input_target.replace(name.to_string());
+                    let res = self.eval_text(id, text, host);
+                    self.current_input_target = prev_target;
+                    let evaluated = res?;
+                    if evaluated.tpe() != ExpressionType::Struct
+                        || evaluated.struct_type_name().as_deref() != Some(sname)
+                    {
+                        return Err(eval_error(
+                            id,
+                            format!(
+                                "Expected '{name}: {sname}' but got '{}'",
+                                evaluated.value_and_type_string()
+                            ),
+                        )
+                        .into());
+                    }
+                    evaluated.deep_clone_struct()
+                }
+            };
+            self.symbols
+                .add_struct_var(id, name, tpe, Some(sname.to_string()), Some(val))?;
+            return Ok(());
+        }
         if tpe.is_array() {
             let length = self.eval_text(id, length1_expr, host)?;
             let len = length.as_integer().ok_or_else(|| {
@@ -757,7 +815,7 @@ impl Interpreter {
                 )
                 .into());
             }
-            Ok(self.create_array(id, name, tpe, len as usize)?)
+            Ok(self.create_array(id, name, tpe, struct_name, len as usize)?)
         } else if tpe.is_matrix() {
             let rows_value = self.eval_text(id, length1_expr, host)?;
             let cols_value = self.eval_text(id, length2_expr, host)?;
@@ -809,11 +867,66 @@ impl Interpreter {
         }
     }
 
+    fn default_struct_value(
+        &self,
+        id: &str,
+        struct_name: &str,
+        depth: usize,
+    ) -> Result<Value, FlowRunError> {
+        if depth > 16 {
+            return Err(eval_error(
+                id,
+                format!("Recursive struct definition detected for '{struct_name}'"),
+            ));
+        }
+        let program = self
+            .current_program
+            .as_ref()
+            .ok_or_else(|| eval_error(id, "No program is loaded"))?;
+        let def = program
+            .struct_def(struct_name)
+            .ok_or_else(|| eval_error(id, format!("Struct '{struct_name}' is not defined.")))?;
+        let mut fields = Vec::with_capacity(def.fields.len());
+        for f in &def.fields {
+            let val = match f.tpe {
+                ExpressionType::Integer => Value::Integer(0),
+                ExpressionType::Real => Value::Real(0.0),
+                ExpressionType::String => Value::String(String::new()),
+                ExpressionType::Boolean => Value::Boolean(false),
+                ExpressionType::Struct => {
+                    let nested = f.struct_name.as_deref().ok_or_else(|| {
+                        eval_error(
+                            id,
+                            format!("Field '{}.{}' is missing struct type name", def.name, f.name),
+                        )
+                    })?;
+                    self.default_struct_value(id, nested, depth + 1)?
+                }
+                other => {
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Unsupported field type '{}' in struct '{}'",
+                            other.as_str(),
+                            def.name
+                        ),
+                    ))
+                }
+            };
+            fields.push((f.name.clone(), val));
+        }
+        Ok(Value::struct_val(StructValue {
+            type_name: def.name.clone(),
+            fields,
+        }))
+    }
+
     fn create_array(
         &mut self,
         id: &str,
         name: &str,
         tpe: ExpressionType,
+        struct_name: Option<&str>,
         len: usize,
     ) -> Result<(), FlowRunError> {
         let value = match tpe {
@@ -821,6 +934,22 @@ impl Interpreter {
             ExpressionType::RealArray => Value::real_array(vec![0.0; len]),
             ExpressionType::StringArray => Value::string_array(vec![String::new(); len]),
             ExpressionType::BooleanArray => Value::bool_array(vec![false; len]),
+            ExpressionType::StructArray => {
+                let sname = struct_name.filter(|s| !s.is_empty()).ok_or_else(|| {
+                    eval_error(
+                        id,
+                        format!("Struct array declaration '{name}' is missing struct type name"),
+                    )
+                })?;
+                let mut items = Vec::with_capacity(len);
+                for _ in 0..len {
+                    let Value::Struct(sv) = self.default_struct_value(id, sname, 0)? else {
+                        unreachable!()
+                    };
+                    items.push(sv.borrow().clone());
+                }
+                Value::struct_array(sname.to_string(), items)
+            }
             other => {
                 return Err(eval_error(
                     id,
@@ -828,7 +957,13 @@ impl Interpreter {
                 ))
             }
         };
-        self.symbols.add_var(id, name, tpe, Some(value))?;
+        self.symbols.add_struct_var(
+            id,
+            name,
+            tpe,
+            struct_name.map(str::to_string),
+            Some(value),
+        )?;
         Ok(())
     }
 
@@ -858,7 +993,7 @@ impl Interpreter {
         Ok(())
     }
 
-    /// `assignExpr`: plain assignment, array element, or matrix element.
+    /// `assignExpr`: plain assignment, struct field, array element, or matrix element.
     fn assign<H: Host>(
         &mut self,
         id: &str,
@@ -866,7 +1001,7 @@ impl Interpreter {
         expr: &str,
         host: &mut H,
     ) -> Result<(), EvalErr> {
-        let base = name.split('[').next().unwrap_or(name);
+        let base = target_root_ident(name);
         if !self.symbols.is_declared_var(base) {
             return Err(eval_error(
                 id,
@@ -881,8 +1016,9 @@ impl Interpreter {
         self.assign_value_to_target(id, name, value, host)
     }
 
-    /// Write an already-evaluated value into a scalar variable, array element
-    /// (`a[i]`), or matrix element (`m[r][c]`). Shared by `Assign` and `Input`.
+    /// Write an already-evaluated value into a scalar variable, struct field
+    /// (`m.nama`, `mhs[i].nilai`, `m.alamat.kota`), array element (`a[i]`), or
+    /// matrix element (`m[r][c]`). Shared by `Assign` and `Input`.
     fn assign_value_to_target<H: Host>(
         &mut self,
         id: &str,
@@ -890,6 +1026,9 @@ impl Interpreter {
         value: Value,
         host: &mut H,
     ) -> Result<(), EvalErr> {
+        if let Some((receiver_expr, fields)) = split_field_target(name) {
+            return self.assign_field_value(id, receiver_expr, &fields, value, host);
+        }
         if let Some((matrix_name, row_expr, col_expr)) = parse_matrix_target(name) {
             return self.assign_matrix_value(id, matrix_name, row_expr, col_expr, value, host);
         }
@@ -904,8 +1043,112 @@ impl Interpreter {
             .into());
         }
         let sym = self.symbols.get_symbol(id, name)?;
+        if sym.tpe == ExpressionType::Struct {
+            if value.tpe() != ExpressionType::Struct
+                || sym.struct_name.as_deref() != value.struct_type_name().as_deref()
+            {
+                return Err(eval_error(
+                    id,
+                    format!(
+                        "Expected '{}' but got '{}'",
+                        sym.as_var(),
+                        value.value_and_type_string()
+                    ),
+                )
+                .into());
+            }
+            self.symbols
+                .set_value(id, name, value.deep_clone_struct())?;
+            return Ok(());
+        }
         let promoted = value.promote(id, name, sym.tpe)?;
         self.symbols.set_value(id, name, promoted)?;
+        Ok(())
+    }
+
+    fn assign_field_value<H: Host>(
+        &mut self,
+        id: &str,
+        receiver_expr: &str,
+        fields: &[&str],
+        value: Value,
+        host: &mut H,
+    ) -> Result<(), EvalErr> {
+        let mut current = self.eval_text(id, receiver_expr, host)?;
+        for intermediate in &fields[..fields.len() - 1] {
+            let next = match &current {
+                Value::Struct(sv) => {
+                    let borrowed = sv.borrow();
+                    borrowed
+                        .fields
+                        .iter()
+                        .find(|(k, _)| k == intermediate)
+                        .map(|(_, v)| v.clone())
+                        .ok_or_else(|| {
+                            eval_error(
+                                id,
+                                format!(
+                                    "Struct '{}' has no field '{intermediate}'",
+                                    borrowed.type_name
+                                ),
+                            )
+                        })?
+                }
+                other => {
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Cannot access field '.{intermediate}' on non-struct '{}'",
+                            other.value_and_type_string()
+                        ),
+                    )
+                    .into())
+                }
+            };
+            current = next;
+        }
+        let last_field = *fields.last().unwrap();
+        let Value::Struct(sv) = current else {
+            return Err(eval_error(
+                id,
+                format!(
+                    "Cannot assign to field '.{last_field}' on non-struct '{}'",
+                    current.value_and_type_string()
+                ),
+            )
+            .into());
+        };
+        let mut borrowed = sv.borrow_mut();
+        let type_name = borrowed.type_name.clone();
+        let Some((_, slot)) = borrowed.fields.iter_mut().find(|(k, _)| k == last_field) else {
+            return Err(eval_error(
+                id,
+                format!("Struct '{type_name}' has no field '{last_field}'"),
+            )
+            .into());
+        };
+        if slot.tpe() == ExpressionType::Struct {
+            if value.tpe() != ExpressionType::Struct
+                || slot.struct_type_name() != value.struct_type_name()
+            {
+                return Err(eval_error(
+                    id,
+                    format!(
+                        "Cannot assign '{}' to field '{}.{}' of type '{}'",
+                        value.value_and_type_string(),
+                        type_name,
+                        last_field,
+                        slot.struct_type_name().unwrap_or_else(|| "Struct".into())
+                    ),
+                )
+                .into());
+            }
+            *slot = value.deep_clone_struct();
+        } else {
+            let field_label = format!("{type_name}.{last_field}");
+            let promoted = value.promote(id, &field_label, slot.tpe())?;
+            *slot = promoted;
+        }
         Ok(())
     }
 
@@ -989,6 +1232,16 @@ impl Interpreter {
                     return Err(mismatch(&value).into());
                 };
                 values.borrow_mut()[idx] = new_value;
+            }
+            Value::StructArray { type_name, items } => {
+                let Value::Struct(sv) = &value else {
+                    return Err(mismatch(&value).into());
+                };
+                if sv.borrow().type_name != *type_name {
+                    return Err(mismatch(&value).into());
+                }
+                let cloned = sv.borrow().deep_clone();
+                items.borrow_mut()[idx] = std::rc::Rc::new(std::cell::RefCell::new(cloned));
             }
             other => {
                 return Err(eval_error(
@@ -1163,6 +1416,55 @@ fn statement_id(stmt: &Statement) -> String {
         | Statement::ForLoop { id, .. }
         | Statement::Comment { id, .. } => id.clone(),
     }
+}
+
+/// Extract the leading variable identifier before any `[` or `.`.
+pub fn target_root_ident(name: &str) -> &str {
+    let trimmed = name.trim();
+    let end = trimmed
+        .find(['[', '.'])
+        .unwrap_or(trimmed.len());
+    trimmed[..end].trim()
+}
+
+/// Split a dotted assignment/input target (`m.nama`, `mhs[i].nilai`,
+/// `mhs[i].alamat.kota`) into `(receiver_expr, vec![field1, field2, ...])`.
+/// Dots inside `[...]` are ignored so `a[0]` returns `None`.
+pub fn split_field_target(name: &str) -> Option<(&str, Vec<&str>)> {
+    let s = name.trim();
+    let mut depth = 0usize;
+    let mut in_str = false;
+    let mut dot_positions = Vec::new();
+    for (i, ch) in s.char_indices() {
+        if ch == '"' {
+            in_str = !in_str;
+            continue;
+        }
+        if in_str {
+            continue;
+        }
+        match ch {
+            '[' | '(' => depth += 1,
+            ']' | ')' => depth = depth.saturating_sub(1),
+            '.' if depth == 0 => dot_positions.push(i),
+            _ => {}
+        }
+    }
+    if dot_positions.is_empty() {
+        return None;
+    }
+    let receiver = s[..dot_positions[0]].trim();
+    let mut fields = Vec::with_capacity(dot_positions.len());
+    for idx in 0..dot_positions.len() {
+        let start = dot_positions[idx] + 1;
+        let end = dot_positions.get(idx + 1).copied().unwrap_or(s.len());
+        let f = s[start..end].trim();
+        if f.is_empty() {
+            return None;
+        }
+        fields.push(f);
+    }
+    Some((receiver, fields))
 }
 
 /// Find the index of the `]` matching the `[` at byte offset `open`.

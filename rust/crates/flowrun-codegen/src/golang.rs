@@ -196,21 +196,58 @@ impl Brace for Golang {
     fn decl_init(
         &self,
         g: &mut Gen<'_>,
-        _name: &str,
+        name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
-        _len1: &str,
+        len1: &str,
         _len2: &str,
     ) -> Result<String, String> {
-        let init = match tpe {
-            ExpressionType::Void => return Err("No default value for Void".to_string()),
-            ExpressionType::Boolean => "false",
-            ExpressionType::Integer => "0",
-            ExpressionType::Real => "0.0",
-            ExpressionType::String => "\"\"",
-            _ => return Err("No default value for array or matrix".to_string()),
-        };
-        self.parse_gen_expr(g, init_value.unwrap_or(init))
+        match tpe {
+            ExpressionType::Void => Err("No default value for Void".to_string()),
+            ExpressionType::Boolean => self.parse_gen_expr(g, init_value.unwrap_or("false")),
+            ExpressionType::Integer => self.parse_gen_expr(g, init_value.unwrap_or("0")),
+            ExpressionType::Real => self.parse_gen_expr(g, init_value.unwrap_or("0.0")),
+            ExpressionType::String => self.parse_gen_expr(g, init_value.unwrap_or("\"\"")),
+            ExpressionType::Struct => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "struct{}".into());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => self.parse_gen_expr(g, v),
+                    None => Ok(format!("{sname}{{}}")),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "struct{}".into());
+                let d1 = if len1.trim().is_empty() {
+                    "0".to_string()
+                } else {
+                    self.parse_gen_expr(g, len1)?
+                };
+                Ok(format!("make([]{sname}, {d1})"))
+            }
+            _ => Err("No default value for array or matrix".to_string()),
+        }
+    }
+
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_empty_line();
+            g.add_line(&format!("type {} struct {{", s.name));
+            g.incr_indent();
+            for f in &s.fields {
+                let ft = match f.tpe {
+                    ExpressionType::Integer => "int".to_string(),
+                    ExpressionType::Real => "float64".to_string(),
+                    ExpressionType::String => "string".to_string(),
+                    ExpressionType::Boolean => "bool".to_string(),
+                    ExpressionType::Struct => f.struct_name.clone().unwrap_or_else(|| "any".into()),
+                    _ => "any".to_string(),
+                };
+                g.add_line(&format!("{} {ft}", f.name));
+            }
+            g.decr_indent();
+            g.add_line("}");
+        }
     }
 }
 

@@ -23,6 +23,31 @@ impl CodeGen for Java {
         if uses_random {
             g.add_line("static Random random = new Random();");
         }
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_empty_line();
+            g.add_line(&format!("static class {} {{", s.name));
+            g.incr_indent();
+            for f in &s.fields {
+                let ft = match f.tpe {
+                    ExpressionType::Struct => f.struct_name.clone().unwrap_or_else(|| "Object".into()),
+                    other => gen_type(other),
+                };
+                let def_val = match f.tpe {
+                    ExpressionType::Integer => "0".to_string(),
+                    ExpressionType::Real => "0.0".to_string(),
+                    ExpressionType::String => "\"\"".to_string(),
+                    ExpressionType::Boolean => "false".to_string(),
+                    ExpressionType::Struct => {
+                        format!("new {}()", f.struct_name.as_deref().unwrap_or("Object"))
+                    }
+                    _ => "null".to_string(),
+                };
+                g.add_line(&format!("{ft} {} = {def_val};", f.name));
+            }
+            g.decr_indent();
+            g.add_line("}");
+        }
         gen_main(self, g)?;
         let funcs: Vec<Function> = g.program.functions.clone();
         for function in &funcs {
@@ -176,12 +201,13 @@ fn gen_statement(gen: &Java, g: &mut Gen<'_>, stmt: &Statement) -> Result<(), St
             id,
             name,
             tpe,
+            struct_name,
             init_value,
             length_value1,
             length_value2,
             ..
         } => {
-            g.declare(id, name, *tpe);
+            g.declare_struct(id, name, *tpe, struct_name.clone());
             let init = decl_init(
                 gen,
                 g,
@@ -191,7 +217,14 @@ fn gen_statement(gen: &Java, g: &mut Gen<'_>, stmt: &Statement) -> Result<(), St
                 length_value1,
                 length_value2,
             )?;
-            g.add_line_for(&format!("{} {} = {};", gen_type(*tpe), name, init), id);
+            let ty = match tpe {
+                ExpressionType::Struct => struct_name.clone().unwrap_or_else(|| "Object".into()),
+                ExpressionType::StructArray => {
+                    format!("{}[]", struct_name.as_deref().unwrap_or("Object"))
+                }
+                _ => gen_type(*tpe),
+            };
+            g.add_line_for(&format!("{ty} {name} = {init};"), id);
         }
         Statement::Assign { id, name, value } => {
             let gen_value = gen.parse_gen_expr(g, value)?;
@@ -311,7 +344,7 @@ fn block(gen: &Java, g: &mut Gen<'_>, statements: &[Statement]) -> Result<(), St
 fn decl_init(
     gen: &Java,
     g: &mut Gen<'_>,
-    _name: &str,
+    name: &str,
     tpe: ExpressionType,
     init_value: Option<&str>,
     length_value1: &str,
@@ -348,6 +381,17 @@ fn decl_init(
         ExpressionType::RealMatrix => format!("new double[{}][{}]", dim1, dim2),
         ExpressionType::StringMatrix => format!("new String[{}][{}]", dim1, dim2),
         ExpressionType::BooleanMatrix => format!("new boolean[{}][{}]", dim1, dim2),
+        ExpressionType::Struct => {
+            let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
+            match init_value.filter(|s| !s.trim().is_empty()) {
+                Some(v) => gen.parse_gen_expr(g, v)?,
+                None => format!("new {sname}()"),
+            }
+        }
+        ExpressionType::StructArray => {
+            let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
+            format!("new {sname}[{dim1}]")
+        }
     })
 }
 
@@ -366,6 +410,8 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::Boolean => "boolean",
         ExpressionType::BooleanArray => "boolean[]",
         ExpressionType::BooleanMatrix => "boolean[][]",
+        ExpressionType::Struct => "Object",
+        ExpressionType::StructArray => "Object[]",
     }
     .to_string()
 }

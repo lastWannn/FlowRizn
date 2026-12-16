@@ -730,14 +730,18 @@ fn declare_verbose(stmt: &Statement) -> String {
         Statement::Declare {
             name,
             tpe,
+            struct_name,
             init_value,
             ..
         } => {
             let init = match init_value {
-                Some(v) if !tpe.is_array() => format!(" = {v}"),
+                Some(v) if !tpe.is_array() && !v.trim().is_empty() => format!(" = {v}"),
                 _ => String::new(),
             };
-            to_graphviz_lbl(&format!("{name}: {}{init}", tpe.as_str()))
+            to_graphviz_lbl(&format!(
+                "{name}: {}{init}",
+                tpe.display_name(struct_name.as_deref())
+            ))
         }
         _ => String::new(),
     }
@@ -755,10 +759,13 @@ fn verbose_function_label(function: &Function) -> String {
         let params = function
             .parameters
             .iter()
-            .map(|p| format!("{}: {}", p.name, p.tpe.as_str()))
+            .map(|p| format!("{}: {}", p.name, p.tpe.display_name(p.struct_name.as_deref())))
             .collect::<Vec<_>>()
             .join(", ");
-        format!("{title}({params}): {}", function.tpe.as_str())
+        format!(
+            "{title}({params}): {}",
+            function.tpe.display_name(function.return_struct_name.as_deref())
+        )
     }
 }
 

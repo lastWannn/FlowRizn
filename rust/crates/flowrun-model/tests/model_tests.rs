@@ -54,6 +54,7 @@ fn fun(
         name: name.into(),
         parameters,
         tpe,
+        return_struct_name: None,
         statements,
     }
 }
@@ -65,6 +66,7 @@ fn program(id: &str, name: &str, main: Function, functions: Vec<Function>) -> Pr
         config: FlowRunConfig::default(),
         main,
         functions,
+        structs: Vec::new(),
         version: "0.3".into(),
         revision: 1,
     }
@@ -169,6 +171,7 @@ fn function_add_duplicate_signature_and_delete_restore_valid_selections() {
         id: "param".into(),
         name: "x".into(),
         tpe: ExpressionType::Integer,
+        struct_name: None,
     };
     m.update_function(&copy.id(), Some("renamed"), None, Some(vec![param.clone()]));
 
@@ -353,6 +356,7 @@ fn a_copied_function_executes_after_json_round_trip() {
             id: "x".into(),
             name: "x".into(),
             tpe: ExpressionType::Integer,
+            struct_name: None,
         }],
         ExpressionType::Integer,
         vec![begin("fb"), ret("fr", Some("x + 1"))],
@@ -381,6 +385,7 @@ fn deep_copies_use_fresh_ids_unique_names_and_preserve_signatures() {
             id: "param".into(),
             name: "x".into(),
             tpe: ExpressionType::Integer,
+            struct_name: None,
         }],
         ExpressionType::Integer,
         vec![

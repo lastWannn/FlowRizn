@@ -22,6 +22,10 @@ pub enum ExpressionType {
     RealMatrix,
     StringMatrix,
     BooleanMatrix,
+    /// User-defined composite record (`struct Name { ... }`).
+    Struct,
+    /// Fixed-length 1D array of a user-defined struct (`Name[]`).
+    StructArray,
 }
 
 impl ExpressionType {
@@ -41,6 +45,17 @@ impl ExpressionType {
             ExpressionType::RealMatrix => "Real[][]",
             ExpressionType::StringMatrix => "String[][]",
             ExpressionType::BooleanMatrix => "Boolean[][]",
+            ExpressionType::Struct => "Struct",
+            ExpressionType::StructArray => "Struct[]",
+        }
+    }
+
+    /// Human-readable type label, substituting a struct's concrete name when present.
+    pub fn display_name(self, struct_name: Option<&str>) -> String {
+        match (self, struct_name) {
+            (ExpressionType::Struct, Some(s)) if !s.is_empty() => s.to_string(),
+            (ExpressionType::StructArray, Some(s)) if !s.is_empty() => format!("{s}[]"),
+            _ => self.as_str().to_string(),
         }
     }
 
@@ -63,6 +78,8 @@ impl ExpressionType {
             ExpressionType::RealMatrix => "RealMatrix",
             ExpressionType::StringMatrix => "StringMatrix",
             ExpressionType::BooleanMatrix => "BooleanMatrix",
+            ExpressionType::Struct => "Struct",
+            ExpressionType::StructArray => "StructArray",
         }
     }
 
@@ -83,6 +100,8 @@ impl ExpressionType {
             "RealMatrix" | "Real[][]" => ExpressionType::RealMatrix,
             "StringMatrix" | "String[][]" => ExpressionType::StringMatrix,
             "BooleanMatrix" | "Boolean[][]" => ExpressionType::BooleanMatrix,
+            "Struct" => ExpressionType::Struct,
+            "StructArray" | "Struct[]" => ExpressionType::StructArray,
             _ => return None,
         })
     }
@@ -94,7 +113,12 @@ impl ExpressionType {
                 | ExpressionType::RealArray
                 | ExpressionType::StringArray
                 | ExpressionType::BooleanArray
+                | ExpressionType::StructArray
         )
+    }
+
+    pub fn is_struct(self) -> bool {
+        matches!(self, ExpressionType::Struct | ExpressionType::StructArray)
     }
 
     pub fn is_matrix(self) -> bool {
@@ -114,9 +138,31 @@ impl ExpressionType {
             ExpressionType::RealArray | ExpressionType::RealMatrix => ExpressionType::Real,
             ExpressionType::StringArray | ExpressionType::StringMatrix => ExpressionType::String,
             ExpressionType::BooleanArray | ExpressionType::BooleanMatrix => ExpressionType::Boolean,
+            ExpressionType::StructArray => ExpressionType::Struct,
             other => other,
         }
     }
+}
+
+/// One field inside a user-defined `struct`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StructField {
+    pub id: String,
+    pub name: String,
+    pub tpe: ExpressionType,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub struct_name: Option<String>,
+}
+
+/// A user-defined composite record (`struct Name { ... }`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StructDef {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub fields: Vec<StructField>,
 }
 
 impl Serialize for ExpressionType {
@@ -149,6 +195,8 @@ pub enum Statement {
         id: String,
         name: String,
         tpe: ExpressionType,
+        #[serde(rename = "structName", default, skip_serializing_if = "Option::is_none")]
+        struct_name: Option<String>,
         #[serde(rename = "initValue", default)]
         init_value: Option<String>,
         #[serde(rename = "lengthValue", default = "minus_one")]
@@ -233,6 +281,8 @@ pub struct Parameter {
     pub id: String,
     pub name: String,
     pub tpe: ExpressionType,
+    #[serde(rename = "structName", default, skip_serializing_if = "Option::is_none")]
+    pub struct_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -244,6 +294,8 @@ pub struct Function {
     pub parameters: Vec<Parameter>,
     #[serde(default)]
     pub tpe: ExpressionType,
+    #[serde(rename = "returnStructName", default, skip_serializing_if = "Option::is_none")]
+    pub return_struct_name: Option<String>,
     #[serde(default)]
     pub statements: Vec<Statement>,
 }
@@ -309,6 +361,8 @@ pub struct Program {
     pub main: Function,
     #[serde(default)]
     pub functions: Vec<Function>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub structs: Vec<StructDef>,
     #[serde(default = "default_version")]
     pub version: String,
     #[serde(default = "default_revision")]
@@ -335,6 +389,10 @@ impl Program {
         self.all_functions()
             .into_iter()
             .find(|f| f.raw_id == raw_id)
+    }
+
+    pub fn struct_def(&self, name: &str) -> Option<&StructDef> {
+        self.structs.iter().find(|s| s.name == name)
     }
 
     /// Load from `.flowrun` JSON text.

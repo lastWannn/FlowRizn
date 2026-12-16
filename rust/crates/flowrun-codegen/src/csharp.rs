@@ -92,6 +92,34 @@ impl Brace for CSharp {
         ))
     }
 
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            g.add_empty_line();
+            g.add_line(&format!("class {} {{", s.name));
+            g.incr_indent();
+            for f in &s.fields {
+                let ft = match f.tpe {
+                    ExpressionType::Struct => f.struct_name.clone().unwrap_or_else(|| "object".into()),
+                    other => gen_type(other),
+                };
+                let def_val = match f.tpe {
+                    ExpressionType::Integer => "0".to_string(),
+                    ExpressionType::Real => "0.0".to_string(),
+                    ExpressionType::String => "\"\"".to_string(),
+                    ExpressionType::Boolean => "false".to_string(),
+                    ExpressionType::Struct => {
+                        format!("new {}()", f.struct_name.as_deref().unwrap_or("object"))
+                    }
+                    _ => "default".to_string(),
+                };
+                g.add_line(&format!("public {ft} {} = {def_val};", f.name));
+            }
+            g.decr_indent();
+            g.add_line("}");
+        }
+    }
+
     fn root_close(&self) -> Option<String> {
         Some("}".to_string())
     }
@@ -152,7 +180,7 @@ impl Brace for CSharp {
     fn decl_init(
         &self,
         g: &mut Gen<'_>,
-        _name: &str,
+        name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
         len1: &str,
@@ -188,6 +216,17 @@ impl Brace for CSharp {
             ExpressionType::RealMatrix => format!("new double[{}, {}]", d1, d2),
             ExpressionType::StringMatrix => format!("new string[{}, {}]", d1, d2),
             ExpressionType::BooleanMatrix => format!("new bool[{}, {}]", d1, d2),
+            ExpressionType::Struct => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "object".into());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => self.parse_gen_expr(g, v)?,
+                    None => format!("new {sname}()"),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "object".into());
+                format!("new {sname}[{d1}]")
+            }
         })
     }
 }
@@ -207,6 +246,8 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::Boolean => "bool",
         ExpressionType::BooleanArray => "bool[]",
         ExpressionType::BooleanMatrix => "bool[,]",
+        ExpressionType::Struct => "object",
+        ExpressionType::StructArray => "object[]",
     }
     .to_string()
 }

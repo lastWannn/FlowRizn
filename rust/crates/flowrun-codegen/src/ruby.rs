@@ -195,7 +195,7 @@ impl Brace for Ruby {
     fn decl_init(
         &self,
         g: &mut Gen<'_>,
-        _name: &str,
+        name: &str,
         tpe: ExpressionType,
         init_value: Option<&str>,
         len1: &str,
@@ -239,7 +239,34 @@ impl Brace for Ruby {
             ExpressionType::BooleanMatrix => {
                 format!("Array.new({}) {{ Array.new({}, false) }}", d1, d2)
             }
+            ExpressionType::Struct => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "Struct".into());
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => self.parse_gen_expr(g, v)?,
+                    None => format!("{sname}.new"),
+                }
+            }
+            ExpressionType::StructArray => {
+                let sname = g.var_struct_name(name).unwrap_or_else(|| "Struct".into());
+                format!("Array.new({d1}) {{ {sname}.new }}")
+            }
         })
+    }
+
+    fn emit_structs(&self, g: &mut Gen<'_>) {
+        let structs = g.program.structs.clone();
+        for s in &structs {
+            let fields = s
+                .fields
+                .iter()
+                .map(|f| format!(":{}", f.name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            g.add_line(&format!("{} = Struct.new({fields})", s.name));
+        }
+        if !structs.is_empty() {
+            g.add_empty_line();
+        }
     }
 }
 

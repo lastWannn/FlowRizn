@@ -2332,6 +2332,318 @@
             border-color: var(--flowrun-blue);
             color: #fff;
         }
+        /* ===== Struct Panel & Editor Dialog ===== */
+        .flowrun-structs-divider {
+            border-top: 1px solid #d7e6ed;
+            margin: 6px 0 0;
+        }
+        .flowrun-structs-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 10px 4px;
+            flex: 0 0 auto;
+        }
+        .flowrun-structs-header-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: #5b7c8d;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .flowrun-structs-count {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #0e638c;
+            background: #e6f3f9;
+            padding: 1px 6px;
+            border-radius: 999px;
+        }
+        .flowrun-struct-chooser {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 4px 8px;
+            max-height: 32%;
+            overflow-y: auto;
+        }
+        .flowrun-struct-empty {
+            font-size: 11px;
+            color: #7c96a4;
+            padding: 4px 4px 6px;
+            font-style: italic;
+        }
+        .flowrun-struct-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 8px;
+            border-radius: 7px;
+            border: 1px solid #dcebf2;
+            background: #f8fcfe;
+            cursor: pointer;
+            transition: background-color 120ms ease, border-color 120ms ease;
+        }
+        .flowrun-struct-row:hover {
+            background: #ebf6fc;
+            border-color: #9ec9df;
+        }
+        .flowrun-struct-main {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .flowrun-struct-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+        }
+        .flowrun-struct-name {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0d3b52;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .flowrun-struct-badge {
+            font-size: 10px;
+            font-weight: 600;
+            color: #7c2d12;
+            background: #ffedd5;
+            border-radius: 999px;
+            padding: 1px 6px;
+            flex: 0 0 auto;
+        }
+        .flowrun-struct-fields-preview {
+            font-size: 10.5px;
+            color: #5b7c8d;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-top: 2px;
+        }
+        .flowrun-struct-actions {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            flex: 0 0 auto;
+        }
+        .flowrun-struct-actions button {
+            border: none;
+            background: transparent;
+            color: #5b7c8d;
+            border-radius: 5px;
+            width: 22px;
+            height: 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+        .flowrun-struct-actions button:hover {
+            background: #d8ecf6;
+            color: #0e638c;
+        }
+        .flowrun-struct-actions button.is-del:hover {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        .flowrun-struct-actions .material-icons {
+            font-size: 15px;
+        }
+        .flowrun-structs-footer {
+            padding: 4px 8px 8px;
+            flex: 0 0 auto;
+        }
+        .flowrun-btn-struct-add {
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 6px 10px;
+            border-radius: 7px;
+            border: 1px dashed #9cc3d6;
+            background: #f5fafd;
+            color: #0e638c;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 120ms ease, border-color 120ms ease;
+        }
+        .flowrun-btn-struct-add:hover {
+            background: #e5f3fa;
+            border-color: #0e638c;
+        }
+        .flowrun-btn-struct-add .material-icons {
+            font-size: 16px;
+        }
+        .flowrun-struct-dialog {
+            max-width: 660px;
+            width: min(94vw, 660px);
+            padding: 0;
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .flowrun-struct-dlg-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            background: linear-gradient(135deg, #f0f8fc 0%, #e7f3fa 100%);
+            border-bottom: 1px solid #d5e6ef;
+        }
+        .flowrun-struct-dlg-head h3 {
+            margin: 0;
+            font-size: 15.5px;
+            color: #0a3448;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .flowrun-struct-dlg-head h3 .material-icons {
+            color: #c2410c;
+            font-size: 20px;
+        }
+        .flowrun-struct-dlg-body {
+            padding: 16px 18px;
+            max-height: 68vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .flowrun-struct-field-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .flowrun-struct-field-row {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr auto auto;
+            gap: 7px;
+            align-items: center;
+        }
+        .flowrun-struct-field-row input,
+        .flowrun-struct-field-row select,
+        .flowrun-struct-name-input {
+            padding: 7px 9px;
+            border: 1px solid #bcd4e0;
+            border-radius: 7px;
+            font-size: 13px;
+            color: #0f2937;
+            background: #fff;
+            outline: none;
+        }
+        .flowrun-struct-field-row input:focus,
+        .flowrun-struct-field-row select:focus,
+        .flowrun-struct-name-input:focus {
+            border-color: var(--flowrun-blue);
+            box-shadow: 0 0 0 2px rgba(1, 86, 146, 0.14);
+        }
+        .flowrun-struct-preview {
+            background: #0f2431;
+            color: #d8eef8;
+            border-radius: 9px;
+            padding: 10px 12px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11.5px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            margin: 0;
+        }
+        .flowrun-struct-hint {
+            font-size: 11.5px;
+            color: #547282;
+            background: #f3f9fc;
+            border: 1px solid #d9eaf2;
+            border-radius: 8px;
+            padding: 8px 11px;
+        }
+        .flowrun-struct-hint code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            background: #e4f2f8;
+            color: #0a425e;
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+        .flowrun-struct-dlg-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 18px;
+            border-top: 1px solid #dceaf0;
+            background: #f8fbfd;
+        }
+        .flowrun-struct-err {
+            color: #b91c1c;
+            font-size: 12px;
+            font-weight: 600;
+            min-height: 16px;
+        }
+        .flowrun-struct-card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 10px;
+        }
+        .flowrun-struct-card {
+            border: 1px solid #d3e5ee;
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: #fafdff;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .flowrun-struct-select {
+            border-color: #d97706 !important;
+            background: #fffbeb !important;
+            color: #7c2d12 !important;
+            font-weight: 600;
+        }
+        .flowrun-struct-dialog .flowrun-btn-primary {
+            border: 1px solid #015692;
+            background: #015692;
+            color: #fff;
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: background-color 120ms ease;
+        }
+        .flowrun-struct-dialog .flowrun-btn-primary:hover {
+            background: #014373;
+        }
+        .flowrun-struct-dialog .flowrun-btn-secondary {
+            border: 1px solid #c5dbe6;
+            background: #fff;
+            color: #24485a;
+            border-radius: 8px;
+            padding: 7px 13px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 120ms ease, border-color 120ms ease;
+        }
+        .flowrun-struct-dialog .flowrun-btn-secondary:hover:not(:disabled) {
+            background: #edf6fb;
+            border-color: #8cb9cf;
+        }
+        .flowrun-struct-dialog .flowrun-btn-secondary:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 
@@ -2352,6 +2664,18 @@
                     <span>Tambah Fungsi</span>
                 </button>
             </div>
+            <div class="flowrun-structs-divider"></div>
+            <div class="flowrun-structs-header">
+                <span class="flowrun-structs-header-label">STRUCT</span>
+                <span class="flowrun-structs-count">0</span>
+            </div>
+            <div class="flowrun-struct-chooser"></div>
+            <div class="flowrun-structs-footer">
+                <button class="flowrun-btn-struct-add" title="Buat tipe data struct baru">
+                    <span class="material-icons">data_object</span>
+                    <span>Tambah Struct</span>
+                </button>
+            </div>
         </div>
 
         <div class="flowrun-diagram flowrun--panel">
@@ -2365,6 +2689,7 @@
             <div class="flowrun-diagram-info">
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
+                <button class="flowrun-btn-structs" title="Kelola Tipe Data Struct"><span class="material-icons">data_object</span></button>
                 <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
                 <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
                 <button class="flowrun-btn-config" title="Pengaturan"><span class="material-icons">settings</span></button>
@@ -2509,6 +2834,7 @@
     <dialog class="flowrun-modal wide flowrun-share-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-library-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-stdlib-dialog"></dialog>
+    <dialog class="flowrun-modal wide flowrun-struct-dialog"></dialog>
     <dialog class="flowrun-modal flowrun-auth-dialog"></dialog>
 
     <!-- graphviz -->
@@ -2532,7 +2858,7 @@
             languages,
             check_expr,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261216m';
+        } from './wasm/flowrun_wasm.js?v=20261216n';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -2541,7 +2867,9 @@
             'Integer', 'Real', 'String', 'Boolean',
             'IntegerArray', 'RealArray', 'StringArray', 'BooleanArray',
             'IntegerMatrix', 'RealMatrix', 'StringMatrix', 'BooleanMatrix',
+            'Struct', 'StructArray',
         ];
+        const STRUCT_FIELD_TYPES = ['Integer', 'Real', 'String', 'Boolean', 'Struct'];
         const ALL_TYPES = ['Void', ...VAR_TYPES];
         const RESERVED = new Set(['true', 'false']);
         const DELETEABLE_TYPES = new Set([
@@ -2562,7 +2890,14 @@
             RealMatrix: 'Real[][]',
             StringMatrix: 'String[][]',
             BooleanMatrix: 'Boolean[][]',
+            Struct: 'Struct',
+            StructArray: 'Struct[]',
         };
+        function prettyTypeWithStruct(tpe, structName) {
+            if (tpe === 'Struct') return structName || 'Struct';
+            if (tpe === 'StructArray') return (structName || 'Struct') + '[]';
+            return TYPE_PRETTY[tpe] || tpe;
+        }
 
         const uid = () =>
             'id_' + [...crypto.getRandomValues(new Uint8Array(16))]
@@ -2601,6 +2936,7 @@
                     ],
                 },
                 functions: [],
+                structs: [],
                 version: '0.3',
                 revision: 1,
             };
@@ -2741,8 +3077,8 @@
 
         function funVerboseLabel(f) {
             if (f.rawId === 'main') return 'main(): Void';
-            const ps = f.parameters.map(p => `${p.name}: ${TYPE_PRETTY[p.tpe] || p.tpe}`).join(', ');
-            return `${f.name}(${ps}): ${TYPE_PRETTY[f.tpe] || f.tpe}`;
+            const ps = f.parameters.map(p => `${p.name}: ${prettyTypeWithStruct(p.tpe, p.structName)}`).join(', ');
+            return `${f.name}(${ps}): ${prettyTypeWithStruct(f.tpe, f.returnStructName)}`;
         }
 
         function toast(text, bg) {
@@ -3216,7 +3552,9 @@
         }
 
         /* ================= functions selector (mirrors FunctionsSelector.scala) ================= */
-        function shortTypeLabel(tpe) {
+        function shortTypeLabel(tpe, structName) {
+            if (tpe === 'Struct') return structName || 'Struct';
+            if (tpe === 'StructArray') return (structName || 'Struct') + '[]';
             const map = {
                 Void: 'Void',
                 Integer: 'Int',
@@ -3233,6 +3571,456 @@
                 BooleanMatrix: 'Bool[][]',
             };
             return map[tpe] || tpe || 'Void';
+        }
+
+        function ensureStructs() {
+            if (!Array.isArray(program.structs)) program.structs = [];
+            return program.structs;
+        }
+
+        function renameStructRefs(oldName, newName) {
+            if (!oldName || oldName === newName) return;
+            for (const st of ensureStructs()) {
+                for (const f of (st.fields || [])) {
+                    if (f.tpe === 'Struct' && f.structName === oldName) f.structName = newName;
+                }
+            }
+            for (const fn of FUNS()) {
+                if (fn.returnStructName === oldName) fn.returnStructName = newName;
+                for (const p of (fn.parameters || [])) {
+                    if (p.structName === oldName) p.structName = newName;
+                }
+                eachStmt(s => {
+                    if (s['@type'] === 'Declare' && s.structName === oldName) s.structName = newName;
+                }, fn.statements);
+            }
+        }
+
+        function loadStructs() {
+            if (!el.structsChooser) return;
+            const list = ensureStructs();
+            el.structsChooser.innerText = '';
+            const countBadge = el.functionsList.querySelector('.flowrun-structs-count');
+            if (countBadge) countBadge.textContent = String(list.length);
+            if (!list.length) {
+                const empty = document.createElement('div');
+                empty.className = 'flowrun-struct-empty';
+                empty.textContent = 'Belum ada struct';
+                el.structsChooser.append(empty);
+                return;
+            }
+            for (const st of list) {
+                const row = document.createElement('div');
+                row.className = 'flowrun-struct-row';
+                row.title = `Edit struct ${st.name}`;
+                row.onclick = () => openStructEditorDialog(st.id);
+
+                const main = document.createElement('div');
+                main.className = 'flowrun-struct-main';
+                const top = document.createElement('div');
+                top.className = 'flowrun-struct-top';
+                const nameEl = document.createElement('span');
+                nameEl.className = 'flowrun-struct-name';
+                nameEl.textContent = st.name;
+                const badge = document.createElement('span');
+                badge.className = 'flowrun-struct-badge';
+                badge.textContent = `${(st.fields || []).length} field`;
+                top.append(nameEl, badge);
+
+                const prev = document.createElement('div');
+                prev.className = 'flowrun-struct-fields-preview';
+                prev.textContent = (st.fields || []).map(f => f.name).join(', ') || '(kosong)';
+                main.append(top, prev);
+                row.append(main);
+
+                if (!readOnlyMode) {
+                    const acts = document.createElement('div');
+                    acts.className = 'flowrun-struct-actions';
+                    const editBtn = document.createElement('button');
+                    editBtn.type = 'button';
+                    editBtn.title = 'Edit struct';
+                    editBtn.innerHTML = '<span class="material-icons">edit</span>';
+                    editBtn.onclick = e => { e.stopPropagation(); openStructEditorDialog(st.id); };
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'is-del';
+                    delBtn.title = 'Hapus struct';
+                    delBtn.innerHTML = '<span class="material-icons">delete_outline</span>';
+                    delBtn.onclick = e => {
+                        e.stopPropagation();
+                        deleteStructDef(st.id);
+                    };
+                    acts.append(editBtn, delBtn);
+                    row.append(acts);
+                }
+                el.structsChooser.append(row);
+            }
+        }
+
+        function deleteStructDef(structId) {
+            if (readOnlyMode) return;
+            const list = ensureStructs();
+            const target = list.find(s => s.id === structId);
+            if (!target) return;
+            const snap = snapshot();
+            program.structs = list.filter(s => s.id !== structId);
+            commitChange(snap);
+            loadFunctions();
+            loadCurrentFunction();
+            renderCode();
+            if (selectedStmtId) editStatement(selectedStmtId);
+            toast(`Struct "${target.name}" dihapus`, '#0e638c');
+        }
+
+        function openStructsManagerDialog() {
+            const dlg = document.querySelector('.flowrun-struct-dialog');
+            if (!dlg) return;
+            const list = ensureStructs();
+            if (!list.length && !readOnlyMode) {
+                openStructEditorDialog(null);
+                return;
+            }
+            dlg.innerHTML = `
+                <div class="flowrun-struct-dlg-head">
+                    <h3><span class="material-icons">data_object</span> Kelola Tipe Data Struct (${list.length})</h3>
+                    <button class="flowrun-modal-close" type="button" title="Tutup"><span class="material-icons">close</span></button>
+                </div>
+                <div class="flowrun-struct-dlg-body">
+                    <div class="flowrun-struct-hint">
+                        Buat tipe data bentukan sendiri (seperti <code>struct Mahasiswa</code> di C++). Lalu pilih tipe <b>Struct</b> atau <b>Struct[]</b> di blok <b>Declare</b> / parameter fungsi, dan akses field dengan tanda titik seperti <code>m.nama</code> atau <code>daftar[i].nilai</code>.
+                    </div>
+                    <div class="flowrun-struct-card-grid"></div>
+                </div>
+                <div class="flowrun-struct-dlg-foot">
+                    <button type="button" class="flowrun-btn-secondary flowrun-st-close">Tutup</button>
+                    ${readOnlyMode ? '' : '<button type="button" class="flowrun-btn-primary flowrun-st-new"><span class="material-icons" style="font-size:16px">add</span> Buat Struct Baru</button>'}
+                </div>
+            `;
+            const grid = dlg.querySelector('.flowrun-struct-card-grid');
+            if (!list.length) {
+                grid.innerHTML = '<div style="color:#64748b;font-size:13px;">Belum ada definisi struct pada program ini.</div>';
+            } else {
+                for (const st of list) {
+                    const card = document.createElement('div');
+                    card.className = 'flowrun-struct-card';
+                    const fieldsHtml = (st.fields || [])
+                        .map(f => `${f.name}: ${prettyTypeWithStruct(f.tpe, f.structName)}`)
+                        .join('\n  ');
+                    card.innerHTML = `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                            <strong style="color:#0a3448;font-size:14px;">struct ${st.name}</strong>
+                            <span class="flowrun-struct-badge">${(st.fields || []).length} field</span>
+                        </div>
+                        <pre class="flowrun-struct-preview" style="padding:7px 9px;font-size:11px;">{\n  ${fieldsHtml || '// kosong'}\n}</pre>
+                    `;
+                    if (!readOnlyMode) {
+                        const btnBar = document.createElement('div');
+                        btnBar.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;margin-top:2px;';
+                        const eBtn = document.createElement('button');
+                        eBtn.type = 'button';
+                        eBtn.className = 'flowrun-btn-secondary';
+                        eBtn.style.cssText = 'padding:4px 10px;font-size:12px;';
+                        eBtn.textContent = 'Edit';
+                        eBtn.onclick = () => openStructEditorDialog(st.id);
+                        const dBtn = document.createElement('button');
+                        dBtn.type = 'button';
+                        dBtn.className = 'flowrun-btn-secondary';
+                        dBtn.style.cssText = 'padding:4px 10px;font-size:12px;color:#b91c1c;border-color:#fecaca;';
+                        dBtn.textContent = 'Hapus';
+                        dBtn.onclick = () => {
+                            deleteStructDef(st.id);
+                            openStructsManagerDialog();
+                        };
+                        btnBar.append(eBtn, dBtn);
+                        card.append(btnBar);
+                    }
+                    grid.append(card);
+                }
+            }
+            dlg.querySelector('.flowrun-modal-close').onclick = () => dlg.close();
+            dlg.querySelector('.flowrun-st-close').onclick = () => dlg.close();
+            const newBtn = dlg.querySelector('.flowrun-st-new');
+            if (newBtn) newBtn.onclick = () => openStructEditorDialog(null);
+            dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+            if (!dlg.open) dlg.showModal();
+        }
+
+        function openStructEditorDialog(structId, onSaved) {
+            const dlg = document.querySelector('.flowrun-struct-dialog');
+            if (!dlg) return;
+            const list = ensureStructs();
+            const existing = structId ? list.find(s => s.id === structId) : null;
+            const draft = existing
+                ? {
+                    id: existing.id,
+                    name: existing.name,
+                    fields: (existing.fields || []).map(f => ({
+                        id: f.id || uid(),
+                        name: f.name,
+                        tpe: f.tpe,
+                        structName: f.structName || null,
+                    })),
+                }
+                : {
+                    id: uid(),
+                    name: list.some(s => s.name === 'Mahasiswa') ? ('Struct' + (list.length + 1)) : 'Mahasiswa',
+                    fields: [
+                        { id: uid(), name: 'nama', tpe: 'String', structName: null },
+                        { id: uid(), name: 'nilai', tpe: 'Integer', structName: null },
+                    ],
+                };
+
+            dlg.innerHTML = `
+                <div class="flowrun-struct-dlg-head">
+                    <h3><span class="material-icons">data_object</span> ${existing ? 'Edit Struct' : 'Buat Struct Baru'}</h3>
+                    <button class="flowrun-modal-close" type="button" title="Tutup"><span class="material-icons">close</span></button>
+                </div>
+                <div class="flowrun-struct-dlg-body">
+                    <div style="display:flex;flex-direction:column;gap:4px;">
+                        <label style="font-size:12px;font-weight:700;color:#274c5e;">Nama Struct</label>
+                        <input class="flowrun-struct-name-input" type="text" placeholder="Contoh: Mahasiswa, Titik, Barang" maxlength="30">
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px;">
+                        <label style="font-size:12px;font-weight:700;color:#274c5e;">Daftar Field (Anggota)</label>
+                        ${readOnlyMode ? '' : '<button type="button" class="flowrun-btn-secondary flowrun-st-add-field" style="padding:4px 10px;font-size:12px;display:inline-flex;align-items:center;gap:4px;"><span class="material-icons" style="font-size:15px">add</span>Tambah Field</button>'}
+                    </div>
+                    <div class="flowrun-struct-field-list"></div>
+                    <div class="flowrun-struct-err"></div>
+                    <div>
+                        <div style="font-size:11px;font-weight:700;color:#547282;margin-bottom:4px;">PRATINJAU STRUKTUR</div>
+                        <pre class="flowrun-struct-preview"></pre>
+                    </div>
+                    <div class="flowrun-struct-hint">
+                        Tips: Setelah disimpan, deklarasikan variabel bertipe <b>Struct</b> (contoh <code>m</code>) atau <b>Struct[]</b> (contoh <code>daftar</code> panjang <code>3</code>), lalu isi/baca dengan <code>m.nama = "Budi"</code> atau <code>daftar[i].nilai</code>.
+                    </div>
+                </div>
+                <div class="flowrun-struct-dlg-foot">
+                    <div>
+                        ${existing && !readOnlyMode ? '<button type="button" class="flowrun-btn-secondary flowrun-st-del" style="color:#b91c1c;border-color:#fecaca;">Hapus Struct</button>' : ''}
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" class="flowrun-btn-secondary flowrun-st-cancel">Batal</button>
+                        ${readOnlyMode ? '' : '<button type="button" class="flowrun-btn-primary flowrun-st-save">Simpan Struct</button>'}
+                    </div>
+                </div>
+            `;
+
+            const nameInp = dlg.querySelector('.flowrun-struct-name-input');
+            const fieldsEl = dlg.querySelector('.flowrun-struct-field-list');
+            const errEl = dlg.querySelector('.flowrun-struct-err');
+            const previewEl = dlg.querySelector('.flowrun-struct-preview');
+            nameInp.value = draft.name;
+            if (readOnlyMode) nameInp.disabled = true;
+
+            function otherStructs() {
+                return ensureStructs().filter(s => s.id !== draft.id);
+            }
+
+            function updatePreview() {
+                const nm = draft.name.trim() || 'NamaStruct';
+                const body = draft.fields.map(f => {
+                    const ft = f.tpe === 'Struct' ? (f.structName || 'Struct') : f.tpe;
+                    return `  ${f.name.trim() || 'field'}: ${ft};`;
+                }).join('\n');
+                previewEl.textContent = `struct ${nm} {\n${body || '  // tambahkan minimal 1 field'}\n};`;
+            }
+
+            function renderFields() {
+                fieldsEl.innerHTML = '';
+                const others = otherStructs();
+                for (let idx = 0; idx < draft.fields.length; idx++) {
+                    const f = draft.fields[idx];
+                    const row = document.createElement('div');
+                    row.className = 'flowrun-struct-field-row';
+
+                    const fnInp = document.createElement('input');
+                    fnInp.type = 'text';
+                    fnInp.placeholder = 'namaField';
+                    fnInp.maxLength = 30;
+                    fnInp.value = f.name;
+                    fnInp.disabled = readOnlyMode;
+                    fnInp.oninput = () => { f.name = fnInp.value; errEl.textContent = ''; updatePreview(); };
+
+                    const ftSel = document.createElement('select');
+                    ftSel.disabled = readOnlyMode;
+                    for (const t of STRUCT_FIELD_TYPES) {
+                        if (t === 'Struct' && !others.length) continue;
+                        const o = document.createElement('option');
+                        o.value = t;
+                        o.textContent = t === 'Struct' ? 'Struct (bersarang)' : t;
+                        ftSel.append(o);
+                    }
+                    ftSel.value = f.tpe;
+                    ftSel.onchange = () => {
+                        f.tpe = ftSel.value;
+                        f.structName = f.tpe === 'Struct' ? (others[0]?.name || null) : null;
+                        renderFields();
+                        updatePreview();
+                    };
+
+                    const subSel = document.createElement('select');
+                    subSel.className = 'flowrun-struct-select';
+                    subSel.style.display = f.tpe === 'Struct' ? '' : 'none';
+                    subSel.disabled = readOnlyMode;
+                    for (const oSt of others) {
+                        const o = document.createElement('option');
+                        o.value = oSt.name;
+                        o.textContent = oSt.name;
+                        subSel.append(o);
+                    }
+                    if (f.tpe === 'Struct') {
+                        if (!f.structName && others.length) f.structName = others[0].name;
+                        subSel.value = f.structName || '';
+                    }
+                    subSel.onchange = () => { f.structName = subSel.value || null; updatePreview(); };
+
+                    const rmBtn = document.createElement('button');
+                    rmBtn.type = 'button';
+                    rmBtn.className = 'flowrun-btn-secondary';
+                    rmBtn.title = 'Hapus field';
+                    rmBtn.style.cssText = 'padding:5px 7px;display:inline-flex;align-items:center;color:#b91c1c;';
+                    rmBtn.innerHTML = '<span class="material-icons" style="font-size:16px">delete_outline</span>';
+                    rmBtn.disabled = readOnlyMode || draft.fields.length <= 1;
+                    rmBtn.onclick = () => {
+                        draft.fields.splice(idx, 1);
+                        renderFields();
+                        updatePreview();
+                    };
+
+                    row.append(fnInp, ftSel, subSel, rmBtn);
+                    fieldsEl.append(row);
+                }
+                updatePreview();
+            }
+
+            nameInp.oninput = () => { draft.name = nameInp.value; errEl.textContent = ''; updatePreview(); };
+            const addFieldBtn = dlg.querySelector('.flowrun-st-add-field');
+            if (addFieldBtn) {
+                addFieldBtn.onclick = () => {
+                    draft.fields.push({
+                        id: uid(),
+                        name: 'field' + (draft.fields.length + 1),
+                        tpe: 'Integer',
+                        structName: null,
+                    });
+                    renderFields();
+                    const lastInp = fieldsEl.querySelector('.flowrun-struct-field-row:last-child input');
+                    if (lastInp) lastInp.focus();
+                };
+            }
+
+            const saveBtn = dlg.querySelector('.flowrun-st-save');
+            if (saveBtn) {
+                saveBtn.onclick = () => {
+                    const cleanName = draft.name.trim();
+                    const nameErr = validateIdentifier(cleanName);
+                    if (nameErr) { errEl.textContent = 'Nama struct: ' + nameErr; return; }
+                    if (ensureStructs().some(s => s.id !== draft.id && s.name === cleanName)) {
+                        errEl.textContent = `Struct "${cleanName}" sudah ada.`;
+                        return;
+                    }
+                    if (!draft.fields.length) {
+                        errEl.textContent = 'Tambahkan minimal 1 field.';
+                        return;
+                    }
+                    const seenFields = new Set();
+                    const cleanFields = [];
+                    for (const f of draft.fields) {
+                        const fn = f.name.trim();
+                        const fe = validateIdentifier(fn);
+                        if (fe) { errEl.textContent = `Field "${fn || '(kosong)'}": ${fe}`; return; }
+                        if (seenFields.has(fn)) { errEl.textContent = `Nama field "${fn}" duplikat.`; return; }
+                        seenFields.add(fn);
+                        const item = { id: f.id || uid(), name: fn, tpe: f.tpe };
+                        if (f.tpe === 'Struct') {
+                            if (!f.structName) { errEl.textContent = `Pilih tipe struct untuk field "${fn}".`; return; }
+                            item.structName = f.structName;
+                        }
+                        cleanFields.push(item);
+                    }
+                    const snap = snapshot();
+                    if (existing) {
+                        const oldName = existing.name;
+                        existing.name = cleanName;
+                        existing.fields = cleanFields;
+                        renameStructRefs(oldName, cleanName);
+                    } else {
+                        ensureStructs().push({ id: draft.id, name: cleanName, fields: cleanFields });
+                    }
+                    commitChange(snap);
+                    loadFunctions();
+                    loadCurrentFunction();
+                    renderCode();
+                    dlg.close();
+                    toast(`Struct "${cleanName}" disimpan`, '#258139');
+                    if (typeof onSaved === 'function') onSaved(cleanName);
+                };
+            }
+
+            const delBtn = dlg.querySelector('.flowrun-st-del');
+            if (delBtn && existing) {
+                delBtn.onclick = () => {
+                    dlg.close();
+                    deleteStructDef(existing.id);
+                };
+            }
+
+            dlg.querySelector('.flowrun-modal-close').onclick = () => dlg.close();
+            dlg.querySelector('.flowrun-st-cancel').onclick = () => dlg.close();
+            dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+
+            renderFields();
+            if (!dlg.open) dlg.showModal();
+            if (!readOnlyMode) nameInp.focus();
+        }
+
+        function makeStructSelect(selectedName, onChange) {
+            const sel = tpl.inputSelect.cloneNode(true);
+            sel.classList.add('flowrun-struct-select');
+            sel.innerHTML = '';
+            const structs = ensureStructs();
+            if (!structs.length) {
+                const ph = document.createElement('option');
+                ph.value = '';
+                ph.textContent = '— Pilih Struct —';
+                sel.append(ph);
+            }
+            for (const st of structs) {
+                const o = document.createElement('option');
+                o.value = st.name;
+                o.textContent = st.name;
+                sel.append(o);
+            }
+            if (!readOnlyMode) {
+                const addOpt = document.createElement('option');
+                addOpt.value = '__NEW_STRUCT__';
+                addOpt.textContent = '+ Buat Struct Baru…';
+                sel.append(addOpt);
+            }
+            sel.value = selectedName || (structs[0] ? structs[0].name : '');
+            sel.onchange = () => {
+                if (sel.value === '__NEW_STRUCT__') {
+                    sel.value = selectedName || '';
+                    openStructEditorDialog(null, newName => {
+                        const snap = snapshot();
+                        onChange(newName);
+                        commitChange(snap);
+                        loadFunctions();
+                        loadCurrentFunction();
+                        renderCode();
+                        if (selectedStmtId) editStatement(selectedStmtId);
+                    });
+                    return;
+                }
+                const snap = snapshot();
+                onChange(sel.value || null);
+                commitChange(snap);
+                loadFunctions();
+                loadCurrentFunction();
+                renderCode();
+            };
+            return sel;
         }
 
         function loadFunctions() {
@@ -3272,7 +4060,7 @@
                 nameEl.textContent = f.name;
                 const badge = document.createElement('span');
                 badge.className = 'flowrun-fun-badge';
-                badge.textContent = f.rawId === 'main' ? 'Utama' : shortTypeLabel(f.tpe);
+                badge.textContent = f.rawId === 'main' ? 'Utama' : shortTypeLabel(f.tpe, f.returnStructName);
                 top.append(nameEl, badge);
 
                 lbl.append(radio, top);
@@ -3301,6 +4089,7 @@
 
                 el.functionsChooser.append(row);
             }
+            loadStructs();
         }
 
         function addFunction() {
@@ -3807,10 +4596,20 @@
                     fun.name = v;
                     loadFunctions();
                 });
+                const isRetStruct = fun.tpe === 'Struct' || fun.tpe === 'StructArray';
                 const tpeSel = makeTypeSelect(ALL_TYPES, fun.tpe, v => {
                     fun.tpe = v;
+                    if (v === 'Struct' || v === 'StructArray') {
+                        if (!fun.returnStructName) fun.returnStructName = ensureStructs()[0]?.name || null;
+                    } else {
+                        fun.returnStructName = null;
+                    }
                     loadFunctions();
+                    editStatement(stmtId);
                 });
+                const retStructSel = isRetStruct
+                    ? makeStructSelect(fun.returnStructName, v => { fun.returnStructName = v; })
+                    : null;
                 const paramsDiv = document.createElement('div');
                 const renderParams = () => {
                     paramsDiv.innerText = '';
@@ -3819,7 +4618,19 @@
                         row.id = param.id;
                         row.className = 'flowrun-param-inputs';
                         const pn = makeNameInput(10, param.name, 'x', true, v => { param.name = v; loadFunctions(); });
-                        const pt = makeTypeSelect(VAR_TYPES, param.tpe, v => { param.tpe = v; loadFunctions(); });
+                        const pt = makeTypeSelect(VAR_TYPES, param.tpe, v => {
+                            param.tpe = v;
+                            if (v === 'Struct' || v === 'StructArray') {
+                                if (!param.structName) param.structName = ensureStructs()[0]?.name || null;
+                            } else {
+                                param.structName = null;
+                            }
+                            renderParams();
+                            loadFunctions();
+                        });
+                        const pStruct = (param.tpe === 'Struct' || param.tpe === 'StructArray')
+                            ? makeStructSelect(param.structName, v => { param.structName = v; })
+                            : null;
                         const del = tpl.deleteParamButton.cloneNode(true);
                         del.onclick = () => {
                             const snap = snapshot();
@@ -3830,7 +4641,8 @@
                             loadCurrentFunction();
                             renderCode();
                         };
-                        row.append(pn, pt, del);
+                        if (pStruct) row.append(pn, pt, pStruct, del);
+                        else row.append(pn, pt, del);
                         paramsDiv.append(row);
                     }
                 };
@@ -3858,7 +4670,7 @@
                 hdr.append(document.createElement('br'), Object.assign(document.createElement('small'), { textContent: 'Parameter:' }));
                 const addWrap = document.createElement('div');
                 addWrap.append(addParam);
-                el.stmtOutput.append(stmtWrap(nameInp, tpeSel), hdr, paramsDiv, addWrap);
+                el.stmtOutput.append(stmtWrap(nameInp, tpeSel, retStructSel), hdr, paramsDiv, addWrap);
                 nameInp.focus();
                 return;
             }
@@ -3879,17 +4691,30 @@
                 }
                 case 'Declare': {
                     const nameInp = makeNameInput(10, s.name, 'x', true, v => { s.name = v; });
+                    const isStruct = s.tpe === 'Struct' || s.tpe === 'StructArray';
                     const tpeSel = makeTypeSelect(VAR_TYPES, s.tpe, v => {
                         s.tpe = v;
                         if (v.endsWith('Array') || v.endsWith('Matrix')) s.initValue = null;
+                        if (v === 'Struct' || v === 'StructArray') {
+                            if (!s.structName) s.structName = ensureStructs()[0]?.name || null;
+                        } else {
+                            s.structName = null;
+                        }
                         editStatement(stmtId);
                     });
-                    const initInp = makeExprInput(10, s.initValue ?? '', '123', v => { s.initValue = v ? v : null; });
+                    const structSel = isStruct
+                        ? makeStructSelect(s.structName, v => { s.structName = v; })
+                        : null;
+                    const initInp = makeExprInput(10, s.initValue ?? '', s.tpe === 'Struct' ? 'opsional' : '123', v => { s.initValue = v ? v : null; });
                     const curLen1 = s.lengthValue1 || (s.lengthValue && s.lengthValue !== -1 ? String(s.lengthValue) : '');
                     const len1 = makeExprInput(10, curLen1, '5', v => { s.lengthValue1 = v; });
                     const len2 = makeExprInput(10, s.lengthValue2 ?? '', '5', v => { s.lengthValue2 = v; });
                     el.stmtOutput.innerText = '';
-                    if (s.tpe.endsWith('Array')) {
+                    if (s.tpe === 'StructArray') {
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, structSel, ' panjang ', len1));
+                    } else if (s.tpe === 'Struct') {
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel, structSel, ' = ', initInp));
+                    } else if (s.tpe.endsWith('Array')) {
                         el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' panjang ', len1));
                     } else if (s.tpe.endsWith('Matrix')) {
                         el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' baris ', len1, ' kolom ', len2));
@@ -5145,7 +5970,7 @@
                 if (t === 'Return') return `(["${st.maybeValue ? 'Return ' + esc(st.maybeValue) : 'End'}"])`;
                 if (t === 'Declare') {
                     const init = st.initValue ? ` = ${st.initValue}` : '';
-                    return `["${esc(st.name)}: ${esc(TYPE_PRETTY[st.tpe] || st.tpe)}${esc(init)}"]`;
+                    return `["${esc(st.name)}: ${esc(prettyTypeWithStruct(st.tpe, st.structName))}${esc(init)}"]`;
                 }
                 if (t === 'Assign') return `["${esc(st.name)} = ${esc(st.value)}"]`;
                 if (t === 'Input') return `[/"Input ${esc(st.name)}"/]`;
@@ -5563,6 +6388,7 @@
             if (el.palette) el.palette.classList.toggle('flowrun--hidden', readOnlyMode);
             if (el.saveButton) el.saveButton.disabled = readOnlyMode;
             if (el.addFunButton) el.addFunButton.disabled = readOnlyMode;
+            if (el.addStructButton) el.addStructButton.disabled = readOnlyMode;
             if (el.programNameInput) {
                 el.programNameInput.disabled = readOnlyMode || isRunning;
                 el.programNameInput.classList.toggle('flowrun--disabled', readOnlyMode || isRunning);
@@ -6367,6 +7193,7 @@
                 programNameInput: q('.flowrun-program-name'),
                 functionsList: q('.flowrun-functions-list'),
                 functionsChooser: q('.flowrun-fun-chooser'),
+                structsChooser: q('.flowrun-struct-chooser'),
                 palette: q('.flowrun-palette'),
                 paletteList: q('.flowrun-palette-list'),
                 paletteToggle: q('.flowrun-palette-toggle'),
@@ -6396,6 +7223,8 @@
                 loadButton: q('.flowrun-btn-load'),
                 copyGencodeButton: q('.flowrun-btn-copy-gencode'),
                 addFunButton: q('.flowrun-btn-fun-add'),
+                addStructButton: q('.flowrun-btn-struct-add'),
+                structsButton: q('.flowrun-btn-structs'),
                 showFunctionsCheckbox: q('.flowrun-cb-show-functions'),
                 showCodeCheckbox: q('.flowrun-cb-show-gen-code'),
                 showDebugVarsCheckbox: q('.flowrun-cb-show-debug-vars'),
@@ -6633,8 +7462,10 @@
                 renderCode();
             };
 
-            // Add function
+            // Add function & structs
             el.addFunButton.onclick = addFunction;
+            if (el.addStructButton) el.addStructButton.onclick = () => openStructEditorDialog(null);
+            if (el.structsButton) el.structsButton.onclick = () => openStructsManagerDialog();
 
             // Drag existing movable nodes on canvas to reposition or drop onto trash
             el.drawArea.addEventListener('pointerdown', event => {
@@ -7273,7 +8104,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216m');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216n');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

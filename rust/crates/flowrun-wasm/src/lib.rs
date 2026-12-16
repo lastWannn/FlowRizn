@@ -199,17 +199,26 @@ fn status_json(
 }
 
 /// The declared type of `name`, scanning every function parameter and body
-/// recursively. For indexed targets like `data[i]` or `m[r][c]`, returns the
-/// array/matrix element type so user input is parsed into the right scalar.
+/// recursively. Supports indexed targets (`data[i]`, `m[r][c]`) and dotted
+/// struct field chains (`m.nilai`, `mhs[i].nilai`, `mhs[i].alamat.kota`).
 fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
-    fn walk(stmts: &[Statement], base: &str, found: &mut Option<ExpressionType>) {
+    fn walk(
+        stmts: &[Statement],
+        base: &str,
+        found: &mut Option<(ExpressionType, Option<String>)>,
+    ) {
         if found.is_some() {
             return;
         }
         for s in stmts {
             match s {
-                Statement::Declare { name: n, tpe, .. } if n == base => {
-                    *found = Some(*tpe);
+                Statement::Declare {
+                    name: n,
+                    tpe,
+                    struct_name,
+                    ..
+                } if n == base => {
+                    *found = Some((*tpe, struct_name.clone()));
                     return;
                 }
                 Statement::If {
@@ -231,23 +240,36 @@ fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
             }
         }
     }
-    let is_indexed = name.contains('[');
-    let base = name.split('[').next().unwrap_or(name);
+    let root = flowrun_core::interpreter::target_root_ident(name);
     let mut found = None;
     for f in program.all_functions() {
-        if let Some(p) = f.parameters.iter().find(|p| p.name == base) {
-            found = Some(p.tpe);
+        if let Some(p) = f.parameters.iter().find(|p| p.name == root) {
+            found = Some((p.tpe, p.struct_name.clone()));
             break;
         }
-        walk(&f.statements, base, &mut found);
+        walk(&f.statements, root, &mut found);
         if found.is_some() {
             break;
         }
     }
-    if is_indexed {
-        found.map(ExpressionType::element)
+    let (mut tpe, mut sname) = found?;
+    if let Some((receiver, fields)) = flowrun_core::interpreter::split_field_target(name) {
+        if receiver.contains('[') {
+            tpe = tpe.element();
+        }
+        for field in fields {
+            let cur_struct = sname.as_deref()?;
+            let def = program.struct_def(cur_struct)?;
+            let fdef = def.fields.iter().find(|f| f.name == field)?;
+            tpe = fdef.tpe;
+            sname = fdef.struct_name.clone();
+        }
+        return Some(tpe);
+    }
+    if name.contains('[') {
+        Some(tpe.element())
     } else {
-        found
+        Some(tpe)
     }
 }
 
