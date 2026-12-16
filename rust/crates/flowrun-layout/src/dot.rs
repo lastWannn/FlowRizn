@@ -129,10 +129,11 @@ impl<'a> Gen<'a> {
             }
             Statement::Input { id, .. } => {
                 let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
+                    let padded = format!("    {lbl}    ");
                     flat(&format!(
                         "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"Input {g}\" shape=\"parallelogram\" {}]",
                         pos(x, y, 0),
-                        dimensions(&g, true),
+                        dimensions(&padded, true),
                         theme.io_node.graphviz_colors()
                     ))
                 } else {
@@ -147,10 +148,11 @@ impl<'a> Gen<'a> {
             }
             Statement::Output { id, .. } => {
                 let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
+                    let padded = format!("    {lbl}    ");
                     flat(&format!(
                         "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"Output {g}\" shape=\"parallelogram\" {}]",
                         pos(x, y, 0),
-                        dimensions(&g, true),
+                        dimensions(&padded, true),
                         theme.output_node.graphviz_colors()
                     ))
                 } else {
