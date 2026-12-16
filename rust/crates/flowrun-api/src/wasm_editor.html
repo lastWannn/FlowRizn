@@ -8,12 +8,12 @@
 
     <title>FlowRun</title>
 
-    <link href="../vendor/prism.css" rel="stylesheet" />
-    <link href="../vendor/material-icons.css" rel="stylesheet">
-    <link href="../vendor/toastify.min.css" rel="stylesheet" type="text/css">
+    <link href="./vendor/prism.css" rel="stylesheet" />
+    <link href="./vendor/material-icons.css" rel="stylesheet">
+    <link href="./vendor/toastify.min.css" rel="stylesheet" type="text/css">
 
-    <link href="../flowrun.css" rel="stylesheet" type="text/css">
-    <link href="../main.css" rel="stylesheet" type="text/css">
+    <link href="./flowrun.css" rel="stylesheet" type="text/css">
+    <link href="./main.css" rel="stylesheet" type="text/css">
     <style>
         /* Official FlowRun.io breakpoint node styling (from flowrun.io/styles/vendor/flowrun.css) */
         .flowrun--breakpoint polygon,
@@ -2044,13 +2044,13 @@
     <dialog class="flowrun-modal flowrun-auth-dialog"></dialog>
 
     <!-- graphviz -->
-    <script src="../vendor/graphviz.umd.js"></script>
-    <script src="../vendor/d3.min.js"></script>
-    <script src="../vendor/d3-graphviz.min.js"></script>
+    <script src="./vendor/graphviz.umd.js"></script>
+    <script src="./vendor/d3.min.js"></script>
+    <script src="./vendor/d3-graphviz.min.js"></script>
     <!-- highlight code -->
-    <script src="../vendor/prism.js"></script>
+    <script src="./vendor/prism.js"></script>
     <!-- popups -->
-    <script src="../vendor/toastify-js.js"></script>
+    <script src="./vendor/toastify-js.js"></script>
 
     <script type="module">
         import initWasm, {
@@ -2063,7 +2063,7 @@
             normalise,
             languages,
             check_expr,
-        } from './flowrun_wasm.js?v=20261216j';
+        } from './wasm/flowrun_wasm.js?v=20261216j';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -5016,8 +5016,8 @@
         }
 
         function shareBaseUrl() {
-            // Works identically behind https://api.sltwn.sbs/flowrun/wasm/ AND http://100.106.128.9:8088/wasm/
-            return new URL('..', location.href).href.replace(/\/$/, '');
+            // Works identically behind https://api.sltwn.sbs/flowrun/, https://sltwn.sbs/flowrun/, AND http://100.106.128.9:8088/
+            return new URL('.', location.href).href.replace(/\/$/, '');
         }
 
         function shareUrlFor(id, viewOnly) {
@@ -5101,8 +5101,8 @@
         async function refreshAuthState() {
             try {
                 const [cfgRes, meRes] = await Promise.all([
-                    fetch('../api/auth/config', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
-                    fetch('../api/auth/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
+                    fetch('./api/auth/config', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
+                    fetch('./api/auth/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
                 ]);
                 if (cfgRes) authConfig = cfgRes;
                 authUser = meRes && meRes.authenticated ? meRes.user : null;
@@ -5130,7 +5130,7 @@
         async function handleGoogleCredential(response) {
             if (!response || !response.credential) return;
             try {
-                const res = await fetch('../api/auth/google', {
+                const res = await fetch('./api/auth/google', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
@@ -5159,7 +5159,7 @@
         async function logoutGoogle() {
             hideAllMenus();
             try {
-                await fetch('../api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+                await fetch('./api/auth/logout', { method: 'POST', credentials: 'same-origin' });
             } catch (_) {}
             authUser = null;
             if (window.google && window.google.accounts && window.google.accounts.id) {
@@ -5281,7 +5281,7 @@
                     gsiSlot.innerHTML = `<span style="color:#c62828;font-size:12.5px;">${e.message}</span>`;
                 }
                 if (authConfig.oauthRedirectEnabled) {
-                    extraSlot.innerHTML = `<a class="fm-btn" href="../auth/google" style="text-decoration:none;margin-top:4px;">${GOOGLE_G_SVG} Lanjutkan lewat halaman Google</a>`;
+                    extraSlot.innerHTML = `<a class="fm-btn" href="./auth/google" style="text-decoration:none;margin-top:4px;">${GOOGLE_G_SVG} Lanjutkan lewat halaman Google</a>`;
                 }
             } else {
                 const origin = location.origin;
@@ -5316,7 +5316,7 @@
                 return null;
             }
             const targetId = opts.forceNew || !currentCloudIsOwner ? null : currentCloudId;
-            const endpoint = targetId ? `../api/programs/${encodeURIComponent(targetId)}` : '../api/programs';
+            const endpoint = targetId ? `./api/programs/${encodeURIComponent(targetId)}` : './api/programs';
             const method = targetId ? 'PUT' : 'POST';
             try {
                 const res = await fetch(endpoint, {
@@ -5396,7 +5396,7 @@
 
         async function loadCloudProgram(id, viewOnly) {
             try {
-                const res = await fetch(`../api/programs/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+                const res = await fetch(`./api/programs/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
                 if (res.status === 403) {
                     toast('Proyek ini bersifat privat. Masuk dengan akun pemiliknya untuk membuka.', '#ffd166');
                     return false;
@@ -5551,7 +5551,7 @@
                     b.onclick = async () => {
                         const nextVis = b.dataset.vis;
                         if (nextVis === currentCloudVisibility) return;
-                        const r = await fetch(`../api/programs/${encodeURIComponent(id)}`, {
+                        const r = await fetch(`./api/programs/${encodeURIComponent(id)}`, {
                             method: 'PATCH',
                             credentials: 'same-origin',
                             headers: { 'Content-Type': 'application/json' },
@@ -5725,7 +5725,7 @@
                         delBtn.innerHTML = '<span class="material-icons">delete_outline</span>';
                         delBtn.onclick = async () => {
                             if (!confirm(`Hapus proyek "${it.name}"?`)) return;
-                            const r = await fetch(`../api/programs/${encodeURIComponent(it.id)}`, {
+                            const r = await fetch(`./api/programs/${encodeURIComponent(it.id)}`, {
                                 method: 'DELETE',
                                 credentials: 'same-origin',
                             });
@@ -5809,8 +5809,8 @@
 
             try {
                 const [savedRes, exRes] = await Promise.all([
-                    fetch('../api/programs', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { programs: [] }),
-                    cachedExamples ? Promise.resolve({ examples: cachedExamples }) : fetch('../api/examples').then(r => r.ok ? r.json() : { examples: [] }),
+                    fetch('./api/programs', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { programs: [] }),
+                    cachedExamples ? Promise.resolve({ examples: cachedExamples }) : fetch('./api/examples').then(r => r.ok ? r.json() : { examples: [] }),
                 ]);
                 savedItems = savedRes.programs || [];
                 savedLoginRequired = !!savedRes.loginRequired;
@@ -6630,7 +6630,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./flowrun_wasm_bg.wasm?v=20261216j');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216j');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

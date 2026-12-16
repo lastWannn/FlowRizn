@@ -219,22 +219,8 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
     let is_head = req.method == "HEAD";
     let method = if is_head { "GET" } else { req.method.as_str() };
     match (method, req.path.as_str()) {
-        // The Rust/WASM editor is the default entry point.
+        // The Rust/WASM editor is served directly at the base URL (no /wasm/ prefix needed).
         ("GET", "/") | ("GET", "/index.html") => {
-            if is_head {
-                redirect_head_only(&mut stream, "./wasm/")
-            } else {
-                redirect(&mut stream, "./wasm/")
-            }
-        }
-        ("GET", "/wasm") => {
-            if is_head {
-                redirect_head_only(&mut stream, "./wasm/")
-            } else {
-                redirect(&mut stream, "./wasm/")
-            }
-        }
-        ("GET", "/wasm/") => {
             if is_head {
                 respond_head_only(
                     &mut stream,
@@ -249,6 +235,31 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                     "text/html; charset=utf-8",
                     WASM_EDITOR_HTML,
                 )
+            }
+        }
+        // Backwards-compatible redirect from legacy /wasm or /wasm/ links to root, preserving query string.
+        ("GET", "/wasm") => {
+            let loc = if req.query.is_empty() {
+                "./".to_string()
+            } else {
+                format!("./?{}", req.query)
+            };
+            if is_head {
+                redirect_head_only(&mut stream, &loc)
+            } else {
+                redirect(&mut stream, &loc)
+            }
+        }
+        ("GET", "/wasm/") => {
+            let loc = if req.query.is_empty() {
+                "../".to_string()
+            } else {
+                format!("../?{}", req.query)
+            };
+            if is_head {
+                redirect_head_only(&mut stream, &loc)
+            } else {
+                redirect(&mut stream, &loc)
             }
         }
         // The original Scala.js editor, kept as the codegen reference.
@@ -411,7 +422,7 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
             }
         }
         _ => {
-            // Short share links: /p/<id> or /programs/<id> -> ../wasm/?p=<id>[&view=1]
+            // Short share links: /p/<id> or /programs/<id> -> ../?p=<id>[&view=1]
             if method == "GET" {
                 let share_id = req
                     .path
@@ -425,9 +436,9 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                         let depth = req.path.matches('/').count().saturating_sub(1);
                         let up = "../".repeat(depth);
                         let loc = if view {
-                            format!("{up}wasm/?p={id}&view=1")
+                            format!("{up}?p={id}&view=1")
                         } else {
-                            format!("{up}wasm/?p={id}")
+                            format!("{up}?p={id}")
                         };
                         return if is_head {
                             redirect_head_only(&mut stream, &loc)
@@ -1070,10 +1081,10 @@ fn handle_auth_logout(stream: &mut TcpStream, req: &Request) -> std::io::Result<
 fn handle_oauth_google_start(stream: &mut TcpStream) -> std::io::Result<()> {
     let cfg = load_oauth_config();
     let Some(client_id) = cfg.google_client_id.as_deref() else {
-        return redirect(stream, "../wasm/?login_err=not_configured");
+        return redirect(stream, "../?login_err=not_configured");
     };
     if !cfg.oauth_redirect_enabled() {
-        return redirect(stream, "../wasm/?login_err=use_gis");
+        return redirect(stream, "../?login_err=use_gis");
     }
     let state = generate_random_hex(24);
     let state_path = oauth_states_dir().join(format!("{state}.json"));
@@ -1099,16 +1110,16 @@ fn handle_oauth_google_callback(stream: &mut TcpStream, req: &Request) -> std::i
         cfg.google_client_id.as_deref(),
         cfg.google_client_secret.as_deref(),
     ) else {
-        return redirect(stream, "../../wasm/?login_err=not_configured");
+        return redirect(stream, "../../?login_err=not_configured");
     };
     let Some(code) = query_param(&req.query, "code") else {
-        return redirect(stream, "../../wasm/?login_err=cancelled");
+        return redirect(stream, "../../?login_err=cancelled");
     };
     let Some(state) = query_param(&req.query, "state") else {
-        return redirect(stream, "../../wasm/?login_err=bad_state");
+        return redirect(stream, "../../?login_err=bad_state");
     };
     if state.len() != 48 || !state.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return redirect(stream, "../../wasm/?login_err=bad_state");
+        return redirect(stream, "../../?login_err=bad_state");
     }
     let state_path = oauth_states_dir().join(format!("{state}.json"));
     let state_ok = std::fs::read_to_string(&state_path)
@@ -1118,7 +1129,7 @@ fn handle_oauth_google_callback(stream: &mut TcpStream, req: &Request) -> std::i
         .is_some_and(|exp| exp > now_secs());
     let _ = std::fs::remove_file(&state_path);
     if !state_ok {
-        return redirect(stream, "../../wasm/?login_err=expired_state");
+        return redirect(stream, "../../?login_err=expired_state");
     }
 
     let redirect_uri = format!("{}/auth/google/callback", cfg.public_base_url);
@@ -1129,40 +1140,40 @@ fn handle_oauth_google_callback(stream: &mut TcpStream, req: &Request) -> std::i
         url_encode(client_secret),
         url_encode(&redirect_uri),
     );
-    let out = match Command::new("/usr/bin/curl")
+    let out = Command::new("/usr/bin/curl")
         .args([
             "-sS",
             "--max-time",
             "10",
             "-X",
             "POST",
+            "https://oauth2.googleapis.com/token",
             "-H",
             "Content-Type: application/x-www-form-urlencoded",
-            "--data",
+            "-d",
             &form,
-            "https://oauth2.googleapis.com/token",
         ])
-        .output()
-    {
-        Ok(o) if o.status.success() => o,
-        _ => return redirect(stream, "../../wasm/?login_err=token_exchange"),
+        .output();
+    let body = match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
+        _ => return redirect(stream, "../../?login_err=token_exchange"),
     };
-    let token_json: serde_json::Value = match serde_json::from_slice(&out.stdout) {
+    let token_json: serde_json::Value = match serde_json::from_str(&body) {
         Ok(v) => v,
-        Err(_) => return redirect(stream, "../../wasm/?login_err=token_parse"),
+        Err(_) => return redirect(stream, "../../?login_err=token_parse"),
     };
     let Some(id_token) = token_json.get("id_token").and_then(|x| x.as_str()) else {
-        return redirect(stream, "../../wasm/?login_err=no_id_token");
+        return redirect(stream, "../../?login_err=no_id_token");
     };
     let Ok(user) = verify_google_id_token(id_token, client_id) else {
-        return redirect(stream, "../../wasm/?login_err=verify_failed");
+        return redirect(stream, "../../?login_err=verify_failed");
     };
     let Ok(session_token) = create_session_in(&data_root(), &user) else {
-        return redirect(stream, "../../wasm/?login_err=session_error");
+        return redirect(stream, "../../?login_err=session_error");
     };
     redirect_extra(
         stream,
-        "../../wasm/?login=ok",
+        "../../?login=ok",
         &session_cookie_header(&session_token, req.is_https),
     )
 }
