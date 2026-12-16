@@ -672,12 +672,15 @@ impl Interpreter {
             .current_program
             .clone()
             .ok_or_else(|| eval_error(node_id, "No program is loaded for a user function call"))?;
-        let fun = program
-            .all_functions()
-            .into_iter()
-            .find(|f| f.name == name)
-            .ok_or_else(|| eval_error(node_id, format!("Function '{name}' is not declared.")))?
-            .clone();
+        let fun = match program.all_functions().into_iter().find(|f| f.name == name) {
+            Some(f) => f.clone(),
+            None => {
+                if program.struct_def(name).is_some() {
+                    return Ok(self.construct_struct_value(node_id, name, &args)?);
+                }
+                return Err(eval_error(node_id, format!("Function '{name}' is not declared.")).into());
+            }
+        };
         if !self.symbols.is_declared_function(name) {
             return Err(eval_error(node_id, format!("Function '{name}' is not declared.")).into());
         }
@@ -797,6 +800,30 @@ impl Interpreter {
                 .add_struct_var(id, name, tpe, Some(sname.to_string()), Some(val))?;
             return Ok(());
         }
+        if tpe == ExpressionType::Map {
+            let val = match init_value.filter(|s| !s.trim().is_empty()) {
+                None => Value::map_empty(),
+                Some(text) => {
+                    let prev_target = self.current_input_target.replace(name.to_string());
+                    let res = self.eval_text(id, text, host);
+                    self.current_input_target = prev_target;
+                    let evaluated = res?;
+                    if evaluated.tpe() != ExpressionType::Map {
+                        return Err(eval_error(
+                            id,
+                            format!(
+                                "Expected '{name}: Map' but got '{}'",
+                                evaluated.value_and_type_string()
+                            ),
+                        )
+                        .into());
+                    }
+                    evaluated
+                }
+            };
+            self.symbols.add_var(id, name, tpe, Some(val))?;
+            return Ok(());
+        }
         if tpe.is_array() {
             let length = self.eval_text(id, length1_expr, host)?;
             let len = length.as_integer().ok_or_else(|| {
@@ -893,6 +920,11 @@ impl Interpreter {
                 ExpressionType::Real => Value::Real(0.0),
                 ExpressionType::String => Value::String(String::new()),
                 ExpressionType::Boolean => Value::Boolean(false),
+                ExpressionType::IntegerArray => Value::int_array(Vec::new()),
+                ExpressionType::RealArray => Value::real_array(Vec::new()),
+                ExpressionType::StringArray => Value::string_array(Vec::new()),
+                ExpressionType::BooleanArray => Value::bool_array(Vec::new()),
+                ExpressionType::Map => Value::map_empty(),
                 ExpressionType::Struct => {
                     let nested = f.struct_name.as_deref().ok_or_else(|| {
                         eval_error(
@@ -901,6 +933,15 @@ impl Interpreter {
                         )
                     })?;
                     self.default_struct_value(id, nested, depth + 1)?
+                }
+                ExpressionType::StructArray => {
+                    let nested = f.struct_name.as_deref().ok_or_else(|| {
+                        eval_error(
+                            id,
+                            format!("Field '{}.{}' is missing struct type name", def.name, f.name),
+                        )
+                    })?;
+                    Value::struct_array(nested.to_string(), Vec::new())
                 }
                 other => {
                     return Err(eval_error(
@@ -919,6 +960,85 @@ impl Interpreter {
             type_name: def.name.clone(),
             fields,
         }))
+    }
+
+    /// Construct a struct via constructor syntax `Mahasiswa("230101", "Budi", 90)`
+    /// or `Mahasiswa()`. Trailing array/map/struct fields may be omitted and are
+    /// initialized to their default empty values (matching C++ aggregate init).
+    fn construct_struct_value(
+        &self,
+        id: &str,
+        struct_name: &str,
+        args: &[Value],
+    ) -> Result<Value, FlowRunError> {
+        let default_val = self.default_struct_value(id, struct_name, 0)?;
+        if args.is_empty() {
+            return Ok(default_val);
+        }
+        let program = self
+            .current_program
+            .as_ref()
+            .ok_or_else(|| eval_error(id, "No program is loaded"))?;
+        let def = program
+            .struct_def(struct_name)
+            .ok_or_else(|| eval_error(id, format!("Struct '{struct_name}' is not defined.")))?;
+        if args.len() > def.fields.len() {
+            return Err(eval_error(
+                id,
+                format!(
+                    "Too many arguments for struct '{struct_name}': expected at most {}, got {}",
+                    def.fields.len(),
+                    args.len()
+                ),
+            ));
+        }
+        // Any omitted trailing fields must be container/defaultable or we allow partial aggregate init like C++!
+        let Value::Struct(sv_rc) = default_val else {
+            unreachable!()
+        };
+        {
+            let mut sv = sv_rc.borrow_mut();
+            for (idx, arg) in args.iter().enumerate() {
+                let fdef = &def.fields[idx];
+                let slot = &mut sv.fields[idx].1;
+                if fdef.tpe == ExpressionType::Struct {
+                    if arg.tpe() != ExpressionType::Struct
+                        || arg.struct_type_name() != fdef.struct_name
+                    {
+                        return Err(eval_error(
+                            id,
+                            format!(
+                                "Struct '{struct_name}' field '{}' expects '{}', got '{}'",
+                                fdef.name,
+                                fdef.tpe.display_name(fdef.struct_name.as_deref()),
+                                arg.value_and_type_string()
+                            ),
+                        ));
+                    }
+                    *slot = arg.deep_clone_field();
+                } else if fdef.tpe == ExpressionType::StructArray {
+                    if arg.tpe() != ExpressionType::StructArray
+                        || arg.struct_type_name() != fdef.struct_name
+                    {
+                        return Err(eval_error(
+                            id,
+                            format!(
+                                "Struct '{struct_name}' field '{}' expects '{}', got '{}'",
+                                fdef.name,
+                                fdef.tpe.display_name(fdef.struct_name.as_deref()),
+                                arg.value_and_type_string()
+                            ),
+                        ));
+                    }
+                    *slot = arg.deep_clone_field();
+                } else {
+                    let label = format!("{struct_name}.{}", fdef.name);
+                    let promoted = arg.promote(id, &label, fdef.tpe)?;
+                    *slot = promoted.deep_clone_field();
+                }
+            }
+        }
+        Ok(Value::Struct(sv_rc))
     }
 
     fn create_array(
@@ -1026,6 +1146,10 @@ impl Interpreter {
         value: Value,
         host: &mut H,
     ) -> Result<(), EvalErr> {
+        // Indexed array field inside struct, e.g. `m.nilaiTugas[0] = 95` or `daftar[i].nilaiTugas[0] = 95`.
+        if let Some((target_expr, index_expr)) = split_trailing_field_index(name) {
+            return self.assign_indexed_expr_value(id, target_expr, index_expr, value, host);
+        }
         if let Some((receiver_expr, fields)) = split_field_target(name) {
             return self.assign_field_value(id, receiver_expr, &fields, value, host);
         }
@@ -1063,6 +1187,92 @@ impl Interpreter {
         }
         let promoted = value.promote(id, name, sym.tpe)?;
         self.symbols.set_value(id, name, promoted)?;
+        Ok(())
+    }
+
+    fn assign_indexed_expr_value<H: Host>(
+        &mut self,
+        id: &str,
+        target_expr: &str,
+        index_expr: &str,
+        value: Value,
+        host: &mut H,
+    ) -> Result<(), EvalErr> {
+        let array = self.eval_text(id, target_expr, host)?;
+        let index_val = self.eval_text(id, index_expr, host)?;
+        let Some(index) = index_val.as_integer() else {
+            return Err(eval_error(
+                id,
+                format!(
+                    "Unsupported array index value: '{}'. Expected Integer",
+                    index_val.value_and_type_string()
+                ),
+            )
+            .into());
+        };
+        let len = match &array {
+            Value::IntegerArray(v) => v.borrow().len(),
+            Value::RealArray(v) => v.borrow().len(),
+            Value::StringArray(v) => v.borrow().len(),
+            Value::BooleanArray(v) => v.borrow().len(),
+            Value::StructArray { items, .. } => items.borrow().len(),
+            other => {
+                return Err(eval_error(
+                    id,
+                    format!(
+                        "Cannot index non-array '{}' in '{target_expr}[{index_expr}]'",
+                        other.value_and_type_string()
+                    ),
+                )
+                .into())
+            }
+        };
+        if index < 0 || (index as usize) >= len {
+            return Err(eval_error(
+                id,
+                format!("Array index out of bounds: '{index}' (0..{})", len as i64 - 1),
+            )
+            .into());
+        }
+        let idx = index as usize;
+        match &array {
+            Value::IntegerArray(v) => {
+                let Value::Integer(x) = value else {
+                    return Err(eval_error(id, format!("Expected Integer for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into());
+                };
+                v.borrow_mut()[idx] = x;
+            }
+            Value::RealArray(v) => {
+                let x = match value {
+                    Value::Real(r) => r,
+                    Value::Integer(i) => i as f64,
+                    _ => return Err(eval_error(id, format!("Expected Real for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into()),
+                };
+                v.borrow_mut()[idx] = x;
+            }
+            Value::StringArray(v) => {
+                let Value::String(s) = value else {
+                    return Err(eval_error(id, format!("Expected String for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into());
+                };
+                v.borrow_mut()[idx] = s;
+            }
+            Value::BooleanArray(v) => {
+                let Value::Boolean(b) = value else {
+                    return Err(eval_error(id, format!("Expected Boolean for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into());
+                };
+                v.borrow_mut()[idx] = b;
+            }
+            Value::StructArray { type_name, items } => {
+                let Value::Struct(sv) = &value else {
+                    return Err(eval_error(id, format!("Expected Struct '{type_name}', got '{}'", value.value_and_type_string())).into());
+                };
+                if sv.borrow().type_name != *type_name {
+                    return Err(eval_error(id, format!("Expected Struct '{type_name}', got '{}'", sv.borrow().type_name)).into());
+                }
+                items.borrow_mut()[idx] = std::rc::Rc::new(std::cell::RefCell::new(sv.borrow().deep_clone()));
+            }
+            _ => unreachable!(),
+        }
         Ok(())
     }
 
@@ -1425,6 +1635,40 @@ pub fn target_root_ident(name: &str) -> &str {
         .find(['[', '.'])
         .unwrap_or(trimmed.len());
     trimmed[..end].trim()
+}
+
+/// Split a target ending with `[index]` that ALSO accesses a struct field
+/// (e.g. `m.nilaiTugas[0]` or `daftar[i].nilaiTugas[j]`) into `(target_expr, index_expr)`.
+pub fn split_trailing_field_index(name: &str) -> Option<(&str, &str)> {
+    let s = name.trim();
+    if !s.ends_with(']') || !s.contains('.') {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut open_pos = None;
+    for (i, ch) in s.char_indices().rev() {
+        match ch {
+            ']' => depth += 1,
+            '[' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    open_pos = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let open = open_pos?;
+    let before = s[..open].trim();
+    if !before.contains('.') {
+        return None;
+    }
+    let idx = s[open + 1..s.len() - 1].trim();
+    if idx.is_empty() {
+        return None;
+    }
+    Some((before, idx))
 }
 
 /// Split a dotted assignment/input target (`m.nama`, `mhs[i].nilai`,

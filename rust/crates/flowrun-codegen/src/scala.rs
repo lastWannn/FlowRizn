@@ -100,6 +100,26 @@ impl CodeGen for Scala {
             Builtin::VecMin => format!("{}.min", arg(args, 0)),
             Builtin::VecMax => format!("{}.max", arg(args, 0)),
             Builtin::VecJoin => format!("{}.mkString({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortDesc => format!("{}.sortInPlace()(Ordering.reverse)", arg(args, 0)),
+            Builtin::VecSortBy => format!("vecSortBy({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("vecSortByDesc({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("({v}.sum.toDouble / {v}.length)", v=arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.append({})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("{v}.remove({v}.length - 1)", v=arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{}.last", arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.length", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.isEmpty", arg(args, 0)),
+            Builtin::QueuePop => format!("{}.remove(0)", arg(args, 0)),
+            Builtin::QueueFront => format!("{}.head", arg(args, 0)),
+            Builtin::MapSet => format!("{}.update(String.valueOf({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}(String.valueOf({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("{}.getOrElse(String.valueOf({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapHas => format!("{}.contains(String.valueOf({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("{}.remove(String.valueOf({})).isDefined", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("{}.clear()", arg(args, 0)),
+            Builtin::MapSize => format!("{}.size", arg(args, 0)),
+            Builtin::MapKeys => format!("{}.keys.toArray", arg(args, 0)),
         }
     }
 }
@@ -243,6 +263,7 @@ impl Brace for Scala {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "AnyRef".into());
                 format!("Array.fill({d1})(new {sname}())")
             }
+            ExpressionType::Map => "scala.collection.mutable.LinkedHashMap[String, Any]()".to_string(),
         })
     }
 
@@ -288,6 +309,7 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::BooleanMatrix => "Array[Array[Boolean]]",
         ExpressionType::Struct => "AnyRef",
         ExpressionType::StructArray => "Array[AnyRef]",
+        ExpressionType::Map => "scala.collection.mutable.Map[String, Any]",
     }
     .to_string()
 }

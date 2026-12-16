@@ -26,6 +26,8 @@ pub enum ExpressionType {
     Struct,
     /// Fixed-length 1D array of a user-defined struct (`Name[]`).
     StructArray,
+    /// Dynamic key-value dictionary (`Map`).
+    Map,
 }
 
 impl ExpressionType {
@@ -47,6 +49,7 @@ impl ExpressionType {
             ExpressionType::BooleanMatrix => "Boolean[][]",
             ExpressionType::Struct => "Struct",
             ExpressionType::StructArray => "Struct[]",
+            ExpressionType::Map => "Map",
         }
     }
 
@@ -80,6 +83,7 @@ impl ExpressionType {
             ExpressionType::BooleanMatrix => "BooleanMatrix",
             ExpressionType::Struct => "Struct",
             ExpressionType::StructArray => "StructArray",
+            ExpressionType::Map => "Map",
         }
     }
 
@@ -102,6 +106,7 @@ impl ExpressionType {
             "BooleanMatrix" | "Boolean[][]" => ExpressionType::BooleanMatrix,
             "Struct" => ExpressionType::Struct,
             "StructArray" | "Struct[]" => ExpressionType::StructArray,
+            "Map" => ExpressionType::Map,
             _ => return None,
         })
     }

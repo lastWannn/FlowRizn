@@ -99,6 +99,26 @@ impl CodeGen for Golang {
             Builtin::VecMin => format!("slices.Min({})", arg(args, 0)),
             Builtin::VecMax => format!("slices.Max({})", arg(args, 0)),
             Builtin::VecJoin => format!("vecJoin({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortDesc => format!("vecSortDesc({})", arg(args, 0)),
+            Builtin::VecSortBy => format!("vecSortBy({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("vecSortByDesc({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("vecAvg({})", arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{v} = append({v}, {x})", v=arg(args, 0), x=arg(args, 1)),
+            Builtin::StackPop => format!("stackPop(&{})", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}[len({v})-1]", v=arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("len({})", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("(len({}) == 0)", arg(args, 0)),
+            Builtin::QueuePop => format!("queuePop(&{})", arg(args, 0)),
+            Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
+            Builtin::MapSet => format!("{}[fmt.Sprint({})] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}[fmt.Sprint({})]", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("mapGetOr({}, fmt.Sprint({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapHas => format!("mapHas({}, fmt.Sprint({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("delete({}, fmt.Sprint({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("clear({})", arg(args, 0)),
+            Builtin::MapSize => format!("len({})", arg(args, 0)),
+            Builtin::MapKeys => format!("mapKeys({})", arg(args, 0)),
         }
     }
 }
@@ -245,11 +265,13 @@ impl Brace for Golang {
                 };
                 Ok(format!("make([]{sname}, {d1})"))
             }
+            ExpressionType::Map => Ok("make(map[string]any)".to_string()),
             other if {
                 use crate::ProgramExt;
                 other.is_array()
-                    && g.program
-                        .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
+                    && (g.program.uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
+                        || g.program.uses_any_builtin(flowrun_core::builtins::STACK_BUILTINS)
+                        || g.program.uses_any_builtin(flowrun_core::builtins::QUEUE_BUILTINS))
             } =>
             {
                 let d1 = if len1.trim().is_empty() {

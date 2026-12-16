@@ -92,6 +92,26 @@ impl CodeGen for CSharp {
             Builtin::VecMin => format!("{}.Min()", arg(args, 0)),
             Builtin::VecMax => format!("{}.Max()", arg(args, 0)),
             Builtin::VecJoin => format!("string.Join({}, {})", arg(args, 1), arg(args, 0)),
+            Builtin::VecSortDesc => format!("{v}.Sort(); {v}.Reverse()", v=arg(args, 0)),
+            Builtin::VecSortBy => format!("VecSortBy({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("VecSortByDesc({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("VecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("{}.Average()", arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.Add({})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("PopBack({})", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}[{v}.Count - 1]", v=arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.Count", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("({}.Count == 0)", arg(args, 0)),
+            Builtin::QueuePop => format!("PopFront({})", arg(args, 0)),
+            Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
+            Builtin::MapSet => format!("{}[({}).ToString()] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}[({}).ToString()]", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("{}.GetValueOrDefault(({}).ToString(), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapHas => format!("{}.ContainsKey(({}).ToString())", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("{}.Remove(({}).ToString())", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("{}.Clear()", arg(args, 0)),
+            Builtin::MapSize => format!("{}.Count", arg(args, 0)),
+            Builtin::MapKeys => format!("{}.Keys.ToList()", arg(args, 0)),
         }
     }
 
@@ -248,6 +268,7 @@ impl Brace for CSharp {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "object".into());
                 format!("new {sname}[{d1}]")
             }
+            ExpressionType::Map => "new Dictionary<string, object>()".to_string(),
         })
     }
 }
@@ -269,6 +290,7 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::BooleanMatrix => "bool[,]",
         ExpressionType::Struct => "object",
         ExpressionType::StructArray => "object[]",
+        ExpressionType::Map => "Dictionary<string, object>",
     }
     .to_string()
 }

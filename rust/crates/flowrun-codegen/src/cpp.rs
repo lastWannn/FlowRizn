@@ -179,16 +179,85 @@ impl CodeGen for CPlusPlus {
                     "([&](){{ ostringstream os; for (size_t i = 0; i < {v}.size(); ++i) {{ if (i) os << {sep}; os << {v}[i]; }} return os.str(); }})()"
                 )
             }
+            Builtin::VecSortDesc => {
+                let v = arg(args, 0);
+                format!("sort({v}.begin(), {v}.end(), [](const auto& a, const auto& b){{ return a > b; }})")
+            }
+            Builtin::VecSortBy => {
+                let v = arg(args, 0);
+                let f = strip_quotes(arg(args, 1));
+                format!("sort({v}.begin(), {v}.end(), [](const auto& a, const auto& b){{ return a.{f} < b.{f}; }})")
+            }
+            Builtin::VecSortByDesc => {
+                let v = arg(args, 0);
+                let f = strip_quotes(arg(args, 1));
+                format!("sort({v}.begin(), {v}.end(), [](const auto& a, const auto& b){{ return a.{f} > b.{f}; }})")
+            }
+            Builtin::VecFindBy => {
+                let v = arg(args, 0);
+                let f = strip_quotes(arg(args, 1));
+                let target = arg(args, 2);
+                format!(
+                    "([&](){{ for (size_t i = 0; i < {v}.size(); ++i) if ({v}[i].{f} == {target}) return (int)i; return -1; }})()"
+                )
+            }
+            Builtin::VecAvg => {
+                let v = arg(args, 0);
+                format!("(accumulate({v}.begin(), {v}.end(), 0.0) / {v}.size())")
+            }
+            // <stack> & <queue>
+            Builtin::StackPush | Builtin::QueuePush => {
+                format!("{}.push_back({})", arg(args, 0), arg(args, 1))
+            }
+            Builtin::StackPop => {
+                let s = arg(args, 0);
+                format!("([&](){{ auto _v = {s}.back(); {s}.pop_back(); return _v; }})()")
+            }
+            Builtin::StackTop | Builtin::QueueBack => format!("{}.back()", arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("(int){}.size()", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.empty()", arg(args, 0)),
+            Builtin::QueuePop => {
+                let q = arg(args, 0);
+                format!("([&](){{ auto _v = {q}.front(); {q}.erase({q}.begin()); return _v; }})()")
+            }
+            Builtin::QueueFront => format!("{}.front()", arg(args, 0)),
+            // <map>
+            Builtin::MapSet => {
+                let m = arg(args, 0);
+                let k = arg(args, 1);
+                let v = arg(args, 2);
+                format!("({m}[{k}] = {v}, (int){m}.size())")
+            }
+            Builtin::MapGet => format!("{}.at({})", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => {
+                let m = arg(args, 0);
+                let k = arg(args, 1);
+                let d = arg(args, 2);
+                format!("({m}.count({k}) ? {m}.at({k}) : ({d}))")
+            }
+            Builtin::MapHas => format!("({}.count({}) > 0)", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("({}.erase({}) > 0)", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("({}.clear(), 0)", arg(args, 0)),
+            Builtin::MapSize => format!("(int){}.size()", arg(args, 0)),
+            Builtin::MapKeys => {
+                let m = arg(args, 0);
+                format!(
+                    "([&](){{ vector<string> _ks; for (const auto& _kv : {m}) _ks.push_back(_kv.first); return _ks; }})()"
+                )
+            }
         }
+    }
+
+    fn struct_construct(&self, name: &str, args: &[String]) -> String {
+        format!("{name}{{{}}}", args.join(", "))
     }
 }
 
 impl Brace for CPlusPlus {
     fn prelude(&self, g: &mut Gen<'_>) -> Result<(), String> {
         use crate::ProgramExt;
-        let uses_vector = g
-            .program
-            .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS);
+        let uses_vector = uses_cpp_vector(g.program);
+        let uses_map = uses_cpp_map(g.program);
         let uses_ctime = g.program.uses_any_builtin(&[
             Builtin::Clock,
             Builtin::ClocksPerSec,
@@ -206,6 +275,9 @@ impl Brace for CPlusPlus {
             Builtin::ToUpper,
             Builtin::ToLower,
             Builtin::VecSort,
+            Builtin::VecSortDesc,
+            Builtin::VecSortBy,
+            Builtin::VecSortByDesc,
             Builtin::VecReverse,
             Builtin::VecFind,
             Builtin::VecContains,
@@ -215,16 +287,17 @@ impl Brace for CPlusPlus {
         ]);
         let uses_numeric = g
             .program
-            .uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm, Builtin::VecSum]);
+            .uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm, Builtin::VecSum, Builtin::VecAvg]);
         let uses_cstdlib = g
             .program
             .uses_any_builtin(&[Builtin::RandomRange, Builtin::RandomReal]);
         let struct_has_string = g.program.structs.iter().any(|s| {
             s.fields
                 .iter()
-                .any(|f| f.tpe == ExpressionType::String)
+                .any(|f| f.tpe == ExpressionType::String || f.tpe == ExpressionType::StringArray)
         });
         let uses_string = uses_vector
+            || uses_map
             || struct_has_string
             || g.program.uses_any_builtin(&[
                 Builtin::Substring,
@@ -242,14 +315,7 @@ impl Brace for CPlusPlus {
             ]);
         let uses_fixed = g.program.uses_builtin(Builtin::Fixed);
         let uses_join = g.program.uses_builtin(Builtin::VecJoin);
-        let modern_cpp = !g.program.structs.is_empty()
-            || uses_vector
-            || uses_ctime
-            || uses_algo
-            || uses_numeric
-            || uses_cstdlib
-            || uses_string
-            || uses_fixed;
+        let modern_cpp = is_modern_cpp(g.program);
 
         if !modern_cpp {
             g.add_line("using namespace std;");
@@ -263,6 +329,9 @@ impl Brace for CPlusPlus {
         g.add_line("#include <iostream>");
         if uses_vector {
             g.add_line("#include <vector>");
+        }
+        if uses_map {
+            g.add_line("#include <unordered_map>");
         }
         if uses_ctime {
             g.add_line("#include <ctime>");
@@ -389,8 +458,16 @@ impl Brace for CPlusPlus {
                     ExpressionType::Real => "double".to_string(),
                     ExpressionType::String => "string".to_string(),
                     ExpressionType::Boolean => "bool".to_string(),
+                    ExpressionType::IntegerArray => "vector<int>".to_string(),
+                    ExpressionType::RealArray => "vector<double>".to_string(),
+                    ExpressionType::StringArray => "vector<string>".to_string(),
+                    ExpressionType::BooleanArray => "vector<bool>".to_string(),
+                    ExpressionType::Map => "unordered_map<string, int>".to_string(),
                     ExpressionType::Struct => {
                         f.struct_name.clone().unwrap_or_else(|| "Struct".into())
+                    }
+                    ExpressionType::StructArray => {
+                        format!("vector<{}>", f.struct_name.as_deref().unwrap_or("Struct"))
                     }
                     other => gen_type(other),
                 };
@@ -410,15 +487,15 @@ impl Brace for CPlusPlus {
     }
 
     fn function_header(&self, g: &Gen<'_>, f: &Function) -> String {
-        use crate::ProgramExt;
-        let uses_vec = g
-            .program
-            .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS);
+        let uses_vec = uses_cpp_vector(g.program);
         let params = f
             .parameters
             .iter()
             .map(|p| {
-                let ty = if uses_vec && p.tpe.is_array() {
+                let ty = if p.tpe == ExpressionType::Map {
+                    let vty = infer_map_cpp_val_type(g.program, &p.name);
+                    format!("unordered_map<string, {vty}>&")
+                } else if uses_vec && p.tpe.is_array() {
                     match p.tpe {
                         ExpressionType::IntegerArray => "vector<int>&".to_string(),
                         ExpressionType::RealArray => "vector<double>&".to_string(),
@@ -525,11 +602,7 @@ impl Brace for CPlusPlus {
             self.parse_gen_expr(g, len2)?
         };
 
-        let uses_vec = {
-            use crate::ProgramExt;
-            g.program
-                .uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
-        };
+        let uses_vec = uses_cpp_vector(g.program);
         if uses_vec {
             let is_zero = d1.trim().is_empty() || d1.trim() == "0";
             match tpe {
@@ -624,6 +697,18 @@ impl Brace for CPlusPlus {
                     .unwrap_or_else(|| "Struct".to_string());
                 format!("{sname} {name}[{d1}]{{}};")
             }
+            ExpressionType::Map => {
+                let vty = infer_map_cpp_val_type(g.program, name);
+                match init_value.filter(|s| !s.trim().is_empty()) {
+                    Some(v) => {
+                        format!(
+                            "unordered_map<string, {vty}> {name} = {};",
+                            self.parse_gen_expr(g, v)?
+                        )
+                    }
+                    None => format!("unordered_map<string, {vty}> {name};"),
+                }
+            }
         })
     }
 }
@@ -632,6 +717,7 @@ fn gen_type_named(tpe: ExpressionType, struct_name: Option<&str>) -> String {
     match tpe {
         ExpressionType::Struct => struct_name.unwrap_or("Struct").to_string(),
         ExpressionType::StructArray => format!("{}*", struct_name.unwrap_or("Struct")),
+        ExpressionType::Map => "unordered_map<string, int>".to_string(),
         other => gen_type(other),
     }
 }
@@ -650,14 +736,134 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::BooleanArray | ExpressionType::BooleanMatrix => "bool",
         ExpressionType::Struct => "Struct",
         ExpressionType::StructArray => "Struct*",
+        ExpressionType::Map => "unordered_map<string, int>",
     }
     .to_string()
+}
+
+fn strip_quotes(s: String) -> String {
+    s.trim().trim_matches('"').to_string()
+}
+
+fn uses_cpp_vector(program: &flowrun_core::Program) -> bool {
+    use crate::ProgramExt;
+    program.uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
+        || program.uses_any_builtin(flowrun_core::builtins::STACK_BUILTINS)
+        || program.uses_any_builtin(flowrun_core::builtins::QUEUE_BUILTINS)
+        || program.uses_builtin(Builtin::MapKeys)
+        || program
+            .structs
+            .iter()
+            .any(|s| s.fields.iter().any(|f| f.tpe.is_array()))
+}
+
+fn uses_cpp_map(program: &flowrun_core::Program) -> bool {
+    use crate::ProgramExt;
+    fn has_map_decl(stmts: &[flowrun_core::Statement]) -> bool {
+        stmts.iter().any(|s| match s {
+            flowrun_core::Statement::Declare { tpe, .. } => *tpe == ExpressionType::Map,
+            flowrun_core::Statement::If { true_block, false_block, .. } => {
+                has_map_decl(&true_block.statements) || has_map_decl(&false_block.statements)
+            }
+            flowrun_core::Statement::While { body, .. }
+            | flowrun_core::Statement::DoWhile { body, .. }
+            | flowrun_core::Statement::ForLoop { body, .. } => has_map_decl(&body.statements),
+            flowrun_core::Statement::Block { statements, .. } => has_map_decl(statements),
+            _ => false,
+        })
+    }
+    program.uses_any_builtin(flowrun_core::builtins::MAP_BUILTINS)
+        || program
+            .structs
+            .iter()
+            .any(|s| s.fields.iter().any(|f| f.tpe == ExpressionType::Map))
+        || program.all_functions().iter().any(|f| {
+            f.parameters.iter().any(|p| p.tpe == ExpressionType::Map) || has_map_decl(&f.statements)
+        })
+}
+
+/// Infer the C++ value type (`int`, `double`, `string`, `bool`) for an
+/// `unordered_map<string, V>` by scanning `mapSet(var, k, val)` calls.
+fn infer_map_cpp_val_type(program: &flowrun_core::Program, var_name: &str) -> &'static str {
+    use flowrun_core::expression::{Atom, Expression, Unary};
+    fn scan_expr(expr: &Expression, target: &str, found: &mut Option<&'static str>) {
+        if found.is_some() {
+            return;
+        }
+        for atom in expr.collect_atoms() {
+            if let Atom::FunctionCall { name, arguments } = atom {
+                if name == "mapSet" && arguments.len() == 3 {
+                    let is_match = arguments[0]
+                        .collect_atoms()
+                        .first()
+                        .map(|a| matches!(a, Atom::Identifier(id) if id == target))
+                        .unwrap_or(false);
+                    if is_match {
+                        let first_u = &arguments[2]
+                            .bool_or_comparison
+                            .bool_and_comparison
+                            .num_comparison
+                            .term
+                            .factor
+                            .unary;
+                        if let Unary::Simple(val_atom) = first_u {
+                            match val_atom {
+                                Atom::StringLit(_) => *found = Some("string"),
+                                Atom::RealLit(_) => *found = Some("double"),
+                                Atom::TrueLit | Atom::FalseLit => *found = Some("bool"),
+                                Atom::IntegerLit(_) => *found = Some("int"),
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+                for a in arguments {
+                    scan_expr(a, target, found);
+                }
+            }
+        }
+    }
+    fn scan_stmts(stmts: &[flowrun_core::Statement], target: &str, found: &mut Option<&'static str>) {
+        for s in stmts {
+            if found.is_some() {
+                return;
+            }
+            match s {
+                flowrun_core::Statement::Call { value, .. }
+                | flowrun_core::Statement::Assign { value, .. }
+                | flowrun_core::Statement::Output { value, .. } => {
+                    if let Ok(e) = flowrun_core::parse_expression("", value) {
+                        scan_expr(&e, target, found);
+                    }
+                }
+                flowrun_core::Statement::If { true_block, false_block, .. } => {
+                    scan_stmts(&true_block.statements, target, found);
+                    scan_stmts(&false_block.statements, target, found);
+                }
+                flowrun_core::Statement::While { body, .. }
+                | flowrun_core::Statement::DoWhile { body, .. }
+                | flowrun_core::Statement::ForLoop { body, .. } => {
+                    scan_stmts(&body.statements, target, found);
+                }
+                flowrun_core::Statement::Block { statements, .. } => {
+                    scan_stmts(statements, target, found);
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut found = None;
+    for f in program.all_functions() {
+        scan_stmts(&f.statements, var_name, &mut found);
+    }
+    found.unwrap_or("int")
 }
 
 fn is_modern_cpp(program: &flowrun_core::Program) -> bool {
     use crate::ProgramExt;
     !program.structs.is_empty()
-        || program.uses_any_builtin(flowrun_core::builtins::VECTOR_BUILTINS)
+        || uses_cpp_vector(program)
+        || uses_cpp_map(program)
         || program.uses_any_builtin(&[
             Builtin::Clock,
             Builtin::ClocksPerSec,
@@ -748,7 +954,15 @@ fn is_bool_factor(g: &Gen<'_>, factor: &flowrun_core::expression::Factor) -> boo
         Atom::Identifier(name) => g.var_type(name) == Some(ExpressionType::Boolean),
         Atom::FunctionCall { name, .. } => matches!(
             flowrun_core::builtins::lookup(name),
-            Some(Builtin::Contains | Builtin::VecEmpty | Builtin::VecContains)
+            Some(
+                Builtin::Contains
+                    | Builtin::VecEmpty
+                    | Builtin::VecContains
+                    | Builtin::StackEmpty
+                    | Builtin::QueueEmpty
+                    | Builtin::MapHas
+                    | Builtin::MapDel
+            )
         ),
         _ => false,
     }

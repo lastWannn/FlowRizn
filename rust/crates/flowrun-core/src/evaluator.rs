@@ -699,6 +699,20 @@ fn eval_atom<C: EvalContext>(
                 .into()),
             }
         }
+        Atom::IndexExpr { target, index_expr } => {
+            let receiver = eval_atom(node_id, target, ctx)?;
+            let idx_val = eval_expression_with_context(node_id, index_expr, ctx)?;
+            let idx = idx_val.as_integer().ok_or_else(|| {
+                eval_error(
+                    node_id,
+                    format!(
+                        "Unsupported array index value: '{}'. Expected Integer",
+                        idx_val.value_and_type_string()
+                    ),
+                )
+            })?;
+            Ok(index_array(node_id, "expr", &receiver, idx)?)
+        }
     }
 }
 
@@ -1636,6 +1650,270 @@ pub fn call_builtin(
                 other => return Err(eval_error(node_id, format!("vecJoin: first argument must be an array/vector, got '{}'", other.value_and_type_string()))),
             };
             Ok(Value::String(joined))
+        }
+        Builtin::VecSortDesc => match &args[0] {
+            Value::IntegerArray(v) => {
+                let mut b = v.borrow_mut();
+                b.sort_by(|a, c| c.cmp(a));
+                Ok(Value::Integer(b.len() as i32))
+            }
+            Value::RealArray(v) => {
+                let mut b = v.borrow_mut();
+                b.sort_by(|a, c| c.total_cmp(a));
+                Ok(Value::Integer(b.len() as i32))
+            }
+            Value::StringArray(v) => {
+                let mut b = v.borrow_mut();
+                b.sort_by(|a, c| c.cmp(a));
+                Ok(Value::Integer(b.len() as i32))
+            }
+            Value::BooleanArray(v) => {
+                let mut b = v.borrow_mut();
+                b.sort_by(|a, c| c.cmp(a));
+                Ok(Value::Integer(b.len() as i32))
+            }
+            other => Err(eval_error(
+                node_id,
+                format!("vecSortDesc: unsupported type '{}'", other.value_and_type_string()),
+            )),
+        },
+        Builtin::VecSortBy | Builtin::VecSortByDesc => {
+            let desc = builtin == Builtin::VecSortByDesc;
+            let Value::String(field_name) = &args[1] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("{name}: field name must be String, got '{}'", args[1].value_and_type_string()),
+                ));
+            };
+            let Value::StructArray { type_name, items } = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("{name}: first argument must be Struct[], got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let mut b = items.borrow_mut();
+            if let Some(first) = b.first() {
+                if !first.borrow().fields.iter().any(|(k, _)| k == field_name) {
+                    return Err(eval_error(
+                        node_id,
+                        format!("{name}: Struct '{type_name}' has no field '{field_name}'"),
+                    ));
+                }
+            }
+            b.sort_by(|ra, rb| {
+                let fa = ra
+                    .borrow()
+                    .fields
+                    .iter()
+                    .find(|(k, _)| k == field_name)
+                    .map(|(_, v)| v.clone());
+                let fb = rb
+                    .borrow()
+                    .fields
+                    .iter()
+                    .find(|(k, _)| k == field_name)
+                    .map(|(_, v)| v.clone());
+                let ord = match (fa, fb) {
+                    (Some(Value::Integer(a)), Some(Value::Integer(c))) => a.cmp(&c),
+                    (Some(Value::Real(a)), Some(Value::Real(c))) => a.total_cmp(&c),
+                    (Some(Value::String(a)), Some(Value::String(c))) => a.cmp(&c),
+                    (Some(Value::Boolean(a)), Some(Value::Boolean(c))) => a.cmp(&c),
+                    _ => std::cmp::Ordering::Equal,
+                };
+                if desc { ord.reverse() } else { ord }
+            });
+            Ok(Value::Integer(b.len() as i32))
+        }
+        Builtin::VecFindBy => {
+            let Value::String(field_name) = &args[1] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("vecFindBy: field name must be String, got '{}'", args[1].value_and_type_string()),
+                ));
+            };
+            let needle = &args[2];
+            let Value::StructArray { type_name, items } = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("vecFindBy: first argument must be Struct[], got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let b = items.borrow();
+            if let Some(first) = b.first() {
+                if !first.borrow().fields.iter().any(|(k, _)| k == field_name) {
+                    return Err(eval_error(
+                        node_id,
+                        format!("vecFindBy: Struct '{type_name}' has no field '{field_name}'"),
+                    ));
+                }
+            }
+            let pos = b.iter().position(|sv| {
+                sv.borrow()
+                    .fields
+                    .iter()
+                    .find(|(k, _)| k == field_name)
+                    .map(|(_, v)| match (v, needle) {
+                        (Value::Real(a), Value::Integer(c)) => (a - (*c as f64)).abs() < 1e-12,
+                        (Value::Integer(a), Value::Real(c)) => ((*a as f64) - c).abs() < 1e-12,
+                        (Value::Real(a), Value::Real(c)) => (a - c).abs() < 1e-12,
+                        _ => v == needle,
+                    })
+                    .unwrap_or(false)
+            });
+            Ok(Value::Integer(pos.map(|i| i as i32).unwrap_or(-1)))
+        }
+        Builtin::VecAvg => match &args[0] {
+            Value::IntegerArray(v) => {
+                let b = v.borrow();
+                if b.is_empty() {
+                    return Err(eval_error(node_id, "vecAvg: vector is empty"));
+                }
+                let sum: f64 = b.iter().map(|&x| x as f64).sum();
+                Ok(Value::Real(sum / (b.len() as f64)))
+            }
+            Value::RealArray(v) => {
+                let b = v.borrow();
+                if b.is_empty() {
+                    return Err(eval_error(node_id, "vecAvg: vector is empty"));
+                }
+                let sum: f64 = b.iter().copied().sum();
+                Ok(Value::Real(sum / (b.len() as f64)))
+            }
+            other => Err(eval_error(
+                node_id,
+                format!("vecAvg: expected numeric vector, got '{}'", other.value_and_type_string()),
+            )),
+        },
+        // --- <stack> (LIFO) & <queue> (FIFO) ---
+        Builtin::StackPush | Builtin::QueuePush => {
+            call_builtin(node_id, "pushBack", args, rng)
+        }
+        Builtin::StackPop => {
+            call_builtin(node_id, "popBack", args, rng)
+                .map_err(|_| eval_error(node_id, "stackPop: stack is empty or invalid"))
+        }
+        Builtin::StackTop => {
+            call_builtin(node_id, "vecBack", args, rng)
+                .map_err(|_| eval_error(node_id, "stackTop: stack is empty or invalid"))
+        }
+        Builtin::StackSize | Builtin::QueueSize => call_builtin(node_id, "vecSize", args, rng),
+        Builtin::StackEmpty | Builtin::QueueEmpty => call_builtin(node_id, "vecEmpty", args, rng),
+        Builtin::QueuePop => {
+            let zero = Value::Integer(0);
+            call_builtin(node_id, "vecErase", &[args[0].clone(), zero], rng)
+                .map_err(|_| eval_error(node_id, "queuePop: queue is empty or invalid"))
+        }
+        Builtin::QueueFront => {
+            call_builtin(node_id, "vecFront", args, rng)
+                .map_err(|_| eval_error(node_id, "queueFront: queue is empty or invalid"))
+        }
+        Builtin::QueueBack => {
+            call_builtin(node_id, "vecBack", args, rng)
+                .map_err(|_| eval_error(node_id, "queueBack: queue is empty or invalid"))
+        }
+        // --- <map> (Dictionary: key -> Value) ---
+        Builtin::MapSet => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapSet: first argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let key = args[1].value_string();
+            let val = args[2].deep_clone_struct();
+            let mut b = entries.borrow_mut();
+            if let Some((_, slot)) = b.iter_mut().find(|(k, _)| k == &key) {
+                *slot = val;
+            } else {
+                b.push((key, val));
+            }
+            Ok(Value::Integer(b.len() as i32))
+        }
+        Builtin::MapGet => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapGet: first argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let key = args[1].value_string();
+            entries
+                .borrow()
+                .iter()
+                .find(|(k, _)| k == &key)
+                .map(|(_, v)| v.clone())
+                .ok_or_else(|| eval_error(node_id, format!("mapGet: key '{key}' not found in Map")))
+        }
+        Builtin::MapGetOr => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapGetOr: first argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let key = args[1].value_string();
+            let val = entries
+                .borrow()
+                .iter()
+                .find(|(k, _)| k == &key)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_else(|| args[2].clone());
+            Ok(val)
+        }
+        Builtin::MapHas => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapHas: first argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let key = args[1].value_string();
+            Ok(Value::Boolean(entries.borrow().iter().any(|(k, _)| k == &key)))
+        }
+        Builtin::MapDel => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapDel: first argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let key = args[1].value_string();
+            let mut b = entries.borrow_mut();
+            if let Some(pos) = b.iter().position(|(k, _)| k == &key) {
+                b.remove(pos);
+                Ok(Value::Boolean(true))
+            } else {
+                Ok(Value::Boolean(false))
+            }
+        }
+        Builtin::MapClear => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapClear: argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            entries.borrow_mut().clear();
+            Ok(Value::Integer(0))
+        }
+        Builtin::MapSize => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapSize: argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            Ok(Value::Integer(entries.borrow().len() as i32))
+        }
+        Builtin::MapKeys => {
+            let Value::Map(entries) = &args[0] else {
+                return Err(eval_error(
+                    node_id,
+                    format!("mapKeys: argument must be Map, got '{}'", args[0].value_and_type_string()),
+                ));
+            };
+            let keys: Vec<String> = entries.borrow().iter().map(|(k, _)| k.clone()).collect();
+            Ok(Value::string_array(keys))
         }
     }
 }

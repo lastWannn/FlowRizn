@@ -329,6 +329,11 @@ pub enum Atom {
         target: Box<Atom>,
         field: String,
     },
+    /// Chained indexing on any expression (`m.nilaiTugas[0]`, `mapKeys(m)[0]`).
+    IndexExpr {
+        target: Box<Atom>,
+        index_expr: Box<Expression>,
+    },
 }
 
 /// Parse expression text, the equivalent of `parseExpr(nodeId, str)`.
@@ -531,13 +536,27 @@ impl Parser {
 
     fn atom(&mut self) -> Result<Atom, FlowRunError> {
         let mut base = self.primary_atom()?;
-        while self.lookahead().tpe == TokenType::Dot {
-            self.eat(TokenType::Dot)?;
-            let field = self.eat(TokenType::Identifier)?;
-            base = Atom::FieldAccess {
-                target: Box::new(base),
-                field: field.text,
-            };
+        loop {
+            match self.lookahead().tpe {
+                TokenType::Dot => {
+                    self.eat(TokenType::Dot)?;
+                    let field = self.eat(TokenType::Identifier)?;
+                    base = Atom::FieldAccess {
+                        target: Box::new(base),
+                        field: field.text,
+                    };
+                }
+                TokenType::LeftBracket => {
+                    self.eat(TokenType::LeftBracket)?;
+                    let index_expr = self.expression()?;
+                    self.eat(TokenType::RightBracket)?;
+                    base = Atom::IndexExpr {
+                        target: Box::new(base),
+                        index_expr: Box::new(index_expr),
+                    };
+                }
+                _ => break,
+            }
         }
         Ok(base)
     }

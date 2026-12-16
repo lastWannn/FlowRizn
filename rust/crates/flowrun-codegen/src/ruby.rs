@@ -111,6 +111,26 @@ impl CodeGen for Ruby {
             Builtin::VecMin => format!("{}.min", arg(args, 0)),
             Builtin::VecMax => format!("{}.max", arg(args, 0)),
             Builtin::VecJoin => format!("{}.join({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortDesc => format!("{}.sort! {{ |a, b| b <=> a }}", arg(args, 0)),
+            Builtin::VecSortBy => format!("{}.sort_by! {{ |x| x[{}] }}", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("{}.sort_by! {{ |x| x[{}] }}.reverse!", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("({}.index {{ |x| x[{}] == {} }} || -1)", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("({v}.sum.to_f / {v}.length)", v=arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.push({})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("{}.pop", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{}.last", arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.length", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.empty?", arg(args, 0)),
+            Builtin::QueuePop => format!("{}.shift", arg(args, 0)),
+            Builtin::QueueFront => format!("{}.first", arg(args, 0)),
+            Builtin::MapSet => format!("{}[({}).to_s] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}[({}).to_s]", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("{}.fetch(({}).to_s, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapHas => format!("{}.key?(({}).to_s)", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("!{}.delete(({}).to_s).nil?", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("{}.clear", arg(args, 0)),
+            Builtin::MapSize => format!("{}.size", arg(args, 0)),
+            Builtin::MapKeys => format!("{}.keys", arg(args, 0)),
         }
     }
 }
@@ -271,6 +291,7 @@ impl Brace for Ruby {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "Struct".into());
                 format!("Array.new({d1}) {{ {sname}.new }}")
             }
+            ExpressionType::Map => "{}".to_string(),
         })
     }
 

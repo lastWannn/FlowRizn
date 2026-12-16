@@ -98,6 +98,34 @@ pub enum Builtin {
     VecMin,
     VecMax,
     VecJoin,
+    // <vector> lanjutan
+    VecSortDesc,
+    VecSortBy,
+    VecSortByDesc,
+    VecFindBy,
+    VecAvg,
+    // <stack> — LIFO
+    StackPush,
+    StackPop,
+    StackTop,
+    StackSize,
+    StackEmpty,
+    // <queue> — FIFO
+    QueuePush,
+    QueuePop,
+    QueueFront,
+    QueueBack,
+    QueueSize,
+    QueueEmpty,
+    // <map> — Dictionary (kunci -> nilai)
+    MapSet,
+    MapGet,
+    MapGetOr,
+    MapHas,
+    MapDel,
+    MapClear,
+    MapSize,
+    MapKeys,
 }
 
 /// Metadata for the editor's function library reference panel.
@@ -201,6 +229,33 @@ pub const ALL: &[(&str, Builtin)] = &[
     ("vecMin", Builtin::VecMin),
     ("vecMax", Builtin::VecMax),
     ("vecJoin", Builtin::VecJoin),
+    ("vecSortDesc", Builtin::VecSortDesc),
+    ("vecSortBy", Builtin::VecSortBy),
+    ("vecSortByDesc", Builtin::VecSortByDesc),
+    ("vecFindBy", Builtin::VecFindBy),
+    ("vecAvg", Builtin::VecAvg),
+    // <stack>
+    ("stackPush", Builtin::StackPush),
+    ("stackPop", Builtin::StackPop),
+    ("stackTop", Builtin::StackTop),
+    ("stackSize", Builtin::StackSize),
+    ("stackEmpty", Builtin::StackEmpty),
+    // <queue>
+    ("queuePush", Builtin::QueuePush),
+    ("queuePop", Builtin::QueuePop),
+    ("queueFront", Builtin::QueueFront),
+    ("queueBack", Builtin::QueueBack),
+    ("queueSize", Builtin::QueueSize),
+    ("queueEmpty", Builtin::QueueEmpty),
+    // <map>
+    ("mapSet", Builtin::MapSet),
+    ("mapGet", Builtin::MapGet),
+    ("mapGetOr", Builtin::MapGetOr),
+    ("mapHas", Builtin::MapHas),
+    ("mapDel", Builtin::MapDel),
+    ("mapClear", Builtin::MapClear),
+    ("mapSize", Builtin::MapSize),
+    ("mapKeys", Builtin::MapKeys),
 ];
 
 /// Full catalog exposed to the browser editor's Pustaka Fungsi panel.
@@ -993,6 +1048,249 @@ pub const CATALOG: &[BuiltinInfo] = &[
         summary: "Menggabungkan semua elemen vector menjadi teks dengan pemisah sep.",
         example: "vecJoin(v, \", \")",
     },
+    BuiltinInfo {
+        builtin: Builtin::VecSortDesc,
+        name: "vecSortDesc",
+        header: "<vector>",
+        category: "Vector Dinamis",
+        signature: "vecSortDesc(v)",
+        returns: "Integer",
+        summary: "Mengurutkan vector secara menurun di tempat (sort(..., greater<>())).",
+        example: "vecSortDesc(v)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::VecSortBy,
+        name: "vecSortBy",
+        header: "<vector>",
+        category: "Vector Dinamis",
+        signature: "vecSortBy(v, \"field\")",
+        returns: "Integer",
+        summary: "Mengurutkan vector Struct[] secara menaik berdasarkan nama field tertentu.",
+        example: "vecSortBy(daftar, \"nama\")",
+    },
+    BuiltinInfo {
+        builtin: Builtin::VecSortByDesc,
+        name: "vecSortByDesc",
+        header: "<vector>",
+        category: "Vector Dinamis",
+        signature: "vecSortByDesc(v, \"field\")",
+        returns: "Integer",
+        summary: "Mengurutkan vector Struct[] secara menurun berdasarkan nama field tertentu.",
+        example: "vecSortByDesc(daftar, \"nilai\")",
+    },
+    BuiltinInfo {
+        builtin: Builtin::VecFindBy,
+        name: "vecFindBy",
+        header: "<vector>",
+        category: "Vector Dinamis",
+        signature: "vecFindBy(v, \"field\", nilai)",
+        returns: "Integer",
+        summary: "Mencari indeks pertama Struct dalam Struct[] yang field-nya cocok, atau -1.",
+        example: "vecFindBy(daftar, \"nim\", \"230102\")",
+    },
+    BuiltinInfo {
+        builtin: Builtin::VecAvg,
+        name: "vecAvg",
+        header: "<vector>",
+        category: "Vector Dinamis",
+        signature: "vecAvg(v)",
+        returns: "Real",
+        summary: "Menghitung nilai rata-rata (Real) seluruh elemen angka di dalam vector.",
+        example: "rata = vecAvg(v)",
+    },
+    // --- <stack> ---
+    BuiltinInfo {
+        builtin: Builtin::StackPush,
+        name: "stackPush",
+        header: "<stack>",
+        category: "Stack & Queue",
+        signature: "stackPush(s, x)",
+        returns: "Integer",
+        summary: "Menambahkan elemen x ke puncak tumpukan (LIFO) dan mengembalikan ukuran baru.",
+        example: "stackPush(s, 10)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::StackPop,
+        name: "stackPop",
+        header: "<stack>",
+        category: "Stack & Queue",
+        signature: "stackPop(s)",
+        returns: "Elemen",
+        summary: "Mengambil dan menghapus elemen teratas dari stack (LIFO).",
+        example: "atas = stackPop(s)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::StackTop,
+        name: "stackTop",
+        header: "<stack>",
+        category: "Stack & Queue",
+        signature: "stackTop(s)",
+        returns: "Elemen",
+        summary: "Melihat elemen teratas stack tanpa menghapusnya.",
+        example: "puncak = stackTop(s)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::StackSize,
+        name: "stackSize",
+        header: "<stack>",
+        category: "Stack & Queue",
+        signature: "stackSize(s)",
+        returns: "Integer",
+        summary: "Mengembalikan jumlah elemen di dalam stack.",
+        example: "n = stackSize(s)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::StackEmpty,
+        name: "stackEmpty",
+        header: "<stack>",
+        category: "Stack & Queue",
+        signature: "stackEmpty(s)",
+        returns: "Boolean",
+        summary: "Mengembalikan true jika stack kosong.",
+        example: "stackEmpty(s)",
+    },
+    // --- <queue> ---
+    BuiltinInfo {
+        builtin: Builtin::QueuePush,
+        name: "queuePush",
+        header: "<queue>",
+        category: "Stack & Queue",
+        signature: "queuePush(q, x)",
+        returns: "Integer",
+        summary: "Memasukkan elemen x ke belakang antrean (FIFO) dan mengembalikan ukuran baru.",
+        example: "queuePush(q, \"Andi\")",
+    },
+    BuiltinInfo {
+        builtin: Builtin::QueuePop,
+        name: "queuePop",
+        header: "<queue>",
+        category: "Stack & Queue",
+        signature: "queuePop(q)",
+        returns: "Elemen",
+        summary: "Mengambil dan menghapus elemen terdepan antrean (FIFO).",
+        example: "depan = queuePop(q)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::QueueFront,
+        name: "queueFront",
+        header: "<queue>",
+        category: "Stack & Queue",
+        signature: "queueFront(q)",
+        returns: "Elemen",
+        summary: "Melihat elemen terdepan antrean tanpa menghapusnya.",
+        example: "depan = queueFront(q)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::QueueBack,
+        name: "queueBack",
+        header: "<queue>",
+        category: "Stack & Queue",
+        signature: "queueBack(q)",
+        returns: "Elemen",
+        summary: "Melihat elemen paling belakang di dalam antrean.",
+        example: "belakang = queueBack(q)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::QueueSize,
+        name: "queueSize",
+        header: "<queue>",
+        category: "Stack & Queue",
+        signature: "queueSize(q)",
+        returns: "Integer",
+        summary: "Mengembalikan jumlah elemen dalam antrean.",
+        example: "n = queueSize(q)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::QueueEmpty,
+        name: "queueEmpty",
+        header: "<queue>",
+        category: "Stack & Queue",
+        signature: "queueEmpty(q)",
+        returns: "Boolean",
+        summary: "Mengembalikan true jika antrean kosong.",
+        example: "queueEmpty(q)",
+    },
+    // --- <map> ---
+    BuiltinInfo {
+        builtin: Builtin::MapSet,
+        name: "mapSet",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapSet(m, kunci, nilai)",
+        returns: "Integer",
+        summary: "Menyimpan atau memperbarui pasangan kunci -> nilai pada Map, mengembalikan ukuran Map.",
+        example: "mapSet(skor, \"Budi\", 95)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::MapGet,
+        name: "mapGet",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapGet(m, kunci)",
+        returns: "Nilai",
+        summary: "Mengambil nilai yang tersimpan untuk kunci tertentu di Map.",
+        example: "n = mapGet(skor, \"Budi\")",
+    },
+    BuiltinInfo {
+        builtin: Builtin::MapGetOr,
+        name: "mapGetOr",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapGetOr(m, kunci, default)",
+        returns: "Nilai",
+        summary: "Mengambil nilai untuk kunci di Map, atau nilai default jika kunci belum ada.",
+        example: "mapGetOr(freq, kata, 0)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::MapHas,
+        name: "mapHas",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapHas(m, kunci)",
+        returns: "Boolean",
+        summary: "Mengembalikan true jika kunci ada di dalam Map.",
+        example: "mapHas(skor, \"Budi\")",
+    },
+    BuiltinInfo {
+        builtin: Builtin::MapDel,
+        name: "mapDel",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapDel(m, kunci)",
+        returns: "Boolean",
+        summary: "Menghapus entri berdasarkan kunci dari Map, mengembalikan true jika ditemukan.",
+        example: "mapDel(skor, \"Budi\")",
+    },
+    BuiltinInfo {
+        builtin: Builtin::MapClear,
+        name: "mapClear",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapClear(m)",
+        returns: "Integer",
+        summary: "Mengosongkan seluruh entri di dalam Map, mengembalikan 0.",
+        example: "mapClear(skor)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::MapSize,
+        name: "mapSize",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapSize(m)",
+        returns: "Integer",
+        summary: "Mengembalikan jumlah pasangan kunci-nilai di dalam Map.",
+        example: "n = mapSize(skor)",
+    },
+    BuiltinInfo {
+        builtin: Builtin::MapKeys,
+        name: "mapKeys",
+        header: "<map>",
+        category: "Map (Dictionary)",
+        signature: "mapKeys(m)",
+        returns: "String[]",
+        summary: "Mengembalikan array String[] berisi seluruh kunci di dalam Map sesuai urutan masuk.",
+        example: "vecJoin(mapKeys(skor), \", \")",
+    },
 ];
 
 /// Resolve a name to a builtin, like `PredefinedFunction.withName`.
@@ -1032,12 +1330,22 @@ pub fn arity(builtin: Builtin) -> Option<usize> {
         | Builtin::VecAt
         | Builtin::VecFind
         | Builtin::VecContains
-        | Builtin::VecJoin => 2,
+        | Builtin::VecJoin
+        | Builtin::VecSortBy
+        | Builtin::VecSortByDesc
+        | Builtin::StackPush
+        | Builtin::QueuePush
+        | Builtin::MapGet
+        | Builtin::MapHas
+        | Builtin::MapDel => 2,
         Builtin::Clamp
         | Builtin::Substring
         | Builtin::Replace
         | Builtin::VecInsert
-        | Builtin::VecSwap => 3,
+        | Builtin::VecSwap
+        | Builtin::VecFindBy
+        | Builtin::MapSet
+        | Builtin::MapGetOr => 3,
         Builtin::ReadInput | Builtin::ClearOutput => return None,
         _ => 1,
     })
@@ -1065,6 +1373,42 @@ pub const VECTOR_BUILTINS: &[Builtin] = &[
     Builtin::VecMin,
     Builtin::VecMax,
     Builtin::VecJoin,
+    Builtin::VecSortDesc,
+    Builtin::VecSortBy,
+    Builtin::VecSortByDesc,
+    Builtin::VecFindBy,
+    Builtin::VecAvg,
+];
+
+/// All `<stack>` builtins.
+pub const STACK_BUILTINS: &[Builtin] = &[
+    Builtin::StackPush,
+    Builtin::StackPop,
+    Builtin::StackTop,
+    Builtin::StackSize,
+    Builtin::StackEmpty,
+];
+
+/// All `<queue>` builtins.
+pub const QUEUE_BUILTINS: &[Builtin] = &[
+    Builtin::QueuePush,
+    Builtin::QueuePop,
+    Builtin::QueueFront,
+    Builtin::QueueBack,
+    Builtin::QueueSize,
+    Builtin::QueueEmpty,
+];
+
+/// All `<map>` dictionary builtins.
+pub const MAP_BUILTINS: &[Builtin] = &[
+    Builtin::MapSet,
+    Builtin::MapGet,
+    Builtin::MapGetOr,
+    Builtin::MapHas,
+    Builtin::MapDel,
+    Builtin::MapClear,
+    Builtin::MapSize,
+    Builtin::MapKeys,
 ];
 
 /// Is this a function that produces program output rather than a value?

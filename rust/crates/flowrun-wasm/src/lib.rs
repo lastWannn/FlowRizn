@@ -253,6 +253,21 @@ fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
         }
     }
     let (mut tpe, mut sname) = found?;
+    if let Some((before_idx, _)) = flowrun_core::interpreter::split_trailing_field_index(name) {
+        if let Some((receiver, fields)) = flowrun_core::interpreter::split_field_target(before_idx) {
+            if receiver.contains('[') {
+                tpe = tpe.element();
+            }
+            for field in fields {
+                let cur_struct = sname.as_deref()?;
+                let def = program.struct_def(cur_struct)?;
+                let fdef = def.fields.iter().find(|f| f.name == field)?;
+                tpe = fdef.tpe;
+                sname = fdef.struct_name.clone();
+            }
+            return Some(tpe.element());
+        }
+    }
     if let Some((receiver, fields)) = flowrun_core::interpreter::split_field_target(name) {
         if receiver.contains('[') {
             tpe = tpe.element();

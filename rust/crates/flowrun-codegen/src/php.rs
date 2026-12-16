@@ -114,6 +114,26 @@ impl CodeGen for Php {
             Builtin::VecMin => format!("min({})", arg(args, 0)),
             Builtin::VecMax => format!("max({})", arg(args, 0)),
             Builtin::VecJoin => format!("implode({}, {})", arg(args, 1), arg(args, 0)),
+            Builtin::VecSortDesc => format!("rsort({})", arg(args, 0)),
+            Builtin::VecSortBy => format!("vec_sort_by({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("vec_sort_by_desc({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("vec_find_by({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("(array_sum({v}) / count({v}))", v=arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("array_push({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("array_pop({})", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}[count({v}) - 1]", v=arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("count({})", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("(count({}) === 0)", arg(args, 0)),
+            Builtin::QueuePop => format!("array_shift({})", arg(args, 0)),
+            Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
+            Builtin::MapSet => format!("{}[(string)({})] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}[(string)({})]", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("({m}[(string)({k})] ?? ({d}))", m=arg(args, 0), k=arg(args, 1), d=arg(args, 2)),
+            Builtin::MapHas => format!("array_key_exists((string)({}), {})", arg(args, 1), arg(args, 0)),
+            Builtin::MapDel => format!("map_del({}, (string)({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("({} = [])", arg(args, 0)),
+            Builtin::MapSize => format!("count({})", arg(args, 0)),
+            Builtin::MapKeys => format!("array_keys({})", arg(args, 0)),
         }
     }
 }
@@ -242,6 +262,7 @@ impl Brace for Php {
                 };
                 Ok(format!("array_map(fn() => new {sname}(), range(1, {d1}))"))
             }
+            ExpressionType::Map => Ok("[]".to_string()),
         }
     }
 

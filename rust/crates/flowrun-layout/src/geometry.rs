@@ -175,6 +175,7 @@ pub fn label(function: &Function, stmt: &Statement) -> String {
                     format!("{name}: {sname}[{length_value1}]")
                 }
             }
+            _ if *tpe == flowrun_core::ExpressionType::Map => format!("{name}: Map"),
             _ => name.clone(),
         },
         Statement::Assign { name, value, .. } => format!("{name} = {value}"),

@@ -2281,6 +2281,16 @@
             color: #3730a3;
             border: 1px solid #c7d2fe;
         }
+        .flowrun-stdlib-hdr.is-stack {
+            background: #fce7f3;
+            color: #9d174d;
+            border: 1px solid #fbcfe8;
+        }
+        .flowrun-stdlib-hdr.is-map {
+            background: #ccfbf1;
+            color: #115e59;
+            border: 1px solid #99f6e4;
+        }
         .flowrun-stdlib-ret {
             font-size: 10px;
             font-weight: 600;
@@ -2756,7 +2766,7 @@
                 <input class="flowrun-program-name flowrun--disabled" type="text">
                 <span>&nbsp;</span>
                 <button class="flowrun-btn-structs" title="Kelola Tipe Data Struct"><span class="material-icons">data_object</span></button>
-                <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
+                <button class="flowrun-btn-stdlib" title="Pustaka Fungsi (&lt;vector&gt;, &lt;stack&gt;, &lt;queue&gt;, &lt;map&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;string&gt;)"><span class="material-icons">functions</span></button>
                 <button class="flowrun-btn-layout" title="Tata letak panel"><span class="material-icons">view_quilt</span></button>
                 <button class="flowrun-btn-config" title="Pengaturan"><span class="material-icons">settings</span></button>
                 <button class="flowrun-btn-zoom-reset" title="Reset zoom"><span class="material-icons">zoom_out_map</span></button>
@@ -2924,7 +2934,7 @@
             languages,
             check_expr,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261216r';
+        } from './wasm/flowrun_wasm.js?v=20261216s';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -2933,9 +2943,13 @@
             'Integer', 'Real', 'String', 'Boolean',
             'IntegerArray', 'RealArray', 'StringArray', 'BooleanArray',
             'IntegerMatrix', 'RealMatrix', 'StringMatrix', 'BooleanMatrix',
-            'Struct', 'StructArray',
+            'Struct', 'StructArray', 'Map',
         ];
-        const STRUCT_FIELD_TYPES = ['Integer', 'Real', 'String', 'Boolean', 'Struct'];
+        const STRUCT_FIELD_TYPES = [
+            'Integer', 'Real', 'String', 'Boolean',
+            'IntegerArray', 'RealArray', 'StringArray', 'BooleanArray',
+            'Struct',
+        ];
         const ALL_TYPES = ['Void', ...VAR_TYPES];
         const RESERVED = new Set(['true', 'false']);
         const DELETEABLE_TYPES = new Set([
@@ -2958,6 +2972,7 @@
             BooleanMatrix: 'Boolean[][]',
             Struct: 'Struct',
             StructArray: 'Struct[]',
+            Map: 'Map',
         };
         function prettyTypeWithStruct(tpe, structName) {
             if (tpe === 'Struct') return structName || 'Struct';
@@ -3647,6 +3662,7 @@
                 RealMatrix: 'Real[][]',
                 StringMatrix: 'Str[][]',
                 BooleanMatrix: 'Bool[][]',
+                Map: 'Map',
             };
             return map[tpe] || tpe || 'Void';
         }
@@ -3870,7 +3886,7 @@
                         <pre class="flowrun-struct-preview"></pre>
                     </div>
                     <div class="flowrun-struct-hint">
-                        Tips: Setelah disimpan, deklarasikan variabel bertipe <b>Struct</b> (contoh <code>m</code>) atau <b>Struct[]</b> (contoh <code>daftar</code> panjang <code>3</code>), lalu isi/baca dengan <code>m.nama = "Budi"</code> atau <code>daftar[i].nilai</code>.
+                        Tips: Setelah disimpan, buat variabel <b>Struct</b> atau <b>Struct[]</b> lalu isi 1 baris lewat konstruktor <code>Mahasiswa("230101", "Budi", 90)</code> atau per field <code>m.nama = "Budi"</code>. Field array (<code>Integer[]</code>, dll.) bisa diisi dengan <code>pushBack(m.tugas, 85)</code>.
                     </div>
                 </div>
                 <div class="flowrun-struct-dlg-foot">
@@ -3898,7 +3914,7 @@
             function updatePreview() {
                 const nm = draft.name.trim() || 'NamaStruct';
                 const body = draft.fields.map(f => {
-                    const ft = f.tpe === 'Struct' ? (f.structName || 'Struct') : f.tpe;
+                    const ft = f.tpe === 'Struct' ? (f.structName || 'Struct') : (TYPE_PRETTY[f.tpe] || f.tpe);
                     return `  ${f.name.trim() || 'field'}: ${ft};`;
                 }).join('\n');
                 previewEl.textContent = `struct ${nm} {\n${body || '  // tambahkan minimal 1 field'}\n};`;
@@ -3926,7 +3942,7 @@
                         if (t === 'Struct' && !others.length) continue;
                         const o = document.createElement('option');
                         o.value = t;
-                        o.textContent = t === 'Struct' ? 'Struct (bersarang)' : t;
+                        o.textContent = t === 'Struct' ? 'Struct (bersarang)' : (TYPE_PRETTY[t] || t);
                         ftSel.append(o);
                     }
                     ftSel.value = f.tpe;
@@ -4792,6 +4808,8 @@
                         el.stmtOutput.append(stmtWrap(nameInp, tpeSel, structSel, ' panjang ', len1));
                     } else if (s.tpe === 'Struct') {
                         el.stmtOutput.append(stmtWrap(nameInp, tpeSel, structSel, ' = ', initInp));
+                    } else if (s.tpe === 'Map') {
+                        el.stmtOutput.append(stmtWrap(nameInp, tpeSel));
                     } else if (s.tpe.endsWith('Array')) {
                         el.stmtOutput.append(stmtWrap(nameInp, tpeSel, ' panjang ', len1));
                     } else if (s.tpe.endsWith('Matrix')) {
@@ -8066,7 +8084,7 @@
                 <div class="flowrun-stdlib-head">
                     <div>
                         <h3><span class="material-icons">functions</span> Pustaka Fungsi Bawaan (${items.length})</h3>
-                        <p class="flowrun-stdlib-sub">Mendukung pustaka ala C++ (&lt;vector&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;numeric&gt;, &lt;string&gt;, &lt;iomanip&gt;) langsung di simulator &amp; codegen.</p>
+                        <p class="flowrun-stdlib-sub">Mendukung pustaka ala C++ (&lt;vector&gt;, &lt;stack&gt;, &lt;queue&gt;, &lt;map&gt;, &lt;ctime&gt;, &lt;cmath&gt;, &lt;algorithm&gt;, &lt;numeric&gt;, &lt;string&gt;, &lt;iomanip&gt;) langsung di simulator &amp; codegen.</p>
                     </div>
                     <button class="flowrun-modal-close" title="Tutup"><span class="material-icons">close</span></button>
                 </div>
@@ -8087,6 +8105,8 @@
 
             function hdrClass(h) {
                 if (h === '<vector>') return 'is-vector';
+                if (h === '<stack>' || h === '<queue>') return 'is-stack';
+                if (h === '<map>') return 'is-map';
                 if (h === '<ctime>') return 'is-ctime';
                 if (h === '<algorithm>' || h === '<numeric>') return 'is-algo';
                 if (h === '<cmath>') return 'is-math';
@@ -8183,7 +8203,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216r');
+                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216s');
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

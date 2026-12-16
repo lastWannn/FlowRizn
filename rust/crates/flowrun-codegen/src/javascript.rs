@@ -129,6 +129,26 @@ impl CodeGen for Javascript {
             Builtin::VecMin => format!("Math.min(...{})", a(0)),
             Builtin::VecMax => format!("Math.max(...{})", a(0)),
             Builtin::VecJoin => format!("{}.join({})", a(0), a(1)),
+            Builtin::VecSortDesc => format!("{}.sort((a, b) => b - a)", a(0)),
+            Builtin::VecSortBy => format!("{}.sort((a, b) => a[{f}] > b[{f}] ? 1 : -1)", a(0), f=a(1)),
+            Builtin::VecSortByDesc => format!("{}.sort((a, b) => b[{f}] > a[{f}] ? 1 : -1)", a(0), f=a(1)),
+            Builtin::VecFindBy => format!("{}.findIndex(_x => _x[{}] === {})", a(0), a(1), a(2)),
+            Builtin::VecAvg => format!("({v}.reduce((a, b) => a + b, 0) / {v}.length)", v=a(0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.push({})", a(0), a(1)),
+            Builtin::StackPop => format!("{}.pop()", a(0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}[{v}.length - 1]", v=a(0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.length", a(0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("({}.length === 0)", a(0)),
+            Builtin::QueuePop => format!("{}.shift()", a(0)),
+            Builtin::QueueFront => format!("{}[0]", a(0)),
+            Builtin::MapSet => format!("{}.set(String({}), {})", a(0), a(1), a(2)),
+            Builtin::MapGet => format!("{}.get(String({}))", a(0), a(1)),
+            Builtin::MapGetOr => format!("({m}.has(String({k})) ? {m}.get(String({k})) : {d})", m=a(0), k=a(1), d=a(2)),
+            Builtin::MapHas => format!("{}.has(String({}))", a(0), a(1)),
+            Builtin::MapDel => format!("{}.delete(String({}))", a(0), a(1)),
+            Builtin::MapClear => format!("{}.clear()", a(0)),
+            Builtin::MapSize => format!("{}.size", a(0)),
+            Builtin::MapKeys => format!("Array.from({}.keys())", a(0)),
         }
     }
 }
@@ -377,5 +397,9 @@ fn decl_init(
             let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
             format!("Array.from({{ length: {dim1} }}, () => new {sname}())")
         }
+        ExpressionType::Map => match init_value.filter(|s| !s.trim().is_empty()) {
+            Some(v) => gen.parse_gen_expr(g, v)?,
+            None => "new Map()".to_string(),
+        },
     })
 }

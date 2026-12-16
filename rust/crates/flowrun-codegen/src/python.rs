@@ -172,6 +172,26 @@ impl CodeGen for Python {
             Builtin::VecMin => format!("min({})", a(0)),
             Builtin::VecMax => format!("max({})", a(0)),
             Builtin::VecJoin => format!("{}.join(map(str, {}))", a(1), a(0)),
+            Builtin::VecSortDesc => format!("{}.sort(reverse=True)", a(0)),
+            Builtin::VecSortBy => format!("{}.sort(key=lambda _x: getattr(_x, {}))", a(0), a(1)),
+            Builtin::VecSortByDesc => format!("{}.sort(key=lambda _x: getattr(_x, {}), reverse=True)", a(0), a(1)),
+            Builtin::VecFindBy => format!("next((i for i, _x in enumerate({}) if getattr(_x, {}) == {}), -1)", a(0), a(1), a(2)),
+            Builtin::VecAvg => format!("(sum({v}) / len({v}))", v=a(0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.append({})", a(0), a(1)),
+            Builtin::StackPop => format!("{}.pop()", a(0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{}[-1]", a(0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("len({})", a(0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("(len({}) == 0)", a(0)),
+            Builtin::QueuePop => format!("{}.pop(0)", a(0)),
+            Builtin::QueueFront => format!("{}[0]", a(0)),
+            Builtin::MapSet => format!("{}.__setitem__(str({}), {})", a(0), a(1), a(2)),
+            Builtin::MapGet => format!("{}[str({})]", a(0), a(1)),
+            Builtin::MapGetOr => format!("{}.get(str({}), {})", a(0), a(1), a(2)),
+            Builtin::MapHas => format!("(str({}) in {})", a(1), a(0)),
+            Builtin::MapDel => format!("({}.pop(str({}), None) is not None)", a(0), a(1)),
+            Builtin::MapClear => format!("{}.clear()", a(0)),
+            Builtin::MapSize => format!("len({})", a(0)),
+            Builtin::MapKeys => format!("list({}.keys())", a(0)),
         }
     }
 }
@@ -408,5 +428,9 @@ fn decl_init(
             let sname = g.var_struct_name(name).unwrap_or_else(|| "dict".into());
             format!("[{sname}() for _ in range({dim1})]")
         }
+        ExpressionType::Map => match init_value.filter(|s| !s.trim().is_empty()) {
+            Some(v) => gen.parse_gen_expr(g, v)?,
+            None => "{}".to_string(),
+        },
     })
 }

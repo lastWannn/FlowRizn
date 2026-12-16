@@ -42,7 +42,7 @@ fn generated_cpp_for_modern_templates_and_string_helpers_compiles_with_gpp_and_r
     {
         if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&raw.stdout) {
             if let Some(examples) = v["examples"].as_array() {
-                for slug in ["struct_mahasiswa", "vector_dinamis", "ctime_benchmark"] {
+                for slug in ["struct_mahasiswa", "vector_dinamis", "ctime_benchmark", "stl_data_structures"] {
                     if let Some(ex) = examples.iter().find(|e| e["slug"] == slug) {
                         let json = serde_json::to_string(&ex["program"]).unwrap();
                         let prog = Program::from_json(&json).unwrap();
@@ -64,6 +64,12 @@ fn generated_cpp_for_modern_templates_and_string_helpers_compiles_with_gpp_and_r
                         } else if slug == "ctime_benchmark" {
                             assert!(out.contains("Jumlah data: 30"), "got:\n{out}");
                             assert!(out.contains("Waktu eksekusi (<ctime>):"), "got:\n{out}");
+                        } else if slug == "stl_data_structures" {
+                            assert!(out.contains("Rata tugas Andi: 85.0"), "got:\n{out}");
+                            assert!(out.contains("Juara 1: Citra (95) | Budi di indeks 1"), "got:\n{out}");
+                            assert!(out.contains("Stack pop (LIFO): 30, top sekarang: 20"), "got:\n{out}");
+                            assert!(out.contains("Queue pop (FIFO): A1, depan sekarang: A2"), "got:\n{out}");
+                            assert!(out.contains("Map (3): Citra=95, Budi=88 | ada Dini? false"), "got:\n{out}");
                         }
                     }
                 }

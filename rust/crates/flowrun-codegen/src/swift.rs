@@ -95,6 +95,26 @@ impl CodeGen for Swift {
             Builtin::VecMin => format!("{}.min()!", arg(args, 0)),
             Builtin::VecMax => format!("{}.max()!", arg(args, 0)),
             Builtin::VecJoin => format!("{}.map {{ String(describing: $0) }}.joined(separator: {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortDesc => format!("{}.sort(by: >)", arg(args, 0)),
+            Builtin::VecSortBy => format!("vecSortBy(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("vecSortByDesc(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("vecAvg({})", arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.append({})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("{}.removeLast()", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{}.last!", arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.count", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.isEmpty", arg(args, 0)),
+            Builtin::QueuePop => format!("{}.removeFirst()", arg(args, 0)),
+            Builtin::QueueFront => format!("{}.first!", arg(args, 0)),
+            Builtin::MapSet => format!("{}[String(describing: {})] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}[String(describing: {})]!", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("({}[String(describing: {})] ?? {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapHas => format!("({}[String(describing: {})] != nil)", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("({}.removeValue(forKey: String(describing: {})) != nil)", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("{}.removeAll()", arg(args, 0)),
+            Builtin::MapSize => format!("{}.count", arg(args, 0)),
+            Builtin::MapKeys => format!("Array({}.keys)", arg(args, 0)),
         }
     }
 
@@ -257,6 +277,7 @@ impl Brace for Swift {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "Any".into());
                 format!("Array(repeating: {sname}(), count: {d1})")
             }
+            ExpressionType::Map => "[String: Any]()".to_string(),
         })
     }
 
@@ -303,6 +324,7 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::BooleanMatrix => "[[Bool]]",
         ExpressionType::Struct => "Any",
         ExpressionType::StructArray => "[Any]",
+        ExpressionType::Map => "[String: Any]",
     }
     .to_string()
 }

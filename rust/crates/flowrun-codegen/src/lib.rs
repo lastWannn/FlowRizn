@@ -203,6 +203,14 @@ pub trait CodeGen {
         format!("{target}.{field}")
     }
 
+    fn index_get(&self, target: &str, index: &str) -> String {
+        format!("{target}[{index}]")
+    }
+
+    fn struct_construct(&self, name: &str, args: &[String]) -> String {
+        format!("{name}({})", args.join(", "))
+    }
+
     fn ident_prefix(&self) -> &str {
         ""
     }
@@ -324,6 +332,9 @@ pub trait CodeGen {
                     .collect();
                 match flowrun_core::builtins::lookup(name) {
                     Some(builtin) => self.predef_fun(builtin, &args),
+                    None if g.program.struct_def(name).is_some() => {
+                        self.struct_construct(name, &args)
+                    }
                     None => self.fun_call(name, &args),
                 }
             }
@@ -343,6 +354,11 @@ pub trait CodeGen {
             Atom::FieldAccess { target, field } => {
                 let recv = self.gen_atom(g, target);
                 self.field_get(&recv, field)
+            }
+            Atom::IndexExpr { target, index_expr } => {
+                let recv = self.gen_atom(g, target);
+                let idx = self.gen_expression(g, index_expr);
+                self.index_get(&recv, &idx)
             }
         }
     }
@@ -483,6 +499,9 @@ fn expr_uses_any_builtin(expr: &Expression, targets: &[Builtin]) -> bool {
                 arguments.iter().any(|a| expr_uses_any_builtin(a, targets))
             }
             Atom::FieldAccess { target, .. } => atom_uses(target, targets),
+            Atom::IndexExpr { target, index_expr } => {
+                atom_uses(target, targets) || expr_uses_any_builtin(index_expr, targets)
+            }
             _ => false,
         }
     }

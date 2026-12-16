@@ -120,6 +120,26 @@ impl CodeGen for C {
             Builtin::VecMin => format!("vec_min(&{})", arg(args, 0)),
             Builtin::VecMax => format!("vec_max(&{})", arg(args, 0)),
             Builtin::VecJoin => format!("vec_join(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortDesc => format!("vec_sort_desc(&{})", arg(args, 0)),
+            Builtin::VecSortBy => format!("vec_sort_by(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("vec_sort_by_desc(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("vec_find_by(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("vec_avg(&{})", arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("vec_push_back(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("vec_pop_back(&{})", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("vec_back(&{})", arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("vec_size(&{})", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("vec_empty(&{})", arg(args, 0)),
+            Builtin::QueuePop => format!("vec_erase(&{}, 0)", arg(args, 0)),
+            Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
+            Builtin::MapSet => format!("map_set(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("map_get(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("map_get_or(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapHas => format!("map_has(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("map_del(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("map_clear(&{})", arg(args, 0)),
+            Builtin::MapSize => format!("map_size(&{})", arg(args, 0)),
+            Builtin::MapKeys => format!("map_keys(&{})", arg(args, 0)),
         }
     }
 }
@@ -355,6 +375,7 @@ impl Brace for C {
                     .unwrap_or_else(|| "Struct".to_string());
                 format!("{sname} {name}[{d1}];")
             }
+            ExpressionType::Map => format!("Map {name} = map_new();"),
         })
     }
 }
@@ -380,6 +401,7 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::BooleanArray | ExpressionType::BooleanMatrix => "bool",
         ExpressionType::Struct => "Struct",
         ExpressionType::StructArray => "Struct*",
+        ExpressionType::Map => "Map",
     }
     .to_string()
 }

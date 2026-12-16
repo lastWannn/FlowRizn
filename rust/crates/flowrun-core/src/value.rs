@@ -24,15 +24,15 @@ pub struct StructValue {
 }
 
 impl StructValue {
-    /// Deep-copy all fields (including nested structs) so assigning `b = a`
-    /// reproduces C++ struct value-copy semantics without aliasing.
+    /// Deep-copy all fields (including nested structs and inner arrays) so
+    /// assigning `b = a` reproduces C++ struct value-copy semantics without aliasing.
     pub fn deep_clone(&self) -> Self {
         Self {
             type_name: self.type_name.clone(),
             fields: self
                 .fields
                 .iter()
-                .map(|(k, v)| (k.clone(), v.deep_clone_struct()))
+                .map(|(k, v)| (k.clone(), v.deep_clone_field()))
                 .collect(),
         }
     }
@@ -73,9 +73,15 @@ pub enum Value {
         type_name: String,
         items: Rc<RefCell<Vec<Rc<RefCell<StructValue>>>>>,
     },
+    /// Insertion-ordered key-value dictionary (`Map`).
+    Map(Rc<RefCell<Vec<(String, Value)>>>),
 }
 
 impl Value {
+    pub fn map_empty() -> Self {
+        Value::Map(Rc::new(RefCell::new(Vec::new())))
+    }
+
     pub fn struct_val(sv: StructValue) -> Self {
         Value::Struct(Rc::new(RefCell::new(sv)))
     }
@@ -92,10 +98,27 @@ impl Value {
     }
 
     /// Deep-clone a struct value for value-copy assignment (`b = a`, `tmp = arr[i]`).
-    /// Non-struct values clone normally (arrays remain shared references).
+    /// Non-struct values clone normally (arrays and maps remain shared references).
     pub fn deep_clone_struct(&self) -> Self {
         match self {
             Value::Struct(sv) => Value::struct_val(sv.borrow().deep_clone()),
+            other => other.clone(),
+        }
+    }
+
+    /// Deep-clone a struct field (also clones inner arrays so struct copies do not alias).
+    pub fn deep_clone_field(&self) -> Self {
+        match self {
+            Value::Struct(sv) => Value::struct_val(sv.borrow().deep_clone()),
+            Value::IntegerArray(v) => Value::int_array(v.borrow().clone()),
+            Value::RealArray(v) => Value::real_array(v.borrow().clone()),
+            Value::StringArray(v) => Value::string_array(v.borrow().clone()),
+            Value::BooleanArray(v) => Value::bool_array(v.borrow().clone()),
+            Value::StructArray { type_name, items } => {
+                let cloned: Vec<StructValue> =
+                    items.borrow().iter().map(|it| it.borrow().deep_clone()).collect();
+                Value::struct_array(type_name.clone(), cloned)
+            }
             other => other.clone(),
         }
     }
@@ -158,6 +181,7 @@ impl Value {
             Value::BooleanMatrix(_) => ExpressionType::BooleanMatrix,
             Value::Struct(_) => ExpressionType::Struct,
             Value::StructArray { .. } => ExpressionType::StructArray,
+            Value::Map(_) => ExpressionType::Map,
         }
     }
 
@@ -182,6 +206,14 @@ impl Value {
                 let list = items.borrow();
                 let body: Vec<String> = list.iter().map(|it| it.borrow().render()).collect();
                 format!("[{}]", body.join(", "))
+            }
+            Value::Map(entries) => {
+                let list = entries.borrow();
+                let body: Vec<String> = list
+                    .iter()
+                    .map(|(k, v)| format!("{k}: {}", v.value_string()))
+                    .collect();
+                format!("{{{}}}", body.join(", "))
             }
         }
     }

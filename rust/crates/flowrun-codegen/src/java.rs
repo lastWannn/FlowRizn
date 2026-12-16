@@ -148,6 +148,26 @@ impl CodeGen for Java {
             Builtin::VecMin => format!("Collections.min({})", a(0)),
             Builtin::VecMax => format!("Collections.max({})", a(0)),
             Builtin::VecJoin => format!("{}.stream().map(String::valueOf).collect(Collectors.joining({}))", a(0), a(1)),
+            Builtin::VecSortDesc => format!("Collections.sort({}, Collections.reverseOrder())", a(0)),
+            Builtin::VecSortBy => format!("vecSortBy({}, {})", a(0), a(1)),
+            Builtin::VecSortByDesc => format!("vecSortByDesc({}, {})", a(0), a(1)),
+            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", a(0), a(1), a(2)),
+            Builtin::VecAvg => format!("vecAvg({})", a(0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.add({})", a(0), a(1)),
+            Builtin::StackPop => format!("{v}.remove({v}.size() - 1)", v=a(0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}.get({v}.size() - 1)", v=a(0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.size()", a(0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.isEmpty()", a(0)),
+            Builtin::QueuePop => format!("{}.remove(0)", a(0)),
+            Builtin::QueueFront => format!("{}.get(0)", a(0)),
+            Builtin::MapSet => format!("{}.put(String.valueOf({}), {})", a(0), a(1), a(2)),
+            Builtin::MapGet => format!("{}.get(String.valueOf({}))", a(0), a(1)),
+            Builtin::MapGetOr => format!("{}.getOrDefault(String.valueOf({}), {})", a(0), a(1), a(2)),
+            Builtin::MapHas => format!("{}.containsKey(String.valueOf({}))", a(0), a(1)),
+            Builtin::MapDel => format!("({}.remove(String.valueOf({})) != null)", a(0), a(1)),
+            Builtin::MapClear => format!("{}.clear()", a(0)),
+            Builtin::MapSize => format!("{}.size()", a(0)),
+            Builtin::MapKeys => format!("new ArrayList<>({}.keySet())", a(0)),
         }
     }
 }
@@ -413,6 +433,10 @@ fn decl_init(
             let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
             format!("new {sname}[{dim1}]")
         }
+        ExpressionType::Map => match init_value.filter(|s| !s.trim().is_empty()) {
+            Some(v) => gen.parse_gen_expr(g, v)?,
+            None => "new java.util.LinkedHashMap<>()".to_string(),
+        },
     })
 }
 
@@ -433,6 +457,7 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::BooleanMatrix => "boolean[][]",
         ExpressionType::Struct => "Object",
         ExpressionType::StructArray => "Object[]",
+        ExpressionType::Map => "java.util.Map<String, Object>",
     }
     .to_string()
 }

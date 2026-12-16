@@ -95,6 +95,26 @@ impl CodeGen for Kotlin {
             Builtin::VecMin => format!("{}.min()", arg(args, 0)),
             Builtin::VecMax => format!("{}.max()", arg(args, 0)),
             Builtin::VecJoin => format!("{}.joinToString({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortDesc => format!("{}.sortDescending()", arg(args, 0)),
+            Builtin::VecSortBy => format!("vecSortBy({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => format!("vecSortByDesc({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("{}.average()", arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.add({})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("{}.removeLast()", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{}.last()", arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.size", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.isEmpty()", arg(args, 0)),
+            Builtin::QueuePop => format!("{}.removeFirst()", arg(args, 0)),
+            Builtin::QueueFront => format!("{}.first()", arg(args, 0)),
+            Builtin::MapSet => format!("{}[({}).toString()] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}[({}).toString()]!!", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("{}.getOrDefault(({}).toString(), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapHas => format!("{}.containsKey(({}).toString())", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("({}.remove(({}).toString()) != null)", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("{}.clear()", arg(args, 0)),
+            Builtin::MapSize => format!("{}.size", arg(args, 0)),
+            Builtin::MapKeys => format!("{}.keys.toMutableList()", arg(args, 0)),
         }
     }
 }
@@ -230,6 +250,7 @@ impl Brace for Kotlin {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "Any".into());
                 format!("Array({d1}) {{ {sname}() }}")
             }
+            ExpressionType::Map => "mutableMapOf<String, Any>()".to_string(),
         })
     }
 
@@ -275,6 +296,7 @@ fn gen_type(tpe: ExpressionType) -> String {
         ExpressionType::BooleanMatrix => "Boolean[][]",
         ExpressionType::Struct => "Any",
         ExpressionType::StructArray => "Array<Any>",
+        ExpressionType::Map => "MutableMap<String, Any>",
     }
     .to_string()
 }

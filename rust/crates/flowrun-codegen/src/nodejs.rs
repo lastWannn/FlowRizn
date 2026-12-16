@@ -92,6 +92,26 @@ impl CodeGen for NodeJs {
             Builtin::VecMin => format!("Math.min(...{})", arg(args, 0)),
             Builtin::VecMax => format!("Math.max(...{})", arg(args, 0)),
             Builtin::VecJoin => format!("{}.join({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortDesc => format!("{}.sort((a, b) => b - a)", arg(args, 0)),
+            Builtin::VecSortBy => format!("{}.sort((a, b) => a[{f}] > b[{f}] ? 1 : -1)", arg(args, 0), f=arg(args, 1)),
+            Builtin::VecSortByDesc => format!("{}.sort((a, b) => b[{f}] > a[{f}] ? 1 : -1)", arg(args, 0), f=arg(args, 1)),
+            Builtin::VecFindBy => format!("{}.findIndex(_x => _x[{}] === {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecAvg => format!("({v}.reduce((a, b) => a + b, 0) / {v}.length)", v=arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => format!("{}.push({})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPop => format!("{}.pop()", arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}[{v}.length - 1]", v=arg(args, 0)),
+            Builtin::StackSize | Builtin::QueueSize => format!("{}.length", arg(args, 0)),
+            Builtin::StackEmpty | Builtin::QueueEmpty => format!("({}.length === 0)", arg(args, 0)),
+            Builtin::QueuePop => format!("{}.shift()", arg(args, 0)),
+            Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
+            Builtin::MapSet => format!("{}.set(String({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGet => format!("{}.get(String({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!("({m}.has(String({k})) ? {m}.get(String({k})) : {d})", m=arg(args, 0), k=arg(args, 1), d=arg(args, 2)),
+            Builtin::MapHas => format!("{}.has(String({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapDel => format!("{}.delete(String({}))", arg(args, 0), arg(args, 1)),
+            Builtin::MapClear => format!("{}.clear()", arg(args, 0)),
+            Builtin::MapSize => format!("{}.size", arg(args, 0)),
+            Builtin::MapKeys => format!("Array.from({}.keys())", arg(args, 0)),
         }
     }
 }
@@ -243,6 +263,10 @@ impl Brace for NodeJs {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
                 format!("Array.from({{ length: {d1} }}, () => new {sname}())")
             }
+        ExpressionType::Map => match init_value.filter(|s| !s.trim().is_empty()) {
+            Some(v) => self.parse_gen_expr(g, v)?,
+            None => "new Map()".to_string(),
+        },
         })
     }
 }
