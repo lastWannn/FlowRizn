@@ -1392,6 +1392,226 @@
             }
         }
 
+        /* ================= Google Login & Account UI ================= */
+        .flowrun-auth-sep {
+            display: inline-block;
+            width: 1px;
+            height: 18px;
+            background: #d2e2e8;
+            margin: 0 3px;
+            vertical-align: middle;
+        }
+
+        .flowrun-btn-auth {
+            display: inline-flex !important;
+            align-items: center;
+            gap: 5px;
+            height: 27px;
+            padding: 0 9px !important;
+            margin-left: 2px;
+            border: 1px solid #bfd7e0 !important;
+            border-radius: 999px !important;
+            background: #ffffff !important;
+            color: #16323f !important;
+            font-family: 'Open Sans', sans-serif !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            cursor: pointer;
+            transition: all 120ms ease;
+            vertical-align: middle;
+        }
+
+        .flowrun-btn-auth:hover {
+            border-color: var(--flowrun-blue) !important;
+            background: #eef8fc !important;
+            color: var(--flowrun-blue) !important;
+        }
+
+        .flowrun-btn-auth .auth-avatar {
+            width: 19px;
+            height: 19px;
+            border-radius: 999px;
+            object-fit: cover;
+            display: block;
+            border: 1px solid #c7dce3;
+        }
+
+        .flowrun-btn-auth .auth-initial {
+            width: 19px;
+            height: 19px;
+            border-radius: 999px;
+            background: var(--flowrun-blue);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .flowrun-btn-auth .auth-label {
+            max-width: 11ch;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .flowrun-account-popover {
+            position: fixed;
+            z-index: 1260;
+            display: none;
+            flex-direction: column;
+            min-width: 245px;
+            background: #ffffff;
+            border: 1px solid #b8d4de;
+            border-radius: 9px;
+            box-shadow: 0 12px 30px rgba(0, 42, 58, 0.2);
+            padding: 6px;
+            font-family: 'Open Sans', sans-serif;
+        }
+
+        .flowrun-account-popover.active {
+            display: flex;
+        }
+
+        .ap-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px 10px;
+            border-bottom: 1px solid #e4eff2;
+            margin-bottom: 4px;
+        }
+
+        .ap-header img,
+        .ap-header .ap-fallback {
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            flex-shrink: 0;
+            object-fit: cover;
+        }
+
+        .ap-header .ap-fallback {
+            background: var(--flowrun-blue);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        .ap-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0d2b38;
+            line-height: 1.25;
+        }
+
+        .ap-email {
+            font-size: 11.5px;
+            color: #557482;
+            word-break: break-all;
+        }
+
+        .flowrun-account-popover button {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            padding: 7px 10px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #16323f;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .flowrun-account-popover button:hover {
+            background: #eaf7fc;
+            color: var(--flowrun-blue);
+        }
+
+        .flowrun-account-popover button.ap-logout:hover {
+            background: #fff1f1;
+            color: #c62828;
+        }
+
+        .flowrun-account-popover button .material-icons {
+            font-size: 17px;
+        }
+
+        .auth-modal-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 12px;
+            padding: 8px 4px 4px;
+        }
+
+        .auth-modal-desc {
+            font-size: 13px;
+            color: #365866;
+            line-height: 1.5;
+            margin: 0;
+            max-width: 380px;
+        }
+
+        .auth-gsi-slot {
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .auth-setup-note {
+            width: 100%;
+            text-align: left;
+            background: #f4fafe;
+            border: 1px solid #c7dce3;
+            border-radius: 8px;
+            padding: 11px 13px;
+            font-size: 12px;
+            color: #244452;
+            line-height: 1.5;
+            box-sizing: border-box;
+        }
+
+        .auth-setup-note code {
+            background: #e4f1f7;
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-family: var(--flowrun-font-monospace), monospace;
+            font-size: 11.5px;
+            word-break: break-all;
+        }
+
+        .fm-vis-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            margin-bottom: 12px;
+            border: 1px solid #dbe7ea;
+            border-radius: 7px;
+            background: #f8fcfd;
+        }
+
+        .fm-vis-badge {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #fef3c7;
+            color: #92400e;
+        }
+
         /* Fallback dialog only when navigator.clipboard is unavailable on HTTP */
         dialog.flowrun-clip-fallback {
             border: 1px solid var(--flowrun-grey-darker);
@@ -1447,6 +1667,8 @@
                 <button class="flowrun-btn-run-step" title="Run Step By Step"> <span class="material-icons">skip_next</span> </button>
                 <button class="flowrun-btn-breakpoint" title="Select an executable statement, then toggle its temporary breakpoint" aria-label="Toggle breakpoint"> <span class="material-icons">fiber_manual_record</span> </button>
                 <button class="flowrun-btn-stop flowrun--disabled" title="Stop"> <span class="material-icons">stop</span> </button>
+                <span class="flowrun-auth-sep"></span>
+                <button type="button" class="flowrun-btn-auth" title="Masuk dengan Google untuk menyimpan program"> </button>
             </div>
             <div class="flowrun-canvas-shell">
                 <aside class="flowrun-palette" aria-label="Komponen Flowchart">
@@ -1562,6 +1784,7 @@
     <dialog class="flowrun-modal flowrun-share-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-library-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-export-dialog"></dialog>
+    <dialog class="flowrun-modal flowrun-auth-dialog"></dialog>
 
     <!-- graphviz -->
     <script src="../vendor/graphviz.umd.js"></script>
@@ -1706,11 +1929,21 @@
         let lastCodeText = '';
         let gv = null;
         let currentCloudId = null;
+        let currentCloudVisibility = 'public';
+        let currentCloudIsOwner = true;
+        let currentCloudOwnerName = '';
         let isDirty = false;
         let readOnlyMode = false;
         let exportMenu = null;
+        let accountPopover = null;
         let readonlyBanner = null;
         let cachedExamples = null;
+        let authConfig = { googleEnabled: false, googleClientId: null, oauthRedirectEnabled: false, redirectUri: '' };
+        let authUser = null;
+        let pendingAuthAction = null;
+        let gsiLoadPromise = null;
+
+        const GOOGLE_G_SVG = '<svg width="15" height="15" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
         // DOM references & cloned templates (mirrors FlowRunElements.scala)
         let mountElem, el = {}, tpl = {};
@@ -2887,6 +3120,7 @@
             document.querySelectorAll('.flowrun-context-menu').forEach(m => m.classList.remove('active'));
             if (layoutPopover) layoutPopover.classList.remove('active');
             if (exportMenu) exportMenu.classList.remove('active');
+            if (accountPopover) accountPopover.classList.remove('active');
         }
 
         function setEdgeIds(edgeId) {
@@ -4325,7 +4559,11 @@
             if (readonlyBanner) {
                 readonlyBanner.classList.toggle('active', readOnlyMode);
                 const t = readonlyBanner.querySelector('.rb-title');
-                if (t) t.textContent = program.name;
+                if (t) {
+                    t.textContent = currentCloudOwnerName
+                        ? `${program.name} · oleh ${currentCloudOwnerName}`
+                        : program.name;
+                }
             }
             if (el.palette) el.palette.classList.toggle('flowrun--hidden', readOnlyMode);
             if (el.saveButton) el.saveButton.disabled = readOnlyMode;
@@ -4342,26 +4580,291 @@
             markDirty(isDirty);
         }
 
+        /* ================= Google Login & Account Management ================= */
+        function renderAuthButton() {
+            if (!el.authButton) return;
+            if (authUser) {
+                const first = String(authUser.name || authUser.email || 'Akun').trim().split(/\s+/)[0];
+                const initial = (first[0] || 'G').toUpperCase();
+                el.authButton.innerHTML = '';
+                if (authUser.picture) {
+                    const img = document.createElement('img');
+                    img.className = 'auth-avatar';
+                    img.src = authUser.picture;
+                    img.alt = first;
+                    img.referrerPolicy = 'no-referrer';
+                    img.onerror = () => {
+                        const sp = document.createElement('span');
+                        sp.className = 'auth-initial';
+                        sp.textContent = initial;
+                        img.replaceWith(sp);
+                    };
+                    el.authButton.append(img);
+                } else {
+                    const sp = document.createElement('span');
+                    sp.className = 'auth-initial';
+                    sp.textContent = initial;
+                    el.authButton.append(sp);
+                }
+                const lbl = document.createElement('span');
+                lbl.className = 'auth-label';
+                lbl.textContent = first;
+                el.authButton.append(lbl);
+                el.authButton.title = `${authUser.name} (${authUser.email})`;
+            } else {
+                el.authButton.innerHTML = `${GOOGLE_G_SVG}<span class="auth-label">Masuk</span>`;
+                el.authButton.title = 'Masuk dengan Google untuk menyimpan program';
+            }
+        }
+
+        async function refreshAuthState() {
+            try {
+                const [cfgRes, meRes] = await Promise.all([
+                    fetch('../api/auth/config', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
+                    fetch('../api/auth/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
+                ]);
+                if (cfgRes) authConfig = cfgRes;
+                authUser = meRes && meRes.authenticated ? meRes.user : null;
+            } catch (_) {}
+            renderAuthButton();
+        }
+
+        function loadGsiScript() {
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+                return Promise.resolve();
+            }
+            if (gsiLoadPromise) return gsiLoadPromise;
+            gsiLoadPromise = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://accounts.google.com/gsi/client';
+                s.async = true;
+                s.defer = true;
+                s.onload = () => resolve();
+                s.onerror = () => { gsiLoadPromise = null; reject(new Error('Gagal memuat Google Sign-In SDK')); };
+                document.head.appendChild(s);
+            });
+            return gsiLoadPromise;
+        }
+
+        async function handleGoogleCredential(response) {
+            if (!response || !response.credential) return;
+            try {
+                const res = await fetch('../api/auth/google', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ credential: response.credential }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.authenticated) {
+                    toast('Login Google gagal: ' + (data.error || res.status), '#d32f2f');
+                    return;
+                }
+                authUser = data.user;
+                renderAuthButton();
+                const dlg = document.querySelector('dialog.flowrun-auth-dialog');
+                if (dlg && dlg.open) dlg.close();
+                toast(`Masuk sebagai ${authUser.name}`, '#258139');
+                const next = pendingAuthAction;
+                pendingAuthAction = null;
+                if (typeof next === 'function') {
+                    await next();
+                }
+            } catch (e) {
+                toast('Gagal menghubungi server login: ' + e.message, '#d32f2f');
+            }
+        }
+
+        async function logoutGoogle() {
+            hideAllMenus();
+            try {
+                await fetch('../api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+            } catch (_) {}
+            authUser = null;
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+                try { window.google.accounts.id.disableAutoSelect(); } catch (_) {}
+            }
+            renderAuthButton();
+            toast('Berhasil keluar dari akun Google', '#258139');
+        }
+
+        function openAccountPopover() {
+            if (!accountPopover || !authUser) return;
+            const wasActive = accountPopover.classList.contains('active');
+            hideAllMenus();
+            if (wasActive) return;
+            const initial = (String(authUser.name || authUser.email || 'G').trim()[0] || 'G').toUpperCase();
+            accountPopover.innerHTML = '';
+
+            const hdr = document.createElement('div');
+            hdr.className = 'ap-header';
+            if (authUser.picture) {
+                const img = document.createElement('img');
+                img.src = authUser.picture;
+                img.alt = authUser.name || '';
+                img.referrerPolicy = 'no-referrer';
+                img.onerror = () => {
+                    const fb = document.createElement('span');
+                    fb.className = 'ap-fallback';
+                    fb.textContent = initial;
+                    img.replaceWith(fb);
+                };
+                hdr.append(img);
+            } else {
+                const fb = document.createElement('span');
+                fb.className = 'ap-fallback';
+                fb.textContent = initial;
+                hdr.append(fb);
+            }
+            const info = document.createElement('div');
+            const nm = document.createElement('div');
+            nm.className = 'ap-name';
+            nm.textContent = authUser.name || 'Pengguna Google';
+            const em = document.createElement('div');
+            em.className = 'ap-email';
+            em.textContent = authUser.email || '';
+            info.append(nm, em);
+            hdr.append(info);
+            accountPopover.append(hdr);
+
+            const btnProg = document.createElement('button');
+            btnProg.type = 'button';
+            btnProg.innerHTML = '<span class="material-icons">folder_open</span>Program Tersimpan Saya';
+            btnProg.onclick = () => { hideAllMenus(); openLibraryDialog('saved'); };
+
+            const btnSave = document.createElement('button');
+            btnSave.type = 'button';
+            btnSave.innerHTML = '<span class="material-icons">save</span>Simpan Flowchart (Ctrl+S)';
+            btnSave.onclick = () => { hideAllMenus(); saveToServer(); };
+
+            const sep = document.createElement('div');
+            sep.className = 'em-sep';
+
+            const btnOut = document.createElement('button');
+            btnOut.type = 'button';
+            btnOut.className = 'ap-logout';
+            btnOut.innerHTML = '<span class="material-icons">logout</span>Keluar dari Akun';
+            btnOut.onclick = () => logoutGoogle();
+
+            accountPopover.append(btnProg, btnSave, sep, btnOut);
+
+            const r = el.authButton.getBoundingClientRect();
+            accountPopover.style.left = Math.max(8, Math.min(r.right - 250, window.innerWidth - 260)) + 'px';
+            accountPopover.style.top = (r.bottom + 6) + 'px';
+            accountPopover.classList.add('active');
+        }
+
+        async function openAuthDialog(opts = {}) {
+            hideAllMenus();
+            pendingAuthAction = opts.onSuccess || null;
+            const reason = opts.reason || 'Masuk dengan akun Google Anda untuk menyimpan flowchart secara aman di cloud, mengatur privasi link, dan membukanya dari perangkat mana saja.';
+            const dlg = document.querySelector('dialog.flowrun-auth-dialog');
+            dlg.innerHTML = `
+                <div class="fm-head">
+                    <h3>${GOOGLE_G_SVG} Masuk dengan Google</h3>
+                    <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                </div>
+                <div class="fm-body">
+                    <div class="auth-modal-box">
+                        <p class="auth-modal-desc"></p>
+                        <div class="auth-gsi-slot"></div>
+                        <div class="auth-extra-slot"></div>
+                    </div>
+                </div>
+            `;
+            dlg.querySelector('.auth-modal-desc').textContent = reason;
+            dlg.querySelector('.fm-close').onclick = () => { pendingAuthAction = null; dlg.close(); };
+            const gsiSlot = dlg.querySelector('.auth-gsi-slot');
+            const extraSlot = dlg.querySelector('.auth-extra-slot');
+
+            if (authConfig.googleEnabled && authConfig.googleClientId) {
+                gsiSlot.textContent = 'Memuat tombol Google...';
+                dlg.showModal();
+                try {
+                    await loadGsiScript();
+                    gsiSlot.innerHTML = '';
+                    window.google.accounts.id.initialize({
+                        client_id: authConfig.googleClientId,
+                        callback: handleGoogleCredential,
+                    });
+                    window.google.accounts.id.renderButton(gsiSlot, {
+                        type: 'standard',
+                        theme: 'outline',
+                        size: 'large',
+                        text: 'signin_with',
+                        shape: 'rectangular',
+                        width: 310,
+                        locale: 'id',
+                    });
+                } catch (e) {
+                    gsiSlot.innerHTML = `<span style="color:#c62828;font-size:12.5px;">${e.message}</span>`;
+                }
+                if (authConfig.oauthRedirectEnabled) {
+                    extraSlot.innerHTML = `<a class="fm-btn" href="../auth/google" style="text-decoration:none;margin-top:4px;">${GOOGLE_G_SVG} Lanjutkan via halaman login Google</a>`;
+                }
+            } else {
+                const origin = location.origin;
+                const redir = authConfig.redirectUri || (shareBaseUrl() + '/auth/google/callback');
+                gsiSlot.innerHTML = '';
+                extraSlot.innerHTML = `
+                    <div class="auth-setup-note">
+                        <strong>Login Google siap — tinggal pasang Google Client ID di server.</strong><br><br>
+                        1. Buat OAuth Client ID (Web application) di Google Cloud Console.<br>
+                        2. Tambahkan Authorized JavaScript origin:<br>
+                        <code>${origin}</code><br>
+                        3. (Opsional untuk redirect) Authorized redirect URI:<br>
+                        <code>${redir}</code><br>
+                        4. Simpan <code>GOOGLE_CLIENT_ID</code> ke server (<code>data/oauth.json</code> atau env <code>flowrun-api.service</code>).
+                    </div>
+                `;
+                dlg.showModal();
+            }
+        }
+
         async function saveToServer(opts = {}) {
             if (readOnlyMode && !opts.forceNew) {
                 toast('Mode lihat saja — klik Fork & Edit untuk menyimpan salinan Anda', '#ffd166');
                 return null;
             }
-            const targetId = opts.forceNew ? null : currentCloudId;
+            if (authConfig.googleEnabled && !authUser) {
+                openAuthDialog({
+                    reason: 'Masuk dengan akun Google terlebih dahulu agar flowchart Anda tersimpan di akun pribadi Anda.',
+                    onSuccess: () => saveToServer(opts),
+                });
+                return null;
+            }
+            const targetId = opts.forceNew || !currentCloudIsOwner ? null : currentCloudId;
             const endpoint = targetId ? `../api/programs/${encodeURIComponent(targetId)}` : '../api/programs';
             const method = targetId ? 'PUT' : 'POST';
             try {
                 const res = await fetch(endpoint, {
                     method,
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ program }),
+                    body: JSON.stringify({ program, visibility: currentCloudVisibility || 'public' }),
                 });
                 const data = await res.json();
+                if (res.status === 401 && data.error === 'login_required') {
+                    authUser = null;
+                    renderAuthButton();
+                    openAuthDialog({
+                        reason: 'Sesi login Anda diperlukan untuk menyimpan flowchart ke server.',
+                        onSuccess: () => saveToServer(opts),
+                    });
+                    return null;
+                }
+                if (res.status === 403 && data.error === 'forbidden') {
+                    toast('Program ini milik akun lain — menyalin sebagai Fork baru...', '#ffd166');
+                    return await saveToServer({ ...opts, forceNew: true });
+                }
                 if (!res.ok) {
-                    toast('Gagal menyimpan: ' + (data.error || res.status), '#d32f2f');
+                    toast('Gagal menyimpan: ' + (data.message || data.error || res.status), '#d32f2f');
                     return null;
                 }
                 currentCloudId = data.id;
+                currentCloudVisibility = data.visibility || 'public';
+                currentCloudIsOwner = true;
+                currentCloudOwnerName = data.ownerName || (authUser ? authUser.name : '');
                 readOnlyMode = false;
                 applyReadOnlyState();
                 syncUrlWithCloudId();
@@ -4377,6 +4880,13 @@
         }
 
         async function forkCurrentProgram() {
+            if (authConfig.googleEnabled && !authUser) {
+                openAuthDialog({
+                    reason: 'Masuk dengan Google untuk menyalin (Fork) flowchart ini ke akun Anda.',
+                    onSuccess: () => forkCurrentProgram(),
+                });
+                return;
+            }
             const copy = JSON.parse(JSON.stringify(program));
             copy.id = uid();
             if (!/\(Copy\)|\(Fork\)/i.test(copy.name)) {
@@ -4384,6 +4894,9 @@
             }
             program = copy;
             currentCloudId = null;
+            currentCloudIsOwner = true;
+            currentCloudVisibility = 'public';
+            currentCloudOwnerName = authUser ? authUser.name : '';
             readOnlyMode = false;
             past = [];
             future = [];
@@ -4401,7 +4914,11 @@
 
         async function loadCloudProgram(id, viewOnly) {
             try {
-                const res = await fetch(`../api/programs/${encodeURIComponent(id)}`);
+                const res = await fetch(`../api/programs/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+                if (res.status === 403) {
+                    toast('Program ini bersifat privat oleh pemiliknya. Masuk dengan akun pemilik untuk membuka.', '#ffd166');
+                    return false;
+                }
                 if (!res.ok) {
                     toast(`Program #${id} tidak ditemukan`, '#ffd166');
                     return false;
@@ -4411,6 +4928,9 @@
                     toast('Data program tidak valid', '#ffd166');
                     return false;
                 }
+                currentCloudVisibility = data.visibility || 'public';
+                currentCloudIsOwner = data.isOwner !== false;
+                currentCloudOwnerName = data.ownerName || '';
                 readOnlyMode = !!viewOnly;
                 const ok = replaceProgramFromJson(JSON.stringify(data.program), {
                     cloudId: data.id || id,
@@ -4426,7 +4946,14 @@
 
         async function openShareDialog() {
             hideAllMenus();
-            if (!currentCloudId || (isDirty && !readOnlyMode)) {
+            if (authConfig.googleEnabled && !authUser && !currentCloudId) {
+                openAuthDialog({
+                    reason: 'Masuk dengan Google terlebih dahulu agar Anda bisa menyimpan dan membagikan link flowchart ini.',
+                    onSuccess: () => openShareDialog(),
+                });
+                return;
+            }
+            if (!currentCloudId || (isDirty && !readOnlyMode && currentCloudIsOwner)) {
                 const saved = await saveToServer({ silent: true });
                 if (!saved && !currentCloudId) return;
             }
@@ -4437,12 +4964,25 @@
             const shareText = `Cek flowchart "${program.name}" di FlowRun Rust: ${viewUrl}`;
 
             const dlg = document.querySelector('dialog.flowrun-share-dialog');
+            const visHtml = currentCloudIsOwner ? `
+                <div class="fm-vis-row">
+                    <div>
+                        <div style="font-size:12px;font-weight:700;color:#16323f;">Akses Link</div>
+                        <div class="sh-vis-hint" style="font-size:11px;color:#557482;"></div>
+                    </div>
+                    <div class="ex-seg sh-vis-seg">
+                        <button type="button" data-vis="public">Publik</button>
+                        <button type="button" data-vis="private">Privat</button>
+                    </div>
+                </div>
+            ` : '';
             dlg.innerHTML = `
                 <div class="fm-head">
                     <h3><span class="material-icons">share</span> Bagikan Flowchart</h3>
                     <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
                 </div>
                 <div class="fm-body">
+                    ${visHtml}
                     <div class="fm-field">
                         <label>Link Bagikan (Lihat Saja · Direkomendasikan)</label>
                         <div class="fm-copy-row">
@@ -4477,6 +5017,38 @@
             dlg.querySelector('.sh-embed').value = embedCode;
             dlg.querySelector('.sh-tg').href = `https://t.me/share/url?url=${encodeURIComponent(viewUrl)}&text=${encodeURIComponent('Flowchart: ' + program.name)}`;
             dlg.querySelector('.sh-wa').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+
+            const syncVisUi = () => {
+                const seg = dlg.querySelector('.sh-vis-seg');
+                const hint = dlg.querySelector('.sh-vis-hint');
+                if (!seg || !hint) return;
+                seg.querySelectorAll('button').forEach(b =>
+                    b.classList.toggle('active', b.dataset.vis === currentCloudVisibility)
+                );
+                hint.textContent = currentCloudVisibility === 'private'
+                    ? 'Hanya akun Google Anda yang dapat membuka link ini.'
+                    : 'Siapa saja dengan link dapat melihat, menjalankan, dan Fork.';
+            };
+            syncVisUi();
+            dlg.querySelectorAll('.sh-vis-seg button').forEach(b => {
+                b.onclick = async () => {
+                    const nextVis = b.dataset.vis;
+                    if (nextVis === currentCloudVisibility) return;
+                    const r = await fetch(`../api/programs/${encodeURIComponent(id)}`, {
+                        method: 'PATCH',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ visibility: nextVis }),
+                    });
+                    if (r.ok) {
+                        currentCloudVisibility = nextVis;
+                        syncVisUi();
+                        toast(nextVis === 'private' ? 'Program diubah ke Privat' : 'Program diubah ke Publik', '#258139');
+                    } else {
+                        toast('Gagal mengubah akses link', '#d32f2f');
+                    }
+                };
+            });
 
             dlg.querySelector('.fm-close').onclick = () => dlg.close();
             dlg.querySelector('.sh-copy-view').onclick = () => copyToClipboard(viewUrl, 'Link lihat saja disalin!');
@@ -4518,6 +5090,7 @@
             `;
             let activeTab = initialTab;
             let savedItems = [];
+            let savedLoginRequired = false;
             let exampleItems = cachedExamples || [];
             const listEl = dlg.querySelector('.fm-list');
             const searchEl = dlg.querySelector('.fm-search');
@@ -4528,6 +5101,23 @@
                 listEl.innerHTML = '';
 
                 if (activeTab === 'saved') {
+                    if (savedLoginRequired) {
+                        const box = document.createElement('div');
+                        box.className = 'fm-empty';
+                        box.innerHTML = `
+                            <div style="margin-bottom:10px;">Masuk dengan akun Google untuk melihat dan menyimpan daftar flowchart pribadi Anda.</div>
+                            <button type="button" class="fm-btn primary lib-google-btn">${GOOGLE_G_SVG} Masuk dengan Google</button>
+                        `;
+                        box.querySelector('.lib-google-btn').onclick = () => {
+                            dlg.close();
+                            openAuthDialog({
+                                reason: 'Masuk dengan Google untuk mengakses daftar program tersimpan Anda.',
+                                onSuccess: () => openLibraryDialog('saved'),
+                            });
+                        };
+                        listEl.append(box);
+                        return;
+                    }
                     const filtered = savedItems.filter(it =>
                         !q || String(it.name || '').toLowerCase().includes(q) || String(it.id || '').toLowerCase().includes(q)
                     );
@@ -4536,7 +5126,7 @@
                         empty.className = 'fm-empty';
                         empty.textContent = savedItems.length
                             ? 'Tidak ada program tersimpan yang cocok dengan pencarian.'
-                            : 'Belum ada program tersimpan di server. Klik tombol Simpan (Ctrl+S) untuk menyimpan flowchart Anda.';
+                            : 'Belum ada program tersimpan di akun Anda. Klik tombol Simpan (Ctrl+S) untuk menyimpan flowchart ini.';
                         listEl.append(empty);
                         return;
                     }
@@ -4559,6 +5149,12 @@
                             actBadge.className = 'fm-card-active';
                             actBadge.textContent = 'Aktif';
                             titleRow.append(actBadge);
+                        }
+                        if (it.visibility === 'private') {
+                            const privBadge = document.createElement('span');
+                            privBadge.className = 'fm-vis-badge';
+                            privBadge.textContent = 'Privat';
+                            titleRow.append(privBadge);
                         }
                         const meta = document.createElement('div');
                         meta.className = 'fm-card-meta';
@@ -4592,7 +5188,10 @@
                         delBtn.innerHTML = '<span class="material-icons">delete_outline</span>';
                         delBtn.onclick = async () => {
                             if (!confirm(`Hapus program "${it.name}" (#${it.id}) dari server?`)) return;
-                            const r = await fetch(`../api/programs/${encodeURIComponent(it.id)}`, { method: 'DELETE' });
+                            const r = await fetch(`../api/programs/${encodeURIComponent(it.id)}`, {
+                                method: 'DELETE',
+                                credentials: 'same-origin',
+                            });
                             if (r.ok) {
                                 savedItems = savedItems.filter(x => x.id !== it.id);
                                 if (currentCloudId === it.id) {
@@ -4673,14 +5272,15 @@
 
             try {
                 const [savedRes, exRes] = await Promise.all([
-                    fetch('../api/programs').then(r => r.ok ? r.json() : { programs: [] }),
+                    fetch('../api/programs', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { programs: [] }),
                     cachedExamples ? Promise.resolve({ examples: cachedExamples }) : fetch('../api/examples').then(r => r.ok ? r.json() : { examples: [] }),
                 ]);
                 savedItems = savedRes.programs || [];
+                savedLoginRequired = !!savedRes.loginRequired;
                 exampleItems = exRes.examples || [];
                 cachedExamples = exampleItems;
                 const savedTabBtn = dlg.querySelector('.fm-tab[data-tab="saved"]');
-                if (savedTabBtn) savedTabBtn.textContent = `Tersimpan (${savedItems.length})`;
+                if (savedTabBtn) savedTabBtn.textContent = savedLoginRequired ? 'Tersimpan' : `Tersimpan (${savedItems.length})`;
                 const exTabBtn = dlg.querySelector('.fm-tab[data-tab="examples"]');
                 if (exTabBtn) exTabBtn.textContent = `Contoh (${exampleItems.length})`;
                 renderList();
@@ -4740,6 +5340,7 @@
                 libraryButton: q('.flowrun-btn-library'),
                 saveButton: q('.flowrun-btn-save'),
                 shareButton: q('.flowrun-btn-share'),
+                authButton: q('.flowrun-btn-auth'),
                 downloadButton: q('.flowrun-btn-download'),
                 loadButton: q('.flowrun-btn-load'),
                 copyGencodeButton: q('.flowrun-btn-copy-gencode'),
@@ -4840,6 +5441,11 @@
                 <button type="button" data-act="copy-dot"><span class="material-icons">content_copy</span>Salin DOT</button>
             `;
             document.body.appendChild(exportMenu);
+
+            accountPopover = document.createElement('div');
+            accountPopover.className = 'flowrun-account-popover';
+            document.body.appendChild(accountPopover);
+            renderAuthButton();
 
             // Build floating Toolbar Layout Popover
             layoutPopover = document.createElement('div');
@@ -5072,6 +5678,8 @@
                     !e.target.closest('.flowrun-btn-layout') &&
                     !e.target.closest('.flowrun-export-menu') &&
                     !e.target.closest('.flowrun-btn-download') &&
+                    !e.target.closest('.flowrun-account-popover') &&
+                    !e.target.closest('.flowrun-btn-auth') &&
                     !e.target.closest('.edge')
                 ) {
                     hideAllMenus();
@@ -5194,10 +5802,15 @@
                 finishCleanup();
             };
 
-            // IO, Save, Share, Export & Library buttons
+            // IO, Save, Share, Export, Auth & Library buttons
             el.libraryButton.onclick = () => openLibraryDialog('saved');
             el.saveButton.onclick = () => saveToServer();
             el.shareButton.onclick = () => openShareDialog();
+            el.authButton.onclick = e => {
+                e.stopPropagation();
+                if (authUser) openAccountPopover();
+                else openAuthDialog();
+            };
             el.downloadButton.onclick = () => openExportDialog();
             exportMenu.addEventListener('click', async e => {
                 const btn = e.target.closest('button[data-act]');
@@ -5324,8 +5937,20 @@
             el.programNameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
             syncConfigControls();
 
-            // Check shared URL params (?p=<id>&view=1)
+            // Load Google Auth config & active session cookie
+            await refreshAuthState();
+
+            // Check shared URL params (?p=<id>&view=1, ?login=ok, ?login_err=...)
             const params = new URLSearchParams(location.search);
+            if (params.get('login') === 'ok' && authUser) {
+                toast(`Berhasil masuk sebagai ${authUser.name}`, '#258139');
+                params.delete('login');
+                history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+            } else if (params.get('login_err')) {
+                toast('Login Google gagal: ' + params.get('login_err'), '#d32f2f');
+                params.delete('login_err');
+                history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+            }
             const sharedId = params.get('p');
             const viewOnly = params.get('view') === '1' || params.get('readonly') === '1';
             let loadedFromCloud = false;

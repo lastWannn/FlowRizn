@@ -9,9 +9,13 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+const SESSION_COOKIE_NAME: &str = "flowrun_session";
+const SESSION_TTL_SECS: u64 = 30 * 24 * 3600;
 
 use flowrun_codegen::Language;
 use flowrun_core::{Program, Statement};
@@ -44,6 +48,7 @@ struct Request {
     method: String,
     path: String,
     query: String,
+    cookie: String,
     body: String,
     accept_gzip: bool,
 }
@@ -78,6 +83,7 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     };
     let mut content_length = 0usize;
     let mut accept_gzip = false;
+    let mut cookie = String::new();
     for line in lines {
         let Some((name, value)) = line.split_once(':') else {
             continue;
@@ -89,6 +95,12 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
             accept_gzip = value
                 .split(',')
                 .any(|e| e.trim().eq_ignore_ascii_case("gzip"));
+        }
+        if name.trim().eq_ignore_ascii_case("cookie") {
+            if !cookie.is_empty() {
+                cookie.push_str("; ");
+            }
+            cookie.push_str(value.trim());
         }
     }
     if content_length > 8 << 20 {
@@ -107,6 +119,7 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
         method,
         path,
         query,
+        cookie,
         body: String::from_utf8_lossy(&body).into_owned(),
         accept_gzip,
     })
@@ -122,8 +135,18 @@ fn respond(
     content_type: &str,
     body: &str,
 ) -> std::io::Result<()> {
+    respond_extra(stream, status, content_type, "", body)
+}
+
+fn respond_extra(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    extra_headers: &str,
+    body: &str,
+) -> std::io::Result<()> {
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-cache\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-store, private\r\n{extra_headers}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes())?;
@@ -134,9 +157,17 @@ fn respond(
 /// 302 with a RELATIVE Location: works both behind the nginx `/flowrun/`
 /// prefix and on the direct tailnet URL.
 fn redirect(stream: &mut TcpStream, location: &str) -> std::io::Result<()> {
+    redirect_extra(stream, location, "")
+}
+
+fn redirect_extra(
+    stream: &mut TcpStream,
+    location: &str,
+    extra_headers: &str,
+) -> std::io::Result<()> {
     let body = format!("moved to {location}");
     let head = format!(
-        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nCache-Control: no-store\r\n{extra_headers}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes())?;
@@ -189,15 +220,26 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
             let body = serde_json::json!({ "program": SAMPLE }).to_string();
             respond(&mut stream, "200 OK", "application/json", &body)
         }
+        ("GET", "/api/auth/config") => handle_auth_config(&mut stream),
+        ("GET", "/api/auth/me") => handle_auth_me(&mut stream, &req),
+        ("POST", "/api/auth/google") => handle_auth_google_token(&mut stream, &req.body),
+        ("POST", "/api/auth/logout") => handle_auth_logout(&mut stream, &req),
+        ("GET", "/auth/google") => handle_oauth_google_start(&mut stream),
+        ("GET", "/auth/google/callback") => handle_oauth_google_callback(&mut stream, &req),
         ("GET", "/api/examples") => {
             let body = examples_json();
             respond(&mut stream, "200 OK", "application/json", &body)
         }
         ("GET", "/api/programs") => {
-            let body = list_programs_json();
+            let user = current_user(&req);
+            let cfg = load_oauth_config();
+            let body = list_programs_json(user.as_ref(), cfg.google_enabled());
             respond(&mut stream, "200 OK", "application/json", &body)
         }
-        ("POST", "/api/programs") => handle_save_program(&mut stream, None, &req.body),
+        ("POST", "/api/programs") => {
+            let user = current_user(&req);
+            handle_save_program(&mut stream, None, &req.body, user.as_ref())
+        }
         ("POST", "/api/run") => {
             let parsed: serde_json::Value = match serde_json::from_str(&req.body) {
                 Ok(v) => v,
@@ -331,10 +373,21 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                         &json_error("invalid program id"),
                     );
                 }
+                let user = current_user(&req);
                 match req.method.as_str() {
-                    "GET" => return handle_get_program(&mut stream, id),
-                    "PUT" => return handle_save_program(&mut stream, Some(id), &req.body),
-                    "DELETE" => return handle_delete_program(&mut stream, id),
+                    "GET" => return handle_get_program(&mut stream, id, user.as_ref()),
+                    "PUT" => {
+                        return handle_save_program(
+                            &mut stream,
+                            Some(id),
+                            &req.body,
+                            user.as_ref(),
+                        );
+                    }
+                    "PATCH" => {
+                        return handle_patch_program(&mut stream, id, &req.body, user.as_ref());
+                    }
+                    "DELETE" => return handle_delete_program(&mut stream, id, user.as_ref()),
                     _ => {
                         return respond(
                             &mut stream,
@@ -460,13 +513,610 @@ fn respond_bytes(
     Ok(())
 }
 
-fn programs_dir() -> PathBuf {
+fn data_root() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWRUN_DATA_DIR") {
-        return PathBuf::from(dir);
+        let p = PathBuf::from(dir);
+        if p.file_name().and_then(|s| s.to_str()) == Some("programs") {
+            return p.parent().unwrap_or(&p).to_path_buf();
+        }
+        return p;
     }
     let repo = std::env::var("FLOWRUN_REPO")
         .unwrap_or_else(|_| "/home/ubuntu/projects/flowrun-rust".into());
-    PathBuf::from(repo).join("data/programs")
+    PathBuf::from(repo).join("data")
+}
+
+fn programs_dir() -> PathBuf {
+    data_root().join("programs")
+}
+
+fn sessions_dir() -> PathBuf {
+    data_root().join("sessions")
+}
+
+fn oauth_states_dir() -> PathBuf {
+    data_root().join("oauth_states")
+}
+
+#[derive(Clone, Debug)]
+struct OAuthConfig {
+    google_client_id: Option<String>,
+    google_client_secret: Option<String>,
+    public_base_url: String,
+}
+
+impl OAuthConfig {
+    fn google_enabled(&self) -> bool {
+        self.google_client_id
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty())
+    }
+
+    fn oauth_redirect_enabled(&self) -> bool {
+        self.google_enabled()
+            && self
+                .google_client_secret
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty())
+    }
+}
+
+fn load_oauth_config() -> OAuthConfig {
+    let mut client_id = std::env::var("GOOGLE_CLIENT_ID")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let mut client_secret = std::env::var("GOOGLE_CLIENT_SECRET")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let mut public_base = std::env::var("FLOWRUN_PUBLIC_BASE")
+        .ok()
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "https://api.sltwn.sbs/flowrun".to_string());
+
+    let cfg_path = data_root().join("oauth.json");
+    if let Ok(raw) = std::fs::read_to_string(&cfg_path) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if client_id.is_none() {
+                client_id = v
+                    .get("googleClientId")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
+            }
+            if client_secret.is_none() {
+                client_secret = v
+                    .get("googleClientSecret")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
+            }
+            if let Some(b) = v
+                .get("publicBaseUrl")
+                .and_then(|x| x.as_str())
+                .map(|s| s.trim().trim_end_matches('/').to_string())
+                .filter(|s| !s.is_empty())
+            {
+                public_base = b;
+            }
+        }
+    }
+
+    OAuthConfig {
+        google_client_id: client_id,
+        google_client_secret: client_secret,
+        public_base_url: public_base,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AuthUser {
+    sub: String,
+    email: String,
+    name: String,
+    picture: String,
+}
+
+fn is_valid_token(tok: &str) -> bool {
+    tok.len() == 64 && tok.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn is_valid_sub(sub: &str) -> bool {
+    !sub.is_empty()
+        && sub.len() <= 128
+        && sub
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn generate_random_hex(num_bytes: usize) -> String {
+    let mut bytes = vec![0u8; num_bytes];
+    let filled = std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut bytes))
+        .is_ok();
+    if !filled {
+        let mut x = now_secs()
+            ^ ID_SEQ
+                .fetch_add(1, Ordering::Relaxed)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        for b in &mut bytes {
+            x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            x ^= x >> 27;
+            *b = (x & 0xff) as u8;
+        }
+    }
+    let mut out = String::with_capacity(num_bytes * 2);
+    for b in bytes {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
+fn extract_cookie<'a>(cookie_header: &'a str, name: &str) -> Option<&'a str> {
+    for part in cookie_header.split(';') {
+        let part = part.trim();
+        if let Some((k, v)) = part.split_once('=') {
+            if k.trim() == name {
+                let val = v.trim().trim_matches('"');
+                if !val.is_empty() {
+                    return Some(val);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn query_param(query: &str, key: &str) -> Option<String> {
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == key {
+                return Some(url_decode(v));
+            }
+        }
+    }
+    None
+}
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn url_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                    if let Ok(val) = u8::from_str_radix(hex, 16) {
+                        out.push(val);
+                        i += 3;
+                        continue;
+                    }
+                }
+                out.push(b'%');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn atomic_write(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension(format!("tmp.{}", ID_SEQ.fetch_add(1, Ordering::Relaxed)));
+    if let Err(e) = std::fs::write(&tmp, content).and_then(|()| std::fs::rename(&tmp, path)) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+fn create_session_in(root: &Path, user: &AuthUser) -> std::io::Result<String> {
+    let token = generate_random_hex(32);
+    let now = now_secs();
+    let expires = now + SESSION_TTL_SECS;
+    let sess = serde_json::json!({
+        "token": token,
+        "sub": user.sub,
+        "email": user.email,
+        "name": user.name,
+        "picture": user.picture,
+        "createdAt": now,
+        "expiresAt": expires,
+    });
+    let sess_path = root.join("sessions").join(format!("{token}.json"));
+    atomic_write(&sess_path, sess.to_string().as_bytes())?;
+
+    if is_valid_sub(&user.sub) {
+        let user_path = root.join("users").join(format!("{}.json", user.sub));
+        let created_at = std::fs::read_to_string(&user_path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| v.get("createdAt").and_then(|x| x.as_u64()))
+            .unwrap_or(now);
+        let urec = serde_json::json!({
+            "sub": user.sub,
+            "email": user.email,
+            "name": user.name,
+            "picture": user.picture,
+            "createdAt": created_at,
+            "lastLoginAt": now,
+        });
+        let _ = atomic_write(&user_path, urec.to_string().as_bytes());
+    }
+
+    Ok(token)
+}
+
+fn load_session_in(root: &Path, token: &str) -> Option<AuthUser> {
+    if !is_valid_token(token) {
+        return None;
+    }
+    let path = root.join("sessions").join(format!("{token}.json"));
+    let raw = std::fs::read_to_string(&path).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let expires = v.get("expiresAt").and_then(|x| x.as_u64()).unwrap_or(0);
+    if expires <= now_secs() {
+        let _ = std::fs::remove_file(&path);
+        return None;
+    }
+    let sub = v.get("sub").and_then(|x| x.as_str())?.to_string();
+    let email = v
+        .get("email")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    let name = v
+        .get("name")
+        .and_then(|x| x.as_str())
+        .unwrap_or(&email)
+        .to_string();
+    let picture = v
+        .get("picture")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    Some(AuthUser {
+        sub,
+        email,
+        name,
+        picture,
+    })
+}
+
+fn current_user(req: &Request) -> Option<AuthUser> {
+    let tok = extract_cookie(&req.cookie, SESSION_COOKIE_NAME)?;
+    load_session_in(&data_root(), tok)
+}
+
+fn session_cookie_header(token: &str) -> String {
+    format!(
+        "Set-Cookie: {SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SECS}\r\n"
+    )
+}
+
+fn clear_session_cookie_header() -> String {
+    format!("Set-Cookie: {SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0\r\n")
+}
+
+fn verify_google_id_token(id_token: &str, expected_client_id: &str) -> Result<AuthUser, String> {
+    let tok = id_token.trim();
+    if !(64..=8192).contains(&tok.len())
+        || !tok
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err("format token Google tidak valid".into());
+    }
+    let url = format!("https://oauth2.googleapis.com/tokeninfo?id_token={tok}");
+    let out = Command::new("/usr/bin/curl")
+        .args(["-sS", "--max-time", "10", &url])
+        .output()
+        .map_err(|e| format!("gagal menghubungi Google: {e}"))?;
+    if !out.status.success() {
+        return Err("gagal verifikasi token ke Google".into());
+    }
+    let body = String::from_utf8_lossy(&out.stdout);
+    let v: serde_json::Value =
+        serde_json::from_str(&body).map_err(|_| "respons Google tidak valid".to_string())?;
+    if let Some(err) = v.get("error_description").or_else(|| v.get("error")) {
+        return Err(format!(
+            "token Google ditolak: {}",
+            err.as_str().unwrap_or("invalid")
+        ));
+    }
+    let aud = v.get("aud").and_then(|x| x.as_str()).unwrap_or("");
+    if aud != expected_client_id {
+        return Err("Client ID token Google tidak cocok".into());
+    }
+    let iss = v.get("iss").and_then(|x| x.as_str()).unwrap_or("");
+    if iss != "https://accounts.google.com" && iss != "accounts.google.com" {
+        return Err("issuer token Google tidak valid".into());
+    }
+    let exp = v
+        .get("exp")
+        .and_then(|x| {
+            x.as_str()
+                .and_then(|s| s.parse::<u64>().ok())
+                .or_else(|| x.as_u64())
+        })
+        .unwrap_or(0);
+    if exp <= now_secs() {
+        return Err("token Google sudah kedaluwarsa".into());
+    }
+    let email_verified = match v.get("email_verified") {
+        Some(serde_json::Value::Bool(b)) => *b,
+        Some(serde_json::Value::String(s)) => s == "true",
+        _ => false,
+    };
+    if !email_verified {
+        return Err("email Google belum terverifikasi".into());
+    }
+    let sub = v
+        .get("sub")
+        .and_then(|x| x.as_str())
+        .filter(|s| is_valid_sub(s))
+        .ok_or_else(|| "ID pengguna Google tidak valid".to_string())?
+        .to_string();
+    let email = v
+        .get("email")
+        .and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "email Google tidak ditemukan".to_string())?
+        .to_string();
+    let name = v
+        .get("name")
+        .and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&email)
+        .to_string();
+    let picture = v
+        .get("picture")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    Ok(AuthUser {
+        sub,
+        email,
+        name,
+        picture,
+    })
+}
+
+fn user_to_json(u: &AuthUser) -> serde_json::Value {
+    serde_json::json!({
+        "sub": u.sub,
+        "email": u.email,
+        "name": u.name,
+        "picture": u.picture,
+    })
+}
+
+fn handle_auth_config(stream: &mut TcpStream) -> std::io::Result<()> {
+    let cfg = load_oauth_config();
+    let body = serde_json::json!({
+        "googleEnabled": cfg.google_enabled(),
+        "googleClientId": cfg.google_client_id,
+        "oauthRedirectEnabled": cfg.oauth_redirect_enabled(),
+        "redirectUri": format!("{}/auth/google/callback", cfg.public_base_url),
+    })
+    .to_string();
+    respond(stream, "200 OK", "application/json", &body)
+}
+
+fn handle_auth_me(stream: &mut TcpStream, req: &Request) -> std::io::Result<()> {
+    let cfg = load_oauth_config();
+    let user = current_user(req);
+    let body = serde_json::json!({
+        "authenticated": user.is_some(),
+        "googleEnabled": cfg.google_enabled(),
+        "user": user.as_ref().map(user_to_json),
+    })
+    .to_string();
+    respond(stream, "200 OK", "application/json", &body)
+}
+
+fn handle_auth_google_token(stream: &mut TcpStream, body: &str) -> std::io::Result<()> {
+    let cfg = load_oauth_config();
+    let Some(client_id) = cfg.google_client_id.as_deref() else {
+        return respond(
+            stream,
+            "503 Service Unavailable",
+            "application/json",
+            &json_error("GOOGLE_CLIENT_ID belum dikonfigurasi di server"),
+        );
+    };
+    let parsed: serde_json::Value = match serde_json::from_str(body) {
+        Ok(v) => v,
+        Err(e) => {
+            return respond(
+                stream,
+                "400 Bad Request",
+                "application/json",
+                &json_error(&e.to_string()),
+            );
+        }
+    };
+    let Some(credential) = parsed.get("credential").and_then(|v| v.as_str()) else {
+        return respond(
+            stream,
+            "400 Bad Request",
+            "application/json",
+            &json_error("missing 'credential'"),
+        );
+    };
+    let user = match verify_google_id_token(credential, client_id) {
+        Ok(u) => u,
+        Err(msg) => {
+            return respond(
+                stream,
+                "401 Unauthorized",
+                "application/json",
+                &json_error(&msg),
+            );
+        }
+    };
+    let token = match create_session_in(&data_root(), &user) {
+        Ok(t) => t,
+        Err(e) => {
+            return respond(
+                stream,
+                "500 Internal Server Error",
+                "application/json",
+                &json_error(&format!("gagal membuat sesi: {e}")),
+            );
+        }
+    };
+    let resp_body = serde_json::json!({
+        "authenticated": true,
+        "user": user_to_json(&user),
+    })
+    .to_string();
+    respond_extra(
+        stream,
+        "200 OK",
+        "application/json",
+        &session_cookie_header(&token),
+        &resp_body,
+    )
+}
+
+fn handle_auth_logout(stream: &mut TcpStream, req: &Request) -> std::io::Result<()> {
+    if let Some(tok) = extract_cookie(&req.cookie, SESSION_COOKIE_NAME) {
+        if is_valid_token(tok) {
+            let _ = std::fs::remove_file(sessions_dir().join(format!("{tok}.json")));
+        }
+    }
+    respond_extra(
+        stream,
+        "200 OK",
+        "application/json",
+        &clear_session_cookie_header(),
+        "{\"authenticated\":false}",
+    )
+}
+
+fn handle_oauth_google_start(stream: &mut TcpStream) -> std::io::Result<()> {
+    let cfg = load_oauth_config();
+    let Some(client_id) = cfg.google_client_id.as_deref() else {
+        return redirect(stream, "../wasm/?login_err=not_configured");
+    };
+    if !cfg.oauth_redirect_enabled() {
+        return redirect(stream, "../wasm/?login_err=use_gis");
+    }
+    let state = generate_random_hex(24);
+    let state_path = oauth_states_dir().join(format!("{state}.json"));
+    let _ = atomic_write(
+        &state_path,
+        serde_json::json!({ "expiresAt": now_secs() + 600 })
+            .to_string()
+            .as_bytes(),
+    );
+    let redirect_uri = format!("{}/auth/google/callback", cfg.public_base_url);
+    let url = format!(
+        "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope=openid%20email%20profile&state={}&prompt=select_account",
+        url_encode(client_id),
+        url_encode(&redirect_uri),
+        url_encode(&state),
+    );
+    redirect(stream, &url)
+}
+
+fn handle_oauth_google_callback(stream: &mut TcpStream, req: &Request) -> std::io::Result<()> {
+    let cfg = load_oauth_config();
+    let (Some(client_id), Some(client_secret)) = (
+        cfg.google_client_id.as_deref(),
+        cfg.google_client_secret.as_deref(),
+    ) else {
+        return redirect(stream, "../../wasm/?login_err=not_configured");
+    };
+    let Some(code) = query_param(&req.query, "code") else {
+        return redirect(stream, "../../wasm/?login_err=cancelled");
+    };
+    let Some(state) = query_param(&req.query, "state") else {
+        return redirect(stream, "../../wasm/?login_err=bad_state");
+    };
+    if state.len() != 48 || !state.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return redirect(stream, "../../wasm/?login_err=bad_state");
+    }
+    let state_path = oauth_states_dir().join(format!("{state}.json"));
+    let state_ok = std::fs::read_to_string(&state_path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("expiresAt").and_then(|x| x.as_u64()))
+        .is_some_and(|exp| exp > now_secs());
+    let _ = std::fs::remove_file(&state_path);
+    if !state_ok {
+        return redirect(stream, "../../wasm/?login_err=expired_state");
+    }
+
+    let redirect_uri = format!("{}/auth/google/callback", cfg.public_base_url);
+    let form = format!(
+        "code={}&client_id={}&client_secret={}&redirect_uri={}&grant_type=authorization_code",
+        url_encode(&code),
+        url_encode(client_id),
+        url_encode(client_secret),
+        url_encode(&redirect_uri),
+    );
+    let out = match Command::new("/usr/bin/curl")
+        .args([
+            "-sS",
+            "--max-time",
+            "10",
+            "-X",
+            "POST",
+            "-H",
+            "Content-Type: application/x-www-form-urlencoded",
+            "--data",
+            &form,
+            "https://oauth2.googleapis.com/token",
+        ])
+        .output()
+    {
+        Ok(o) if o.status.success() => o,
+        _ => return redirect(stream, "../../wasm/?login_err=token_exchange"),
+    };
+    let token_json: serde_json::Value = match serde_json::from_slice(&out.stdout) {
+        Ok(v) => v,
+        Err(_) => return redirect(stream, "../../wasm/?login_err=token_parse"),
+    };
+    let Some(id_token) = token_json.get("id_token").and_then(|x| x.as_str()) else {
+        return redirect(stream, "../../wasm/?login_err=no_id_token");
+    };
+    let Ok(user) = verify_google_id_token(id_token, client_id) else {
+        return redirect(stream, "../../wasm/?login_err=verify_failed");
+    };
+    let Ok(session_token) = create_session_in(&data_root(), &user) else {
+        return redirect(stream, "../../wasm/?login_err=session_error");
+    };
+    redirect_extra(
+        stream,
+        "../../wasm/?login=ok",
+        &session_cookie_header(&session_token),
+    )
 }
 
 fn is_valid_id(id: &str) -> bool {
@@ -550,7 +1200,17 @@ fn handle_save_program(
     stream: &mut TcpStream,
     explicit_id: Option<&str>,
     body: &str,
+    user: Option<&AuthUser>,
 ) -> std::io::Result<()> {
+    let cfg = load_oauth_config();
+    if cfg.google_enabled() && user.is_none() {
+        return respond(
+            stream,
+            "401 Unauthorized",
+            "application/json",
+            "{\"error\":\"login_required\",\"message\":\"Silakan masuk dengan Google untuk menyimpan program.\"}",
+        );
+    }
     if body.len() > 1 << 20 {
         return respond(
             stream,
@@ -641,16 +1301,48 @@ fn handle_save_program(
     };
 
     let path = dir.join(format!("{id}.json"));
-    let now = now_secs();
-    let created_at = if !is_new {
+    let existing = if !is_new {
         std::fs::read_to_string(&path)
             .ok()
             .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-            .and_then(|v| v.get("createdAt").and_then(|t| t.as_u64()))
-            .unwrap_or(now)
     } else {
-        now
+        None
     };
+
+    if let Some(ref ex) = existing {
+        if let Some(owner) = ex
+            .get("ownerSub")
+            .and_then(|x| x.as_str())
+            .filter(|s| !s.is_empty())
+        {
+            let req_sub = user.map(|u| u.sub.as_str());
+            if req_sub != Some(owner) {
+                return respond(
+                    stream,
+                    "403 Forbidden",
+                    "application/json",
+                    "{\"error\":\"forbidden\",\"message\":\"Program ini milik akun lain. Gunakan Fork untuk menyalin ke akun Anda.\"}",
+                );
+            }
+        }
+    }
+
+    let now = now_secs();
+    let created_at = existing
+        .as_ref()
+        .and_then(|v| v.get("createdAt").and_then(|t| t.as_u64()))
+        .unwrap_or(now);
+
+    let visibility = parsed
+        .get("visibility")
+        .and_then(|v| v.as_str())
+        .filter(|s| *s == "public" || *s == "private")
+        .or_else(|| {
+            existing
+                .as_ref()
+                .and_then(|v| v.get("visibility").and_then(|x| x.as_str()))
+        })
+        .unwrap_or("public");
 
     let (functions_count, statements_count) = program_counts(&program);
     let name = if program.name.trim().is_empty() {
@@ -659,6 +1351,10 @@ fn handle_save_program(
         program.name.clone()
     };
 
+    let owner_sub = user.map(|u| u.sub.as_str());
+    let owner_name = user.map(|u| u.name.as_str());
+    let owner_picture = user.map(|u| u.picture.as_str());
+
     let record = serde_json::json!({
         "id": id,
         "name": name,
@@ -666,6 +1362,10 @@ fn handle_save_program(
         "updatedAt": now,
         "functionsCount": functions_count,
         "statementsCount": statements_count,
+        "visibility": visibility,
+        "ownerSub": owner_sub,
+        "ownerName": owner_name,
+        "ownerPicture": owner_picture,
         "program": prog_val,
     });
     let serialized = match serde_json::to_string(&record) {
@@ -680,14 +1380,7 @@ fn handle_save_program(
         }
     };
 
-    let tmp_path = dir.join(format!(
-        "{id}.json.tmp.{}",
-        ID_SEQ.fetch_add(1, Ordering::Relaxed)
-    ));
-    if let Err(e) = std::fs::write(&tmp_path, serialized.as_bytes())
-        .and_then(|()| std::fs::rename(&tmp_path, &path))
-    {
-        let _ = std::fs::remove_file(&tmp_path);
+    if let Err(e) = atomic_write(&path, serialized.as_bytes()) {
         return respond(
             stream,
             "500 Internal Server Error",
@@ -703,6 +1396,10 @@ fn handle_save_program(
         "updatedAt": now,
         "functionsCount": functions_count,
         "statementsCount": statements_count,
+        "visibility": visibility,
+        "ownerName": owner_name,
+        "ownerPicture": owner_picture,
+        "isOwner": true,
     })
     .to_string();
     respond(
@@ -713,21 +1410,161 @@ fn handle_save_program(
     )
 }
 
-fn handle_get_program(stream: &mut TcpStream, id: &str) -> std::io::Result<()> {
+fn handle_patch_program(
+    stream: &mut TcpStream,
+    id: &str,
+    body: &str,
+    user: Option<&AuthUser>,
+) -> std::io::Result<()> {
     let path = programs_dir().join(format!("{id}.json"));
-    match std::fs::read_to_string(&path) {
-        Ok(content) => respond(stream, "200 OK", "application/json", &content),
-        Err(_) => respond(
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return respond(
             stream,
             "404 Not Found",
             "application/json",
             &json_error("program not found"),
-        ),
+        );
+    };
+    let Ok(mut record) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return respond(
+            stream,
+            "500 Internal Server Error",
+            "application/json",
+            &json_error("corrupt program record"),
+        );
+    };
+    if let Some(owner) = record
+        .get("ownerSub")
+        .and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
+    {
+        if user.map(|u| u.sub.as_str()) != Some(owner) {
+            return respond(
+                stream,
+                "403 Forbidden",
+                "application/json",
+                &json_error("forbidden"),
+            );
+        }
     }
+    let Ok(patch) = serde_json::from_str::<serde_json::Value>(body) else {
+        return respond(
+            stream,
+            "400 Bad Request",
+            "application/json",
+            &json_error("invalid json"),
+        );
+    };
+    if let Some(vis) = patch
+        .get("visibility")
+        .and_then(|x| x.as_str())
+        .filter(|s| *s == "public" || *s == "private")
+    {
+        record["visibility"] = serde_json::Value::String(vis.to_string());
+    }
+    record["updatedAt"] = serde_json::json!(now_secs());
+    if let Err(e) = atomic_write(&path, record.to_string().as_bytes()) {
+        return respond(
+            stream,
+            "500 Internal Server Error",
+            "application/json",
+            &json_error(&format!("write failed: {e}")),
+        );
+    }
+    let resp = serde_json::json!({
+        "id": id,
+        "visibility": record.get("visibility").and_then(|x| x.as_str()).unwrap_or("public"),
+    })
+    .to_string();
+    respond(stream, "200 OK", "application/json", &resp)
 }
 
-fn handle_delete_program(stream: &mut TcpStream, id: &str) -> std::io::Result<()> {
+fn handle_get_program(
+    stream: &mut TcpStream,
+    id: &str,
+    user: Option<&AuthUser>,
+) -> std::io::Result<()> {
     let path = programs_dir().join(format!("{id}.json"));
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return respond(
+            stream,
+            "404 Not Found",
+            "application/json",
+            &json_error("program not found"),
+        );
+    };
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&content) else {
+        return respond(stream, "200 OK", "application/json", &content);
+    };
+    let owner = v
+        .get("ownerSub")
+        .and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty());
+    let is_owner = match owner {
+        Some(o) => user.map(|u| u.sub.as_str()) == Some(o),
+        None => true,
+    };
+    let visibility = v
+        .get("visibility")
+        .and_then(|x| x.as_str())
+        .unwrap_or("public");
+    if visibility == "private" && !is_owner {
+        return respond(
+            stream,
+            "403 Forbidden",
+            "application/json",
+            "{\"error\":\"private\",\"message\":\"Program ini bersifat privat oleh pemiliknya.\"}",
+        );
+    }
+    // Strip internal ownerSub before returning to client, attach isOwner flag
+    if let Some(obj) = v.as_object_mut() {
+        obj.remove("ownerSub");
+        obj.insert("isOwner".into(), serde_json::Value::Bool(is_owner));
+        obj.entry("visibility".to_string())
+            .or_insert_with(|| serde_json::Value::String("public".into()));
+    }
+    respond(stream, "200 OK", "application/json", &v.to_string())
+}
+
+fn handle_delete_program(
+    stream: &mut TcpStream,
+    id: &str,
+    user: Option<&AuthUser>,
+) -> std::io::Result<()> {
+    let cfg = load_oauth_config();
+    if cfg.google_enabled() && user.is_none() {
+        return respond(
+            stream,
+            "401 Unauthorized",
+            "application/json",
+            "{\"error\":\"login_required\"}",
+        );
+    }
+    let path = programs_dir().join(format!("{id}.json"));
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return respond(
+            stream,
+            "404 Not Found",
+            "application/json",
+            &json_error("program not found"),
+        );
+    };
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+        if let Some(owner) = v
+            .get("ownerSub")
+            .and_then(|x| x.as_str())
+            .filter(|s| !s.is_empty())
+        {
+            if user.map(|u| u.sub.as_str()) != Some(owner) {
+                return respond(
+                    stream,
+                    "403 Forbidden",
+                    "application/json",
+                    &json_error("hanya pemilik yang dapat menghapus program ini"),
+                );
+            }
+        }
+    }
     match std::fs::remove_file(&path) {
         Ok(()) => respond(stream, "200 OK", "application/json", "{\"deleted\":true}"),
         Err(_) => respond(
@@ -739,7 +1576,14 @@ fn handle_delete_program(stream: &mut TcpStream, id: &str) -> std::io::Result<()
     }
 }
 
-fn list_programs_json() -> String {
+fn list_programs_json(user: Option<&AuthUser>, google_enabled: bool) -> String {
+    if google_enabled && user.is_none() {
+        return serde_json::json!({
+            "programs": [],
+            "loginRequired": true,
+        })
+        .to_string();
+    }
     let dir = programs_dir();
     let mut items: Vec<(u64, serde_json::Value)> = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&dir) {
@@ -754,6 +1598,18 @@ fn list_programs_json() -> String {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else {
                 continue;
             };
+            if let Some(u) = user {
+                let owner = v.get("ownerSub").and_then(|x| x.as_str());
+                if owner != Some(u.sub.as_str()) {
+                    continue;
+                }
+            } else if v
+                .get("ownerSub")
+                .and_then(|x| x.as_str())
+                .is_some_and(|s| !s.is_empty())
+            {
+                continue;
+            }
             let updated = v.get("updatedAt").and_then(|t| t.as_u64()).unwrap_or(0);
             let meta = serde_json::json!({
                 "id": v.get("id").and_then(|x| x.as_str()).unwrap_or(""),
@@ -762,6 +1618,7 @@ fn list_programs_json() -> String {
                 "updatedAt": updated,
                 "functionsCount": v.get("functionsCount").and_then(|x| x.as_u64()).unwrap_or(1),
                 "statementsCount": v.get("statementsCount").and_then(|x| x.as_u64()).unwrap_or(0),
+                "visibility": v.get("visibility").and_then(|x| x.as_str()).unwrap_or("public"),
             });
             items.push((updated, meta));
         }
@@ -769,7 +1626,11 @@ fn list_programs_json() -> String {
     items.sort_by_key(|a| std::cmp::Reverse(a.0));
     items.truncate(200);
     let list: Vec<serde_json::Value> = items.into_iter().map(|(_, m)| m).collect();
-    serde_json::json!({ "programs": list }).to_string()
+    serde_json::json!({
+        "programs": list,
+        "loginRequired": false,
+    })
+    .to_string()
 }
 
 fn examples_json() -> String {
@@ -936,4 +1797,49 @@ loadSample();
 "#,
         LANGS.iter().map(|l| format!("<option>{l}</option>")).collect::<String>()
     ).leak()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cookie_and_query_parsing() {
+        assert_eq!(
+            extract_cookie("a=1; flowrun_session=deadbeef; b=2", SESSION_COOKIE_NAME),
+            Some("deadbeef")
+        );
+        assert_eq!(extract_cookie("other=123", SESSION_COOKIE_NAME), None);
+        assert_eq!(
+            query_param("code=abc%2F123&state=xyz+99", "code").as_deref(),
+            Some("abc/123")
+        );
+        assert_eq!(
+            query_param("code=abc%2F123&state=xyz+99", "state").as_deref(),
+            Some("xyz 99")
+        );
+        let enc = url_encode("https://api.sltwn.sbs/flowrun/auth/google/callback");
+        assert_eq!(
+            url_decode(&enc),
+            "https://api.sltwn.sbs/flowrun/auth/google/callback"
+        );
+    }
+
+    #[test]
+    fn session_create_load_and_reject_invalid() {
+        let dir = std::env::temp_dir().join(format!("flowrun_auth_test_{}", now_secs()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let u = AuthUser {
+            sub: "1029384756".into(),
+            email: "tester@gmail.com".into(),
+            name: "Tester Google".into(),
+            picture: "https://example.com/p.png".into(),
+        };
+        let tok = create_session_in(&dir, &u).expect("create session");
+        assert!(is_valid_token(&tok));
+        assert_eq!(load_session_in(&dir, &tok), Some(u.clone()));
+        assert_eq!(load_session_in(&dir, "../etc/passwd"), None);
+        assert_eq!(load_session_in(&dir, &"0".repeat(64)), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
