@@ -152,11 +152,10 @@ impl<'a> Gen<'a> {
             }
             Statement::Input { id, .. } => {
                 let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
-                    let iso_lbl = to_graphviz_lbl(&format!("Input {lbl}"));
                     flat(&format!(
-                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{iso_lbl}\" tooltip=\"{iso_lbl}\" shape=\"parallelogram\" {}]",
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"Input {g}\" shape=\"parallelogram\" {}]",
                         pos(x, y, 0),
-                        dimensions(&iso_lbl, true),
+                        dimensions(&g, true),
                         theme.io_node.graphviz_colors()
                     ))
                 } else {
@@ -171,11 +170,10 @@ impl<'a> Gen<'a> {
             }
             Statement::Output { id, .. } => {
                 let dot = if theme.symbol_style == SymbolStyle::Iso5807 {
-                    let iso_lbl = to_graphviz_lbl(&format!("Output {lbl}"));
                     flat(&format!(
-                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{iso_lbl}\" tooltip=\"{iso_lbl}\" shape=\"parallelogram\" {}]",
+                        "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"Output {g}\" shape=\"parallelogram\" {}]",
                         pos(x, y, 0),
-                        dimensions(&iso_lbl, true),
+                        dimensions(&g, true),
                         theme.output_node.graphviz_colors()
                     ))
                 } else {
