@@ -829,16 +829,20 @@ impl Interpreter {
             return Ok(());
         }
         if tpe.is_array() {
-            let length = self.eval_text(id, length1_expr, host)?;
-            let len = length.as_integer().ok_or_else(|| {
-                eval_error(
-                    id,
-                    format!(
-                        "Unsupported array length value: '{}'. Expected Integer",
-                        length.value_and_type_string()
-                    ),
-                )
-            })?;
+            let len = if length1_expr.trim().is_empty() {
+                0
+            } else {
+                let length = self.eval_text(id, length1_expr, host)?;
+                length.as_integer().ok_or_else(|| {
+                    eval_error(
+                        id,
+                        format!(
+                            "Unsupported array length value: '{}'. Expected Integer",
+                            length.value_and_type_string()
+                        ),
+                    )
+                })?
+            };
             if len < 0 {
                 return Err(
                     eval_error(id, format!("Array length can not be negative: '{len}'")).into(),
@@ -846,8 +850,16 @@ impl Interpreter {
             }
             Ok(self.create_array(id, name, tpe, struct_name, len as usize)?)
         } else if tpe.is_matrix() {
-            let rows_value = self.eval_text(id, length1_expr, host)?;
-            let cols_value = self.eval_text(id, length2_expr, host)?;
+            let rows_value = if length1_expr.trim().is_empty() {
+                Value::Integer(0)
+            } else {
+                self.eval_text(id, length1_expr, host)?
+            };
+            let cols_value = if length2_expr.trim().is_empty() {
+                Value::Integer(0)
+            } else {
+                self.eval_text(id, length2_expr, host)?
+            };
             let (rows, cols) = match (rows_value.as_integer(), cols_value.as_integer()) {
                 (Some(r), Some(c)) => (r, c),
                 _ => {

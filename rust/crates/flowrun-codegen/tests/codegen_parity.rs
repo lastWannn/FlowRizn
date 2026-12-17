@@ -178,6 +178,10 @@ fn syntactic_fixes_are_locked_in() {
         py_in.contains("n = int(input(\"angka?\"))"),
         "python Integer input must convert with int(): {py_in}"
     );
+    assert!(
+        py_in.contains("print(\"n=\" + str(n))"),
+        "python string+int concat must wrap with str(): {py_in}"
+    );
 
     let java = generate_case("input_echo", "java");
     assert!(
@@ -220,5 +224,71 @@ fn fixtures_round_trip_through_json() {
         let json = serde_json::to_string(&program).expect("serialize");
         let again = Program::from_json(&json).unwrap_or_else(|e| panic!("reparse {fx}: {e}"));
         assert_eq!(program, again, "json round-trip drifted for {fx}");
+    }
+}
+
+#[test]
+fn python_input_echo_executes_cleanly_in_python3() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let code = generate_case("input_echo", "python");
+    let mut child2 = Command::new("python3")
+        .args(["-c", &code])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn python3 -c");
+    child2
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"42\n")
+        .expect("write stdin");
+    let out = child2.wait_with_output().expect("wait");
+    assert!(
+        out.status.success(),
+        "python3 failed:\nstderr: {}\ncode:\n{}",
+        String::from_utf8_lossy(&out.stderr),
+        code
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("n=42"), "unexpected stdout: {stdout}");
+}
+
+#[test]
+fn empty_length_array_declares_generate_for_all_13_languages() {
+    let json = r#"{
+      "id": "empty_arr_cg", "name": "EmptyArr", "version": "0.3", "revision": 1,
+      "main": {
+        "rawId": "main", "name": "main", "tpe": "Void", "parameters": [],
+        "statements": [
+          {"@type":"Begin","id":"b0"},
+          {"@type":"Declare","id":"d0","name":"v","tpe":"IntegerArray","initValue":null,"lengthValue":-1,"lengthValue1":"","lengthValue2":""},
+          {"@type":"Return","id":"r0","maybeValue":null}
+        ]
+      },
+      "functions": [],
+      "config": {}
+    }"#;
+    let prog = Program::from_json(json).expect("valid");
+    for lang_key in [
+        "java",
+        "javascript",
+        "python",
+        "scala",
+        "csharp",
+        "cpp",
+        "c",
+        "kotlin",
+        "php",
+        "swift",
+        "ruby",
+        "nodejs",
+        "golang",
+    ] {
+        let lang = language(lang_key).unwrap();
+        let res = generate(&prog, lang).unwrap_or_else(|e| panic!("{lang_key} failed: {e}"));
+        assert!(!res.text().trim().is_empty(), "{lang_key} empty");
     }
 }

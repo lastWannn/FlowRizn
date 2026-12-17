@@ -1,7 +1,10 @@
 //! `codegen/PythonGenerator.scala`.
 
 use crate::{CodeGen, Gen};
-use flowrun_core::{Builtin, ExpressionType, Function, Statement, Token, TokenType};
+use flowrun_core::{
+    Atom, Builtin, Expression, ExpressionType, Factor, Function, Statement, Term, Token, TokenType,
+    Unary,
+};
 
 pub struct Python;
 
@@ -15,6 +18,39 @@ impl CodeGen for Python {
             TokenType::Or => "or".to_string(),
             _ => token.text.clone(),
         }
+    }
+
+    fn gen_term(&self, g: &mut Gen<'_>, term: &Term) -> String {
+        let has_plus = term.factors.iter().any(|f| f.op.tpe == TokenType::Plus);
+        let is_str_concat = has_plus
+            && (is_string_factor(g, &term.factor)
+                || term.factors.iter().any(|f| is_string_factor(g, &f.factor)));
+        if !is_str_concat {
+            let mut parts = vec![self.gen_factor(g, &term.factor)];
+            for f in &term.factors {
+                parts.push(format!("{} {}", f.op.text, self.gen_factor(g, &f.factor)));
+            }
+            return parts.join(" ");
+        }
+        let wrap = |code: String, is_str: bool| -> String {
+            if is_str {
+                code
+            } else {
+                format!("str({code})")
+            }
+        };
+        let mut parts = vec![wrap(
+            self.gen_factor(g, &term.factor),
+            is_string_factor(g, &term.factor),
+        )];
+        for f in &term.factors {
+            let rendered = wrap(
+                self.gen_factor(g, &f.factor),
+                is_string_factor(g, &f.factor),
+            );
+            parts.push(format!("{} {}", f.op.text, rendered));
+        }
+        parts.join(" ")
     }
 
     fn generate(&self, g: &mut Gen<'_>) -> Result<(), String> {
@@ -426,12 +462,20 @@ fn decl_init(
     // A scalar declaration carries empty length expressions; only array and
     // matrix declarations parse them.
     let dim1 = if length_value1.trim().is_empty() {
-        String::new()
+        if tpe.is_array() || tpe.is_matrix() {
+            "0".to_string()
+        } else {
+            String::new()
+        }
     } else {
         gen.parse_gen_expr(g, length_value1)?
     };
     let dim2 = if length_value2.trim().is_empty() {
-        String::new()
+        if tpe.is_matrix() {
+            "0".to_string()
+        } else {
+            String::new()
+        }
     } else {
         gen.parse_gen_expr(g, length_value2)?
     };
@@ -446,10 +490,34 @@ fn decl_init(
         ExpressionType::Real => scalar(g, "0.0")?,
         ExpressionType::String => scalar(g, "\"\"")?,
         ExpressionType::Boolean => scalar(g, "false")?,
-        ExpressionType::IntegerArray => format!("[0] * {}", dim1),
-        ExpressionType::RealArray => format!("[0.0] * {}", dim1),
-        ExpressionType::StringArray => format!("[''] * {}", dim1),
-        ExpressionType::BooleanArray => format!("[False] * {}", dim1),
+        ExpressionType::IntegerArray => {
+            if dim1 == "0" {
+                "[]".to_string()
+            } else {
+                format!("[0] * {}", dim1)
+            }
+        }
+        ExpressionType::RealArray => {
+            if dim1 == "0" {
+                "[]".to_string()
+            } else {
+                format!("[0.0] * {}", dim1)
+            }
+        }
+        ExpressionType::StringArray => {
+            if dim1 == "0" {
+                "[]".to_string()
+            } else {
+                format!("[''] * {}", dim1)
+            }
+        }
+        ExpressionType::BooleanArray => {
+            if dim1 == "0" {
+                "[]".to_string()
+            } else {
+                format!("[False] * {}", dim1)
+            }
+        }
         ExpressionType::IntegerMatrix => format!("[ [0] * {} ] * {}", dim2, dim1),
         ExpressionType::RealMatrix => format!("[ [0.0] * {} ] * {}", dim2, dim1),
         ExpressionType::StringMatrix => format!("[ [''] * {} ] * {}", dim2, dim1),
@@ -470,4 +538,104 @@ fn decl_init(
             None => "{}".to_string(),
         },
     })
+}
+
+fn is_string_expr(g: &Gen<'_>, expr: &Expression) -> bool {
+    if !expr.bool_or_comparisons.is_empty() {
+        return false;
+    }
+    let boc = &expr.bool_or_comparison;
+    if !boc.bool_and_comparisons.is_empty() {
+        return false;
+    }
+    let bac = &boc.bool_and_comparison;
+    if !bac.num_comparisons.is_empty() {
+        return false;
+    }
+    let nc = &bac.num_comparison;
+    if nc.terms.is_some() {
+        return false;
+    }
+    let term = &nc.term;
+    is_string_factor(g, &term.factor) || term.factors.iter().any(|f| is_string_factor(g, &f.factor))
+}
+
+fn is_string_factor(g: &Gen<'_>, factor: &Factor) -> bool {
+    factor.unaries.is_empty() && is_string_unary(g, &factor.unary)
+}
+
+fn is_string_unary(g: &Gen<'_>, unary: &Unary) -> bool {
+    match unary {
+        Unary::Simple(atom) => is_string_atom(g, atom),
+        Unary::Prefixed { .. } => false,
+    }
+}
+
+fn resolve_atom_type(g: &Gen<'_>, atom: &Atom) -> Option<(ExpressionType, Option<String>)> {
+    match atom {
+        Atom::StringLit(_) => Some((ExpressionType::String, None)),
+        Atom::IntegerLit(_) => Some((ExpressionType::Integer, None)),
+        Atom::RealLit(_) => Some((ExpressionType::Real, None)),
+        Atom::TrueLit | Atom::FalseLit => Some((ExpressionType::Boolean, None)),
+        Atom::Identifier(name) => Some((g.var_type(name)?, g.var_struct_name(name))),
+        Atom::ArrayIndexAccess { name, .. } => {
+            Some((g.var_type(name)?.element(), g.var_struct_name(name)))
+        }
+        Atom::MatrixIndexAccess { name, .. } => Some((g.var_type(name)?.element(), None)),
+        Atom::IndexExpr { target, .. } => {
+            let (tpe, sname) = resolve_atom_type(g, target)?;
+            Some((tpe.element(), sname))
+        }
+        Atom::FieldAccess { target, field } => {
+            let (_, sname) = resolve_atom_type(g, target)?;
+            let def = g.program.struct_def(sname.as_deref()?)?;
+            let fdef = def.fields.iter().find(|f| f.name == *field)?;
+            Some((fdef.tpe, fdef.struct_name.clone()))
+        }
+        Atom::Parens(inner) => {
+            if is_string_expr(g, inner) {
+                Some((ExpressionType::String, None))
+            } else {
+                None
+            }
+        }
+        Atom::FunctionCall { name, .. } => {
+            if let Some(b) = flowrun_core::builtins::lookup(name) {
+                if matches!(
+                    b,
+                    Builtin::CharAt
+                        | Builtin::Substring
+                        | Builtin::ToUpper
+                        | Builtin::ToLower
+                        | Builtin::Trim
+                        | Builtin::Replace
+                        | Builtin::IntToString
+                        | Builtin::RealToString
+                        | Builtin::BoolToString
+                        | Builtin::Fixed
+                        | Builtin::VecJoin
+                        | Builtin::ReadInput
+                ) {
+                    return Some((ExpressionType::String, None));
+                }
+                return None;
+            }
+            if let Some(f) = g
+                .program
+                .all_functions()
+                .into_iter()
+                .find(|f| f.name == *name)
+            {
+                return Some((f.tpe, f.return_struct_name.clone()));
+            }
+            None
+        }
+    }
+}
+
+fn is_string_atom(g: &Gen<'_>, atom: &Atom) -> bool {
+    matches!(
+        resolve_atom_type(g, atom),
+        Some((ExpressionType::String, _))
+    )
 }

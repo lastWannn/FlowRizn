@@ -389,3 +389,30 @@ fn recursion_returning_array_assigned_to_array_variable() {
     assert_eq!(outcome, RunOutcome::Finished);
     assert_eq!(host.text(), "10,20,30,40\n");
 }
+
+#[test]
+fn declare_array_without_length_defaults_to_empty_array() {
+    let json = r#"{
+      "id": "empty_arr", "name": "EmptyArr", "version": "0.3", "revision": 1,
+      "main": {
+        "rawId": "main", "name": "main", "tpe": "Void", "parameters": [],
+        "statements": [
+          {"@type":"Begin","id":"b0"},
+          {"@type":"Declare","id":"d0","name":"v","tpe":"IntegerArray","initValue":null,"lengthValue":-1,"lengthValue1":"","lengthValue2":""},
+          {"@type":"Output","id":"o0","value":"length(v)","newline":true},
+          {"@type":"Call","id":"c0","value":"pushBack(v, 42)"},
+          {"@type":"Output","id":"o1","value":"v[0]","newline":true},
+          {"@type":"Return","id":"r0","maybeValue":null}
+        ]
+      },
+      "functions": [],
+      "config": {}
+    }"#;
+    let prog = Program::from_json(json).expect("valid");
+    let mut host = CollectingHost::default();
+    let outcome = Interpreter::new()
+        .run(&prog, &mut host)
+        .expect("run succeeds");
+    assert_eq!(outcome, RunOutcome::Finished);
+    assert_eq!(host.text(), "0\n42\n");
+}

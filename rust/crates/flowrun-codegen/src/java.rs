@@ -412,12 +412,20 @@ fn decl_init(
     // A scalar declaration carries empty length expressions; only array and
     // matrix declarations parse them.
     let dim1 = if length_value1.trim().is_empty() {
-        String::new()
+        if tpe.is_array() || tpe.is_matrix() {
+            "0".to_string()
+        } else {
+            String::new()
+        }
     } else {
         gen.parse_gen_expr(g, length_value1)?
     };
     let dim2 = if length_value2.trim().is_empty() {
-        String::new()
+        if tpe.is_matrix() {
+            "0".to_string()
+        } else {
+            String::new()
+        }
     } else {
         gen.parse_gen_expr(g, length_value2)?
     };

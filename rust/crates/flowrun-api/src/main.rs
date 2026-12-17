@@ -12,6 +12,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const SESSION_COOKIE_NAME: &str = "flowrun_session";
@@ -33,7 +34,72 @@ const EX_VECTOR_DINAMIS: &str = r#"{"id":"id_vec_dinamis_01","name":"Vector_Dina
 
 const EX_STL_DATA_STRUCTURES: &str = r#"{"id":"id_stl_p2_01","name":"Struktur_Data_STL","version":"0.3","revision":1,"structs":[{"id":"id_st_mhs2","name":"Mahasiswa","fields":[{"id":"id_f_nim","name":"nim","tpe":"String"},{"id":"id_f_nama","name":"nama","tpe":"String"},{"id":"id_f_nilai","name":"nilai","tpe":"Integer"},{"id":"id_f_tugas","name":"tugas","tpe":"IntegerArray"}]}],"functions":[],"main":{"rawId":"main","name":"main","tpe":"Void","parameters":[],"statements":[{"@type":"Begin","id":"id_p2_b"},{"@type":"Comment","id":"id_p2_c","text":"Demo Struct Constructor, Array dalam Struct, vecSortByDesc, Stack, Queue & Map"},{"@type":"Declare","id":"id_p2_d1","name":"daftar","tpe":"StructArray","structName":"Mahasiswa","initValue":null,"lengthValue":-1,"lengthValue1":"0","lengthValue2":""},{"@type":"Call","id":"id_p2_c1","value":"pushBack(daftar, Mahasiswa(\"230101\", \"Andi\", 78))"},{"@type":"Call","id":"id_p2_c2","value":"pushBack(daftar, Mahasiswa(\"230102\", \"Citra\", 95))"},{"@type":"Call","id":"id_p2_c3","value":"pushBack(daftar, Mahasiswa(\"230103\", \"Budi\", 88))"},{"@type":"Call","id":"id_p2_t1","value":"pushBack(daftar[0].tugas, 80)"},{"@type":"Call","id":"id_p2_t2","value":"pushBack(daftar[0].tugas, 90)"},{"@type":"Output","id":"id_p2_o0","value":"\"Rata tugas Andi: \" + fixed(vecAvg(daftar[0].tugas), 1)","newline":true},{"@type":"Call","id":"id_p2_sort","value":"vecSortByDesc(daftar, \"nilai\")"},{"@type":"Declare","id":"id_p2_pos","name":"posBudi","tpe":"Integer","initValue":"vecFindBy(daftar, \"nim\", \"230103\")","lengthValue":-1,"lengthValue1":"","lengthValue2":""},{"@type":"Output","id":"id_p2_o1","value":"\"Juara 1: \" + daftar[0].nama + \" (\" + daftar[0].nilai + \") | Budi di indeks \" + posBudi","newline":true},{"@type":"Declare","id":"id_p2_stk","name":"tumpukan","tpe":"IntegerArray","initValue":null,"lengthValue":-1,"lengthValue1":"0","lengthValue2":""},{"@type":"Call","id":"id_p2_sp1","value":"stackPush(tumpukan, 10)"},{"@type":"Call","id":"id_p2_sp2","value":"stackPush(tumpukan, 20)"},{"@type":"Call","id":"id_p2_sp3","value":"stackPush(tumpukan, 30)"},{"@type":"Output","id":"id_p2_o2","value":"\"Stack pop (LIFO): \" + stackPop(tumpukan) + \", top sekarang: \" + stackTop(tumpukan)","newline":true},{"@type":"Declare","id":"id_p2_que","name":"antrean","tpe":"StringArray","initValue":null,"lengthValue":-1,"lengthValue1":"0","lengthValue2":""},{"@type":"Call","id":"id_p2_qp1","value":"queuePush(antrean, \"A1\")"},{"@type":"Call","id":"id_p2_qp2","value":"queuePush(antrean, \"A2\")"},{"@type":"Call","id":"id_p2_qp3","value":"queuePush(antrean, \"A3\")"},{"@type":"Output","id":"id_p2_o3","value":"\"Queue pop (FIFO): \" + queuePop(antrean) + \", depan sekarang: \" + queueFront(antrean)","newline":true},{"@type":"Declare","id":"id_p2_map","name":"skor","tpe":"Map","initValue":null,"lengthValue":-1,"lengthValue1":"","lengthValue2":""},{"@type":"Call","id":"id_p2_ms1","value":"mapSet(skor, \"Andi\", 78)"},{"@type":"Call","id":"id_p2_ms2","value":"mapSet(skor, \"Citra\", 95)"},{"@type":"Call","id":"id_p2_ms3","value":"mapSet(skor, \"Budi\", mapGetOr(skor, \"Budi\", 80) + 8)"},{"@type":"Output","id":"id_p2_o4","value":"\"Map (\" + mapSize(skor) + \"): Citra=\" + mapGet(skor, \"Citra\") + \", Budi=\" + mapGet(skor, \"Budi\") + \" | ada Dini? \" + mapHas(skor, \"Dini\")","newline":true},{"@type":"Return","id":"id_p2_r","maybeValue":null}]},"config":{"showDebugVars":true,"useInputPrompt":false,"echoEnteredValue":false,"showIoBtns":true,"showFunctions":true,"lang":"c++","showGenCode":true}}"#;
 
+const EX_RECURSION: &str = r#"{"id":"id_rec_tpl_01","name":"Rekursi Faktorial & Deret","version":"0.3","revision":1,"structs":[],"functions":[{"rawId":"id_fn_fakt","name":"faktorial","tpe":"Integer","parameters":[{"id":"id_fp_n","name":"n","tpe":"Integer"}],"statements":[{"@type":"Begin","id":"id_fb_1"},{"@type":"If","id":"id_fif_1","condition":"n <= 1","trueBlock":{"id":"id_ft_1","statements":[{"@type":"Return","id":"id_fr_base","maybeValue":"1"}]},"falseBlock":{"id":"id_ff_1","statements":[{"@type":"Return","id":"id_fr_rec","maybeValue":"n * faktorial(n - 1)"}]}},{"@type":"Return","id":"id_fr_end","maybeValue":"1"}]},{"rawId":"id_fn_deret","name":"buatDeret","tpe":"IntegerArray","parameters":[{"id":"id_dp_n","name":"n","tpe":"Integer"}],"statements":[{"@type":"Begin","id":"id_db_1"},{"@type":"Declare","id":"id_dd_1","name":"arr","tpe":"IntegerArray","initValue":null,"lengthValue":-1,"lengthValue1":"0","lengthValue2":""},{"@type":"If","id":"id_dif_1","condition":"n <= 0","trueBlock":{"id":"id_dt_1","statements":[{"@type":"Return","id":"id_dr_base","maybeValue":"arr"}]},"falseBlock":{"id":"id_df_1","statements":[{"@type":"Assign","id":"id_da_1","name":"arr","value":"buatDeret(n - 1)"},{"@type":"Call","id":"id_dc_1","value":"pushBack(arr, n * 10)"},{"@type":"Return","id":"id_dr_rec","maybeValue":"arr"}]}},{"@type":"Return","id":"id_dr_end","maybeValue":"arr"}]}],"main":{"rawId":"main","name":"main","tpe":"Void","parameters":[],"statements":[{"@type":"Begin","id":"id_rm_b"},{"@type":"Comment","id":"id_rm_c","text":"Contoh rekursi skalar (faktorial) dan rekursi yang mengembalikan array"},{"@type":"Declare","id":"id_rm_d1","name":"f","tpe":"Integer","initValue":"faktorial(5)","lengthValue":-1,"lengthValue1":"","lengthValue2":""},{"@type":"Output","id":"id_rm_o1","value":"\"5! = \" + f","newline":true},{"@type":"Declare","id":"id_rm_d2","name":"deret","tpe":"IntegerArray","initValue":null,"lengthValue":-1,"lengthValue1":"0","lengthValue2":""},{"@type":"Assign","id":"id_rm_a2","name":"deret","value":"buatDeret(4)"},{"@type":"Output","id":"id_rm_o2","value":"\"Deret rekursif: [\" + vecJoin(deret, \", \") + \"]\"","newline":true},{"@type":"Return","id":"id_rm_r","maybeValue":null}]},"config":{"showDebugVars":true,"useInputPrompt":false,"echoEnteredValue":false,"showIoBtns":true,"showFunctions":true,"lang":"python","showGenCode":true}}"#;
+
 static ID_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn fnv1a_hash(chunks: &[&[u8]]) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for chunk in chunks {
+        for &b in *chunk {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x100000001b3);
+        }
+    }
+    format!("{h:016x}")
+}
+
+fn file_sig(p: &Path) -> (u64, u128) {
+    let Ok(m) = std::fs::metadata(p) else {
+        return (0, 0);
+    };
+    let mt = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    (m.len(), mt)
+}
+
+/// Content-addressed version tag for the WASM bundle (`flowrun_wasm_bg.wasm` + `flowrun_wasm.js`).
+/// Recomputes automatically whenever either file changes on disk so Cloudflare/browsers
+/// never pair a stale cached JS glue file with a newly built `.wasm`.
+type WasmSig = (u64, u128, u64, u128);
+type WasmCacheEntry = Option<(WasmSig, String)>;
+
+fn wasm_version_tag() -> String {
+    static CACHE: OnceLock<Mutex<WasmCacheEntry>> = OnceLock::new();
+    let (static_root, _) = static_roots();
+    let wasm_path = static_root.join("wasm/flowrun_wasm_bg.wasm");
+    let js_path = static_root.join("wasm/flowrun_wasm.js");
+    let (wl, wm) = file_sig(&wasm_path);
+    let (jl, jm) = file_sig(&js_path);
+    let sig = (wl, wm, jl, jm);
+    let lock = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((cached_sig, tag)) = guard.as_ref() {
+            if *cached_sig == sig {
+                return tag.clone();
+            }
+        }
+    }
+    let wb = std::fs::read(&wasm_path).unwrap_or_default();
+    let jb = std::fs::read(&js_path).unwrap_or_default();
+    let tag = if wb.is_empty() && jb.is_empty() {
+        "dev".to_string()
+    } else {
+        fnv1a_hash(&[&wb, &jb])
+    };
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((sig, tag.clone()));
+    }
+    tag
+}
+
+fn rendered_editor_html() -> String {
+    WASM_EDITOR_HTML.replace("__WASM_VER__", &wasm_version_tag())
+}
 
 /// The Rust/WASM editor page: same engine, served entirely by this binary
 /// (the .wasm and its JS glue live in docs/static/wasm/).
@@ -266,20 +332,16 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
     match (method, req.path.as_str()) {
         // The Rust/WASM editor is served directly at the base URL (no /wasm/ prefix needed).
         ("GET", "/") | ("GET", "/index.html") => {
+            let html = rendered_editor_html();
             if is_head {
                 respond_head_only(
                     &mut stream,
                     "200 OK",
                     "text/html; charset=utf-8",
-                    WASM_EDITOR_HTML.len(),
+                    html.len(),
                 )
             } else {
-                respond(
-                    &mut stream,
-                    "200 OK",
-                    "text/html; charset=utf-8",
-                    WASM_EDITOR_HTML,
-                )
+                respond(&mut stream, "200 OK", "text/html; charset=utf-8", &html)
             }
         }
         // Backwards-compatible redirect from legacy /wasm or /wasm/ links to root, preserving query string.
@@ -547,7 +609,16 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                     .filter(|p| p.starts_with('/'))
                     .unwrap_or(&req.path);
                 if let Some((gzipped, resp)) = serve_static(asset_path, req.accept_gzip) {
-                    return respond_bytes(&mut stream, resp.0, resp.1, resp.2, gzipped, is_head);
+                    let has_ver = query_param(&req.query, "v").is_some_and(|v| !v.is_empty());
+                    return respond_bytes(
+                        &mut stream,
+                        resp.0,
+                        resp.1,
+                        resp.2,
+                        gzipped,
+                        is_head,
+                        has_ver,
+                    );
                 }
             }
             respond(
@@ -620,11 +691,18 @@ fn serve_static(path: &str, accept_gzip: bool) -> Option<(bool, StaticResponse)>
     if meta.len() > 32 << 20 {
         return None;
     }
-    // Prefer the precompressed sibling (`file.gz`) when the client accepts it:
-    // wasm/graphviz assets halve in size, and tailnet transfers dominate load time.
+    // Prefer the precompressed sibling (`file.gz`) when the client accepts it AND
+    // the `.gz` file is at least as new as the uncompressed source file.
     if accept_gzip {
-        if let Ok(gz) = std::fs::read(static_root.join(format!("{rel}.gz"))) {
-            return Some((true, (content_type_of(rel), "200 OK", gz)));
+        let gz_path = static_root.join(format!("{rel}.gz"));
+        let gz_fresh = std::fs::metadata(&gz_path)
+            .ok()
+            .and_then(|gm| Some((gm.modified().ok()?, meta.modified().ok()?)))
+            .is_some_and(|(gm, sm)| gm >= sm);
+        if gz_fresh {
+            if let Ok(gz) = std::fs::read(&gz_path) {
+                return Some((true, (content_type_of(rel), "200 OK", gz)));
+            }
         }
     }
     let body = std::fs::read(&full).ok()?;
@@ -638,14 +716,20 @@ fn respond_bytes(
     body: Vec<u8>,
     gzipped: bool,
     head_only: bool,
+    immutable: bool,
 ) -> std::io::Result<()> {
     let encoding = if gzipped {
         "Content-Encoding: gzip\r\n"
     } else {
         ""
     };
+    let cache = if immutable {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache, no-store, must-revalidate"
+    };
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-cache\r\n{encoding}Content-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: {cache}\r\nVary: Accept-Encoding\r\n{encoding}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes())?;
@@ -1816,20 +1900,26 @@ fn examples_json() -> String {
             EX_FUNCTIONS,
         ),
         (
+            "recursion",
+            "Rekursi Faktorial & Deret",
+            "Contoh fungsi rekursif faktorial(n) dan rekursi yang mengembalikan array",
+            EX_RECURSION,
+        ),
+        (
             "arrays",
-            "Array & Indeks",
-            "Deklarasi array, pengisian data dalam loop, dan pembacaan elemen",
+            "Array & Matriks",
+            "Deklarasi array dan matriks, pengisian data dalam loop, serta pembacaan elemen",
             EX_ARRAYS,
         ),
         (
-            "input_math",
+            "input_string",
             "Input & String",
             "Membaca nama dan umur, manipulasi string, serta percabangan If dewasa/anak",
             EX_INPUT,
         ),
         (
             "ctime_benchmark",
-            "Benchmark Waktu (<ctime>)",
+            "Benchmark Waktu (ctime)",
             "Mengukur waktu eksekusi dengan clock(), clocksPerSec(), min/max, dan fixed()",
             EX_CTIME_BENCH,
         ),
@@ -1841,20 +1931,27 @@ fn examples_json() -> String {
         ),
         (
             "vector_dinamis",
-            "Vector Dinamis (<vector>)",
+            "Vector Dinamis",
             "Array dinamis ala C++ STL: pushBack, popBack, vecInsert, vecSort, vecSum, vecJoin",
             EX_VECTOR_DINAMIS,
         ),
         (
             "stl_data_structures",
-            "Struktur Data STL & Struct Modern",
+            "Struktur Data STL & Struct",
             "Konstruktor struct, array di dalam struct, vecSortByDesc, Stack, Queue & Map",
             EX_STL_DATA_STRUCTURES,
         ),
     ];
     let mut out = Vec::new();
     for (slug, title, desc, raw) in raw_list {
-        if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) {
+        if let Ok(mut val) = serde_json::from_str::<serde_json::Value>(raw) {
+            // Keep the loaded project's name consistent with the template card title.
+            if let Some(obj) = val.as_object_mut() {
+                obj.insert(
+                    "name".to_string(),
+                    serde_json::Value::String(title.to_string()),
+                );
+            }
             out.push(serde_json::json!({
                 "slug": slug,
                 "title": title,
@@ -2057,6 +2154,7 @@ mod tests {
                 b"0123456789".to_vec(),
                 true,
                 true,
+                true,
             )
             .expect("write head");
         });
@@ -2069,7 +2167,29 @@ mod tests {
         assert!(head.starts_with("HTTP/1.1 200 OK"));
         assert!(head.contains("Content-Type: application/wasm"));
         assert!(head.contains("Content-Encoding: gzip"));
+        assert!(head.contains("Vary: Accept-Encoding"));
+        assert!(head.contains("immutable"));
         assert!(head.contains("Content-Length: 10"));
         assert!(body.is_empty());
+    }
+
+    #[test]
+    fn examples_all_align_title_and_project_name_and_include_recursion() {
+        let data: serde_json::Value = serde_json::from_str(&examples_json()).expect("valid json");
+        let list = data["examples"].as_array().expect("array");
+        assert!(list.len() >= 11);
+        for ex in list {
+            let title = ex["title"].as_str().unwrap();
+            let pname = ex["program"]["name"].as_str().unwrap();
+            assert_eq!(
+                title, pname,
+                "template title must equal loaded program.name"
+            );
+            assert!(
+                title.chars().count() <= 30,
+                "title too long for 30-char input: {title}"
+            );
+        }
+        assert!(list.iter().any(|e| e["slug"] == "recursion"));
     }
 }

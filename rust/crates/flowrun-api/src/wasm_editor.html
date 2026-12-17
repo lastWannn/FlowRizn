@@ -4214,7 +4214,7 @@
             check_expr,
             validate_program,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261217a';
+        } from './wasm/flowrun_wasm.js?v=__WASM_VER__';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -4367,6 +4367,23 @@
         let lastCodeText = '';
         let gv = null;
         let baseZoomK = 1;
+        let lastRenderedContext = '';
+        let wasSmallClamped = false;
+        let prevClampedK = null;
+
+        function destroyGraphvizInstance() {
+            if (gv && typeof gv.destroy === 'function') {
+                try { gv.destroy(); } catch (_) {}
+            }
+            if (el && el.drawArea) {
+                try { delete el.drawArea.__graphviz__; } catch (_) {}
+                el.drawArea.innerHTML = '';
+            }
+            gv = null;
+            wasSmallClamped = false;
+            prevClampedK = null;
+            baseZoomK = 1;
+        }
         let mobilePaletteManual = null;
         let lastWasMobile = window.innerWidth < 768;
         const isMobileViewport = () => window.innerWidth < 768;
@@ -4577,6 +4594,8 @@
         function defaultDockState() {
             return {
                 showOutput: true,
+                showFunctions: true,
+                showGenCode: true,
                 paletteCollapsed: false,
                 symbolStyle: 'iso',
                 docks: { functions: 'left', output: 'right', code: 'right' },
@@ -4597,6 +4616,8 @@
                 const p = JSON.parse(raw);
                 if (p && p.docks && p.sizes) {
                     if (typeof p.showOutput === 'boolean') def.showOutput = p.showOutput;
+                    if (typeof p.showFunctions === 'boolean') def.showFunctions = p.showFunctions;
+                    if (typeof p.showGenCode === 'boolean') def.showGenCode = p.showGenCode;
                     if (typeof p.paletteCollapsed === 'boolean') def.paletteCollapsed = p.paletteCollapsed;
                     if (p.symbolStyle === 'iso' || p.symbolStyle === 'classic') def.symbolStyle = p.symbolStyle;
                     for (const k of ['functions', 'output', 'code']) {
@@ -4638,8 +4659,8 @@
 
         function isPanelVisible(key) {
             if (key === 'output') return dockState.showOutput !== false;
-            if (key === 'functions') return !!program.config.showFunctions;
-            if (key === 'code') return !!program.config.showGenCode;
+            if (key === 'functions') return dockState.showFunctions !== false;
+            if (key === 'code') return dockState.showGenCode !== false;
             return false;
         }
 
@@ -4775,7 +4796,9 @@
         function resetDockLayout() {
             dockState = defaultDockState();
             saveDockState();
-            updateLayout();
+            program.config.showFunctions = dockState.showFunctions;
+            program.config.showGenCode = dockState.showGenCode;
+            syncConfigControls();
             scheduleDiagram();
         }
 
@@ -4870,8 +4893,8 @@
             const cbF = layoutPopover.querySelector('.lp-cb-functions');
             const cbC = layoutPopover.querySelector('.lp-cb-code');
             if (cbO) cbO.checked = outVis;
-            if (cbF) cbF.checked = !!program.config.showFunctions;
-            if (cbC) cbC.checked = !!program.config.showGenCode;
+            if (cbF) cbF.checked = dockState.showFunctions !== false;
+            if (cbC) cbC.checked = dockState.showGenCode !== false;
         }
 
         function isCompactViewport() {
@@ -5022,8 +5045,11 @@
 
         function syncConfigControls() {
             const c = program.config;
-            el.showFunctionsCheckbox.checked = !!c.showFunctions;
-            el.showCodeCheckbox.checked = !!c.showGenCode;
+            // Keep persisted workspace panel visibility across reloads & template changes
+            c.showFunctions = dockState.showFunctions !== false;
+            c.showGenCode = dockState.showGenCode !== false;
+            el.showFunctionsCheckbox.checked = c.showFunctions;
+            el.showCodeCheckbox.checked = c.showGenCode;
             el.showDebugVarsCheckbox.checked = !!c.showDebugVars;
             el.showIoBtnsCheckbox.checked = !!c.showIoBtns;
             el.useInputPromptCheckbox.checked = !!c.useInputPrompt;
@@ -5707,7 +5733,7 @@
             setTimeout(updateZoomBadge, 210);
         }
 
-        function clampSmallDiagramZoom(graphvizInst) {
+        function clampSmallDiagramZoom(graphvizInst, freshOrig) {
             const svg = el.drawArea.querySelector('svg');
             const g0 = svg && svg.querySelector('g.graph');
             const zb = graphvizInst && graphvizInst.zoomBehavior && graphvizInst.zoomBehavior();
@@ -5718,17 +5744,31 @@
             const bbox = g0.getBBox();
             if (!bbox || bbox.width <= 0 || bbox.height <= 0) return;
             const curT = d3.zoomTransform(svg);
-            const effectivePxPerPt = vp.svgScale * curT.k;
-            // Prevent tiny diagrams (e.g. Begin -> End) from blowing up huge at 100%
-            if (effectivePxPerPt > 1.75) {
-                const clampedK = 1.5 / vp.svgScale;
-                const targetPxW = bbox.width * vp.svgScale * clampedK;
-                const nextT = computeGraphTransform(svg, g0, targetPxW, 36);
-                if (nextT) {
-                    zSel.call(zb.transform, nextT);
-                    graphvizInst._originalTransform = nextT;
-                    baseZoomK = nextT.k;
+            const prevBase = (wasSmallClamped && prevClampedK) ? prevClampedK : ((freshOrig && freshOrig.k) ? freshOrig.k : 1);
+            const userManuallyZoomed = prevBase > 0 && Math.abs((curT.k / prevBase) - 1) > 0.04;
+            if (vp.svgScale > 1.75) {
+                if (!wasSmallClamped || !userManuallyZoomed) {
+                    const clampedK = 1.5 / vp.svgScale;
+                    const targetPxW = bbox.width * vp.svgScale * clampedK;
+                    const nextT = computeGraphTransform(svg, g0, targetPxW, 36);
+                    if (nextT) {
+                        zSel.call(zb.transform, nextT);
+                        graphvizInst._originalTransform = nextT;
+                        baseZoomK = nextT.k;
+                        prevClampedK = nextT.k;
+                        wasSmallClamped = true;
+                    }
+                } else if (prevClampedK) {
+                    baseZoomK = prevClampedK;
                 }
+            } else if (wasSmallClamped) {
+                // Diagram grew out of tiny Begin->End size: restore clean 100% fit!
+                wasSmallClamped = false;
+                prevClampedK = null;
+                const orig = freshOrig || d3.zoomIdentity;
+                graphvizInst._originalTransform = orig;
+                zSel.call(zb.transform, orig);
+                baseZoomK = orig.k || 1;
             }
         }
 
@@ -5758,16 +5798,16 @@
                         });
                     }
                     const zSel = this.zoomSelection && this.zoomSelection();
+                    const freshOrig = this._originalTransform;
                     if (zSel && !zSel.empty()) {
                         zSel.on('dblclick.zoom', null);
-                        const orig = this._originalTransform;
-                        if (orig && orig.k) baseZoomK = orig.k;
+                        if (freshOrig && freshOrig.k) baseZoomK = freshOrig.k;
                         else {
                             const t = d3.zoomTransform(zSel.node());
                             if (t && t.k) baseZoomK = t.k;
                         }
                     }
-                    clampSmallDiagramZoom(this);
+                    clampSmallDiagramZoom(this, freshOrig);
                     updateZoomBadge();
                 });
             }
@@ -5811,6 +5851,13 @@
                 el.drawArea.innerHTML = `<pre style="color:#d43627;padding:1rem">${String(e)}</pre>`;
                 return;
             }
+            // Switching function or program/template destroys the cached d3-graphviz instance
+            // (__graphviz__) so prior zoom transforms (e.g. clamped Begin->End k=0.22) never carry over.
+            const ctxKey = `${program.id || ''}:${viewFun || 'main'}`;
+            if (ctxKey !== lastRenderedContext) {
+                lastRenderedContext = ctxKey;
+                destroyGraphvizInstance();
+            }
             const renderOnce = () => {
                 const g = getGraphviz();
                 const w = el.drawArea.clientWidth;
@@ -5825,8 +5872,7 @@
                 renderOnce();
             } catch (_) {
                 // Self-heal if d3-graphviz internal DOM diff ever gets out of sync
-                gv = null;
-                el.drawArea.innerHTML = '';
+                destroyGraphvizInstance();
                 try {
                     renderOnce();
                 } catch (err2) {
@@ -6773,7 +6819,7 @@
                         : null;
                     const initInp = makeExprInput(10, s.initValue ?? '', s.tpe === 'Struct' ? 'opsional' : '123', v => { s.initValue = v ? v : null; });
                     const curLen1 = s.lengthValue1 || (s.lengthValue && s.lengthValue !== -1 ? String(s.lengthValue) : '');
-                    const len1 = makeExprInput(10, curLen1, '5', v => { s.lengthValue1 = v; });
+                    const len1 = makeExprInput(10, curLen1, '0 (kosong)', v => { s.lengthValue1 = v; });
                     const len2 = makeExprInput(10, s.lengthValue2 ?? '', '5', v => { s.lengthValue2 = v; });
                     el.stmtOutput.innerText = '';
                     if (s.tpe === 'StructArray') {
@@ -9265,9 +9311,18 @@
                         listEl.append(card);
                     }
                 } else {
-                    const filtered = exampleItems.filter(ex =>
-                        !q || String(ex.title || '').toLowerCase().includes(q) || String(ex.description || '').toLowerCase().includes(q)
-                    );
+                    const normQ = q.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+                    const filtered = exampleItems.filter(ex => {
+                        if (!normQ) return true;
+                        const fnNames = (ex.program?.functions || []).map(f => f.name || '').join(' ');
+                        const stNames = (ex.program?.structs || []).map(s => s.name || '').join(' ');
+                        const hay = [ex.title, ex.description, ex.slug, ex.program?.name, fnNames, stNames]
+                            .filter(Boolean)
+                            .join(' ')
+                            .toLowerCase()
+                            .replace(/[_-]+/g, ' ');
+                        return hay.includes(normQ) || hay.replace(/\s+/g, '').includes(normQ.replace(/\s+/g, ''));
+                    });
                     if (!filtered.length) {
                         const empty = document.createElement('div');
                         empty.className = 'fm-empty';
@@ -9591,16 +9646,16 @@
                     pill.title = DOCK_LABELS[side];
                     pill.innerHTML = DOCK_SVGS[side];
                     pill.onclick = () => {
-                        if (key === 'functions' && !program.config.showFunctions) {
-                            const snap = snapshot();
+                        if (key === 'functions' && dockState.showFunctions === false) {
+                            dockState.showFunctions = true;
+                            saveDockState();
                             program.config.showFunctions = true;
-                            commitChange(snap);
                             syncConfigControls();
                         }
-                        if (key === 'code' && !program.config.showGenCode) {
-                            const snap = snapshot();
+                        if (key === 'code' && dockState.showGenCode === false) {
+                            dockState.showGenCode = true;
+                            saveDockState();
                             program.config.showGenCode = true;
-                            commitChange(snap);
                             syncConfigControls();
                         }
                         setPanelDock(key, side);
@@ -9618,16 +9673,16 @@
                 scheduleDiagram();
             };
             layoutPopover.querySelector('.lp-cb-functions').onchange = e => {
-                const snap = snapshot();
+                dockState.showFunctions = e.target.checked;
+                saveDockState();
                 program.config.showFunctions = e.target.checked;
-                commitChange(snap);
                 syncConfigControls();
                 scheduleDiagram();
             };
             layoutPopover.querySelector('.lp-cb-code').onchange = e => {
-                const snap = snapshot();
+                dockState.showGenCode = e.target.checked;
+                saveDockState();
                 program.config.showGenCode = e.target.checked;
-                commitChange(snap);
                 syncConfigControls();
                 scheduleDiagram();
             };
@@ -10098,6 +10153,14 @@
 
             const wireConfigCheckbox = (checkbox, key, refreshStmt, refitDiagram) => {
                 checkbox.oninput = () => {
+                    if (key === 'showFunctions' || key === 'showGenCode') {
+                        dockState[key] = checkbox.checked;
+                        saveDockState();
+                        program.config[key] = checkbox.checked;
+                        updateLayout();
+                        if (refitDiagram) scheduleDiagram();
+                        return;
+                    }
                     const snap = snapshot();
                     program.config[key] = checkbox.checked;
                     commitChange(snap);
@@ -10380,12 +10443,20 @@
             initElements();
             attachListeners();
             try {
-                await initWasm({ module_or_path: './wasm/flowrun_wasm_bg.wasm?v=20261217a' });
+                await initWasm({ module_or_path: './wasm/flowrun_wasm_bg.wasm?v=__WASM_VER__' });
                 wasmReady = true;
-            } catch (e) {
-                window.__boot = 'err:' + e;
-                showRuntimeError('WASM failed to load: ' + e, false);
-                return;
+            } catch (firstErr) {
+                // Self-heal once with cache-bypassing fetch in case an intermediate proxy served a stale bundle
+                try {
+                    const freshRes = await fetch('./wasm/flowrun_wasm_bg.wasm?v=__WASM_VER__&r=' + Date.now(), { cache: 'reload' });
+                    if (!freshRes.ok) throw new Error('HTTP ' + freshRes.status);
+                    await initWasm({ module_or_path: freshRes });
+                    wasmReady = true;
+                } catch (e) {
+                    window.__boot = 'err:' + (e || firstErr);
+                    showRuntimeError('WASM gagal dimuat (coba muat ulang halaman): ' + (e || firstErr), false);
+                    return;
+                }
             }
 
             const LANG_LABELS = {

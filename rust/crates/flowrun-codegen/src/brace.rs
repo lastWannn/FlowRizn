@@ -235,14 +235,17 @@ pub fn gen_statement<L: Brace>(lang: &L, g: &mut Gen<'_>, stmt: &Statement) -> R
         } => {
             g.declare_struct(id, name, *tpe, struct_name.clone());
             let local = lang.var_name(name);
-            let init = lang.decl_init(
-                g,
-                &local,
-                *tpe,
-                init_value.as_deref(),
-                length_value1,
-                length_value2,
-            )?;
+            let len1 = if length_value1.trim().is_empty() && (tpe.is_array() || tpe.is_matrix()) {
+                "0"
+            } else {
+                length_value1.as_str()
+            };
+            let len2 = if length_value2.trim().is_empty() && tpe.is_matrix() {
+                "0"
+            } else {
+                length_value2.as_str()
+            };
+            let init = lang.decl_init(g, &local, *tpe, init_value.as_deref(), len1, len2)?;
             let line = lang.declare_line(g, &local, *tpe, &init);
             g.add_line_for(&line, id);
         }
