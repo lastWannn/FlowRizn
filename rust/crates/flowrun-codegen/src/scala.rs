@@ -48,7 +48,10 @@ impl CodeGen for Scala {
             Builtin::NowMs => "(System.nanoTime() / 1000000.0)".to_string(),
             Builtin::NowUs => "(System.nanoTime() / 1000.0)".to_string(),
             Builtin::ElapsedMs => format!("((System.nanoTime() / 1000000.0) - ({}))", arg(args, 0)),
-            Builtin::ElapsedSec => format!("(((System.nanoTime() / 1000.0) - ({})) / 1000000.0)", arg(args, 0)),
+            Builtin::ElapsedSec => format!(
+                "(((System.nanoTime() / 1000.0) - ({})) / 1000000.0)",
+                arg(args, 0)
+            ),
             Builtin::Round => format!("math.round(({}).toDouble).toDouble", arg(args, 0)),
             Builtin::Trunc => format!("({}).toLong.toDouble", arg(args, 0)),
             Builtin::Cbrt => format!("math.cbrt({})", arg(args, 0)),
@@ -61,28 +64,56 @@ impl CodeGen for Scala {
             Builtin::Fmod => format!("(({}) % ({}))", arg(args, 0), arg(args, 1)),
             Builtin::Min => format!("math.min({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Max => format!("math.max({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::Clamp => format!("math.max({}, math.min({}, {}))", arg(args, 1), arg(args, 0), arg(args, 2)),
+            Builtin::Clamp => format!(
+                "math.max({}, math.min({}, {}))",
+                arg(args, 1),
+                arg(args, 0),
+                arg(args, 2)
+            ),
             Builtin::Gcd => format!("gcd({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Lcm => format!("lcm({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::RandomRange => format!("({0} + Random.nextInt(({1}) - ({0}) + 1))", arg(args, 0), arg(args, 1)),
+            Builtin::RandomRange => format!(
+                "({0} + Random.nextInt(({1}) - ({0}) + 1))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::RandomReal => "Random.nextDouble()".to_string(),
-            Builtin::Substring => format!("{}.substring({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Substring => format!(
+                "{}.substring({}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IndexOf => format!("{}.indexOf({})", arg(args, 0), arg(args, 1)),
             Builtin::Contains => format!("{}.contains({})", arg(args, 0), arg(args, 1)),
             Builtin::ToUpper => format!("{}.toUpperCase", arg(args, 0)),
             Builtin::ToLower => format!("{}.toLowerCase", arg(args, 0)),
             Builtin::Trim => format!("{}.trim", arg(args, 0)),
-            Builtin::Replace => format!("{}.replace({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Replace => format!(
+                "{}.replace({}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IntToReal => format!("({}).toDouble", arg(args, 0)),
             Builtin::IntToString => format!("({}).toString", arg(args, 0)),
             Builtin::RealToString => format!("({}).toString", arg(args, 0)),
             Builtin::StringToReal => format!("({}).toDouble", arg(args, 0)),
             Builtin::BoolToString => format!("({}).toString", arg(args, 0)),
-            Builtin::Fixed => format!("String.format(s\"%.${{{}}}f\", ({}).toDouble.asInstanceOf[AnyRef])", arg(args, 1), arg(args, 0)),
+            Builtin::Fixed => format!(
+                "String.format(s\"%.${{{}}}f\", ({}).toDouble.asInstanceOf[AnyRef])",
+                arg(args, 1),
+                arg(args, 0)
+            ),
             // <vector>
             Builtin::PushBack => format!("{}.append({})", arg(args, 0), arg(args, 1)),
-            Builtin::PopBack => format!("{v}.remove({v}.length - 1)", v=arg(args, 0)),
-            Builtin::VecInsert => format!("{}.insert({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::PopBack => format!("{v}.remove({v}.length - 1)", v = arg(args, 0)),
+            Builtin::VecInsert => format!(
+                "{}.insert({}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecErase => format!("{}.remove({})", arg(args, 0), arg(args, 1)),
             Builtin::VecClear => format!("{}.clear()", arg(args, 0)),
             Builtin::VecResize => format!("vecResize({}, {})", arg(args, 0), arg(args, 1)),
@@ -95,7 +126,12 @@ impl CodeGen for Scala {
             Builtin::VecReverse => format!("{}.reverseInPlace()", arg(args, 0)),
             Builtin::VecFind => format!("{}.indexOf({})", arg(args, 0), arg(args, 1)),
             Builtin::VecContains => format!("{}.contains({})", arg(args, 0), arg(args, 1)),
-            Builtin::VecSwap => format!("vecSwap({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSwap => format!(
+                "vecSwap({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecSum => format!("{}.sum", arg(args, 0)),
             Builtin::VecMin => format!("{}.min", arg(args, 0)),
             Builtin::VecMax => format!("{}.max", arg(args, 0)),
@@ -103,20 +139,45 @@ impl CodeGen for Scala {
             Builtin::VecSortDesc => format!("{}.sortInPlace()(Ordering.reverse)", arg(args, 0)),
             Builtin::VecSortBy => format!("vecSortBy({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecSortByDesc => format!("vecSortByDesc({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
-            Builtin::VecAvg => format!("({v}.sum.toDouble / {v}.length)", v=arg(args, 0)),
-            Builtin::StackPush | Builtin::QueuePush => format!("{}.append({})", arg(args, 0), arg(args, 1)),
-            Builtin::StackPop => format!("{v}.remove({v}.length - 1)", v=arg(args, 0)),
+            Builtin::VecFindBy => format!(
+                "vecFindBy({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::VecAvg => format!("({v}.sum.toDouble / {v}.length)", v = arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => {
+                format!("{}.append({})", arg(args, 0), arg(args, 1))
+            }
+            Builtin::StackPop => format!("{v}.remove({v}.length - 1)", v = arg(args, 0)),
             Builtin::StackTop | Builtin::QueueBack => format!("{}.last", arg(args, 0)),
             Builtin::StackSize | Builtin::QueueSize => format!("{}.length", arg(args, 0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.isEmpty", arg(args, 0)),
             Builtin::QueuePop => format!("{}.remove(0)", arg(args, 0)),
             Builtin::QueueFront => format!("{}.head", arg(args, 0)),
-            Builtin::MapSet => format!("{}.update(String.valueOf({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapSet => format!(
+                "{}.update(String.valueOf({}), {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapGet => format!("{}(String.valueOf({}))", arg(args, 0), arg(args, 1)),
-            Builtin::MapGetOr => format!("{}.getOrElse(String.valueOf({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
-            Builtin::MapHas => format!("{}.contains(String.valueOf({}))", arg(args, 0), arg(args, 1)),
-            Builtin::MapDel => format!("{}.remove(String.valueOf({})).isDefined", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!(
+                "{}.getOrElse(String.valueOf({}), {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::MapHas => format!(
+                "{}.contains(String.valueOf({}))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
+            Builtin::MapDel => format!(
+                "{}.remove(String.valueOf({})).isDefined",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::MapClear => format!("{}.clear()", arg(args, 0)),
             Builtin::MapSize => format!("{}.size", arg(args, 0)),
             Builtin::MapKeys => format!("{}.keys.toArray", arg(args, 0)),
@@ -263,7 +324,9 @@ impl Brace for Scala {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "AnyRef".into());
                 format!("Array.fill({d1})(new {sname}())")
             }
-            ExpressionType::Map => "scala.collection.mutable.LinkedHashMap[String, Any]()".to_string(),
+            ExpressionType::Map => {
+                "scala.collection.mutable.LinkedHashMap[String, Any]()".to_string()
+            }
         })
     }
 

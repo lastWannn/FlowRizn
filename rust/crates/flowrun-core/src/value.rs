@@ -115,8 +115,11 @@ impl Value {
             Value::StringArray(v) => Value::string_array(v.borrow().clone()),
             Value::BooleanArray(v) => Value::bool_array(v.borrow().clone()),
             Value::StructArray { type_name, items } => {
-                let cloned: Vec<StructValue> =
-                    items.borrow().iter().map(|it| it.borrow().deep_clone()).collect();
+                let cloned: Vec<StructValue> = items
+                    .borrow()
+                    .iter()
+                    .map(|it| it.borrow().deep_clone())
+                    .collect();
                 Value::struct_array(type_name.clone(), cloned)
             }
             other => other.clone(),

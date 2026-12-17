@@ -18,7 +18,9 @@ fn compile_and_run_cpp(tag: &str, code: &str) -> String {
         "g++ failed for {tag}:\n--- CODE ---\n{code}\n--- STDERR ---\n{}",
         String::from_utf8_lossy(&comp.stderr)
     );
-    let run = Command::new(&bin_path).output().expect("run compiled binary");
+    let run = Command::new(&bin_path)
+        .output()
+        .expect("run compiled binary");
     assert!(
         run.status.success(),
         "binary failed for {tag}: {}",
@@ -42,7 +44,12 @@ fn generated_cpp_for_modern_templates_and_string_helpers_compiles_with_gpp_and_r
     {
         if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&raw.stdout) {
             if let Some(examples) = v["examples"].as_array() {
-                for slug in ["struct_mahasiswa", "vector_dinamis", "ctime_benchmark", "stl_data_structures"] {
+                for slug in [
+                    "struct_mahasiswa",
+                    "vector_dinamis",
+                    "ctime_benchmark",
+                    "stl_data_structures",
+                ] {
                     if let Some(ex) = examples.iter().find(|e| e["slug"] == slug) {
                         let json = serde_json::to_string(&ex["program"]).unwrap();
                         let prog = Program::from_json(&json).unwrap();
@@ -53,23 +60,56 @@ fn generated_cpp_for_modern_templates_and_string_helpers_compiles_with_gpp_and_r
                         let out = compile_and_run_cpp(slug, &cpp);
                         println!("[G++ OK] {slug}:\n{out}");
                         if slug == "struct_mahasiswa" {
-                            assert!(out.contains("Peringkat 1: Citra (230102) - Nilai 95"), "got:\n{out}");
-                            assert!(out.contains("Peringkat 3: Andi (230101) - Nilai 78"), "got:\n{out}");
+                            assert!(
+                                out.contains("Peringkat 1: Citra (230102) - Nilai 95"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("Peringkat 3: Andi (230101) - Nilai 78"),
+                                "got:\n{out}"
+                            );
                         } else if slug == "vector_dinamis" {
-                            assert!(out.contains("Awal (5 elemen): [40, 25, 10, 35, 20]"), "got:\n{out}");
-                            assert!(out.contains("Setelah vecSort: [10, 20, 25, 35, 40]"), "got:\n{out}");
-                            assert!(out.contains("front=10, back=40, min=10, max=40, sum=130"), "got:\n{out}");
-                            assert!(out.contains("popBack=40 | setelah vecReverse: [35, 25, 20, 10]"), "got:\n{out}");
-                            assert!(out.contains("Cari 25 -> indeks 1 (ada? true)"), "got:\n{out}");
+                            assert!(
+                                out.contains("Awal (5 elemen): [40, 25, 10, 35, 20]"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("Setelah vecSort: [10, 20, 25, 35, 40]"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("front=10, back=40, min=10, max=40, sum=130"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("popBack=40 | setelah vecReverse: [35, 25, 20, 10]"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("Cari 25 -> indeks 1 (ada? true)"),
+                                "got:\n{out}"
+                            );
                         } else if slug == "ctime_benchmark" {
                             assert!(out.contains("Jumlah data: 30"), "got:\n{out}");
                             assert!(out.contains("Waktu eksekusi (<ctime>):"), "got:\n{out}");
                         } else if slug == "stl_data_structures" {
                             assert!(out.contains("Rata tugas Andi: 85.0"), "got:\n{out}");
-                            assert!(out.contains("Juara 1: Citra (95) | Budi di indeks 1"), "got:\n{out}");
-                            assert!(out.contains("Stack pop (LIFO): 30, top sekarang: 20"), "got:\n{out}");
-                            assert!(out.contains("Queue pop (FIFO): A1, depan sekarang: A2"), "got:\n{out}");
-                            assert!(out.contains("Map (3): Citra=95, Budi=88 | ada Dini? false"), "got:\n{out}");
+                            assert!(
+                                out.contains("Juara 1: Citra (95) | Budi di indeks 1"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("Stack pop (LIFO): 30, top sekarang: 20"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("Queue pop (FIFO): A1, depan sekarang: A2"),
+                                "got:\n{out}"
+                            );
+                            assert!(
+                                out.contains("Map (3): Citra=95, Budi=88 | ada Dini? false"),
+                                "got:\n{out}"
+                            );
                         }
                     }
                 }
@@ -108,7 +148,10 @@ fn generated_cpp_for_modern_templates_and_string_helpers_compiles_with_gpp_and_r
         version: "0.3".into(),
         revision: 1,
     };
-    let cpp = generate(&prog, Language::CPlusPlus).unwrap().lines.join("\n");
+    let cpp = generate(&prog, Language::CPlusPlus)
+        .unwrap()
+        .lines
+        .join("\n");
     let out = compile_and_run_cpp("str_helpers", &cpp);
     assert_eq!(out.trim(), "HALO DUNIA|halo c++|4|8");
     println!("[G++ OK] str_helpers: {}", out.trim());

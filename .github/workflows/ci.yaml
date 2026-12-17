@@ -1,28 +1,46 @@
-name: CI
+name: Rust CI
+
 on:
   pull_request:
   push:
     branches:
+      - rust-wasm-rebuild
+      - rust-codegen
+      - main
       - master
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  ci:
+  check-and-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v6
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          distribution: temurin
-          java-version: 17
-          cache: sbt
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
 
-      - uses: sbt/setup-sbt@v1
-
-      - uses: actions/setup-node@v7
+      - uses: Swatinem/rust-cache@v2
         with:
-          node-version: 22
+          workspaces: rust
 
-      - name: Build and test
-        run: |
-          npm install
-          sbt test
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test workspace
+        run: cargo test --workspace
+
+      - name: Build WASM release
+        run: cargo build -p flowrun-wasm --release --target wasm32-unknown-unknown
+
+      - name: Build API server release
+        run: cargo build -p flowrun-api --release

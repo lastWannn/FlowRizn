@@ -24,8 +24,15 @@ impl Host for TestHost {
         self.out.push(text.to_string());
     }
     fn clear_output(&mut self) {}
-    fn input(&mut self, _id: &str, _name: &str, _prompt: Option<&str>) -> Result<Value, FlowRunError> {
-        self.inputs.pop().ok_or_else(|| FlowRunError::Json("no input".into()))
+    fn input(
+        &mut self,
+        _id: &str,
+        _name: &str,
+        _prompt: Option<&str>,
+    ) -> Result<Value, FlowRunError> {
+        self.inputs
+            .pop()
+            .ok_or_else(|| FlowRunError::Json("no input".into()))
     }
 }
 
@@ -34,9 +41,24 @@ fn mahasiswa_struct() -> StructDef {
         id: "st_mhs".into(),
         name: "Mahasiswa".into(),
         fields: vec![
-            StructField { id: "f1".into(), name: "nim".into(), tpe: ExpressionType::String, struct_name: None },
-            StructField { id: "f2".into(), name: "nama".into(), tpe: ExpressionType::String, struct_name: None },
-            StructField { id: "f3".into(), name: "nilai".into(), tpe: ExpressionType::Integer, struct_name: None },
+            StructField {
+                id: "f1".into(),
+                name: "nim".into(),
+                tpe: ExpressionType::String,
+                struct_name: None,
+            },
+            StructField {
+                id: "f2".into(),
+                name: "nama".into(),
+                tpe: ExpressionType::String,
+                struct_name: None,
+            },
+            StructField {
+                id: "f3".into(),
+                name: "nilai".into(),
+                tpe: ExpressionType::Integer,
+                struct_name: None,
+            },
         ],
     }
 }
@@ -46,8 +68,18 @@ fn alamat_struct() -> StructDef {
         id: "st_alamat".into(),
         name: "Alamat".into(),
         fields: vec![
-            StructField { id: "af1".into(), name: "kota".into(), tpe: ExpressionType::String, struct_name: None },
-            StructField { id: "af2".into(), name: "kodePos".into(), tpe: ExpressionType::Integer, struct_name: None },
+            StructField {
+                id: "af1".into(),
+                name: "kota".into(),
+                tpe: ExpressionType::String,
+                struct_name: None,
+            },
+            StructField {
+                id: "af2".into(),
+                name: "kodePos".into(),
+                tpe: ExpressionType::Integer,
+                struct_name: None,
+            },
         ],
     }
 }
@@ -92,11 +124,19 @@ fn decl_int(id: &str, name: &str, init: &str) -> Statement {
 }
 
 fn assign(id: &str, name: &str, value: &str) -> Statement {
-    Statement::Assign { id: id.into(), name: name.into(), value: value.into() }
+    Statement::Assign {
+        id: id.into(),
+        name: name.into(),
+        value: value.into(),
+    }
 }
 
 fn out(id: &str, value: &str) -> Statement {
-    Statement::Output { id: id.into(), value: value.into(), newline: true }
+    Statement::Output {
+        id: id.into(),
+        value: value.into(),
+        newline: true,
+    }
 }
 
 #[test]
@@ -124,7 +164,10 @@ fn scalar_nested_struct_and_value_copy_semantics() {
             Statement::Begin { id: "u0".into() },
             assign("u1", "m.nilai", "999"),
             assign("u2", "m.alamat.kota", "\"Jakarta\""),
-            Statement::Return { id: "u3".into(), maybe_value: Some("m.nilai".into()) },
+            Statement::Return {
+                id: "u3".into(),
+                maybe_value: Some("m.nilai".into()),
+            },
         ],
     };
 
@@ -148,7 +191,10 @@ fn scalar_nested_struct_and_value_copy_semantics() {
             out("s10", "ubahCopy(a)"),
             out("s11", "a.nama + \"|\" + a.nilai + \"|\" + a.alamat.kota"),
             out("s12", "b.nama + \"|\" + b.nilai + \"|\" + b.alamat.kota"),
-            Statement::Return { id: "s13".into(), maybe_value: None },
+            Statement::Return {
+                id: "s13".into(),
+                maybe_value: None,
+            },
         ],
     };
 
@@ -165,11 +211,10 @@ fn scalar_nested_struct_and_value_copy_semantics() {
 
     let mut host = TestHost::new(vec![]);
     let mut interp = Interpreter::new();
-    interp.run(&prog, &mut host).expect("struct program should succeed");
-    assert_eq!(
-        host.out,
-        vec!["999", "Budi|85|Makassar", "Siti|85|Bandung"]
-    );
+    interp
+        .run(&prog, &mut host)
+        .expect("struct program should succeed");
+    assert_eq!(host.out, vec!["999", "Budi|85|Makassar", "Siti|85|Bandung"]);
 }
 
 #[test]
@@ -178,8 +223,18 @@ fn struct_array_sort_by_reference_and_return_struct_and_input() {
         raw_id: "fn_sort".into(),
         name: "urutkan".into(),
         parameters: vec![
-            Parameter { id: "sp1".into(), name: "mhs".into(), tpe: ExpressionType::StructArray, struct_name: Some("Mahasiswa".into()) },
-            Parameter { id: "sp2".into(), name: "n".into(), tpe: ExpressionType::Integer, struct_name: None },
+            Parameter {
+                id: "sp1".into(),
+                name: "mhs".into(),
+                tpe: ExpressionType::StructArray,
+                struct_name: Some("Mahasiswa".into()),
+            },
+            Parameter {
+                id: "sp2".into(),
+                name: "n".into(),
+                tpe: ExpressionType::Integer,
+                struct_name: None,
+            },
         ],
         tpe: ExpressionType::Void,
         return_struct_name: None,
@@ -215,13 +270,19 @@ fn struct_array_sort_by_reference_and_return_struct_and_input() {
                                         assign("fs9", "mhs[j + 1]", "tmp"),
                                     ],
                                 },
-                                false_block: Block { id: "fb_f".into(), statements: vec![] },
+                                false_block: Block {
+                                    id: "fb_f".into(),
+                                    statements: vec![],
+                                },
                             }],
                         },
                     }],
                 },
             },
-            Statement::Return { id: "fs10".into(), maybe_value: None },
+            Statement::Return {
+                id: "fs10".into(),
+                maybe_value: None,
+            },
         ],
     };
 
@@ -238,7 +299,10 @@ fn struct_array_sort_by_reference_and_return_struct_and_input() {
         return_struct_name: Some("Mahasiswa".into()),
         statements: vec![
             Statement::Begin { id: "fb0".into() },
-            Statement::Return { id: "fb1".into(), maybe_value: Some("mhs[0]".into()) },
+            Statement::Return {
+                id: "fb1".into(),
+                maybe_value: Some("mhs[0]".into()),
+            },
         ],
     };
 
@@ -255,15 +319,29 @@ fn struct_array_sort_by_reference_and_return_struct_and_input() {
             assign("m3", "daftar[0].nilai", "75"),
             assign("m4", "daftar[1].nama", "\"Citra\""),
             assign("m5", "daftar[1].nilai", "95"),
-            Statement::Input { id: "m6".into(), name: "daftar[2].nama".into(), prompt: None },
-            Statement::Input { id: "m7".into(), name: "daftar[2].nilai".into(), prompt: None },
-            Statement::Call { id: "m8".into(), value: "urutkan(daftar, 3)".into() },
+            Statement::Input {
+                id: "m6".into(),
+                name: "daftar[2].nama".into(),
+                prompt: None,
+            },
+            Statement::Input {
+                id: "m7".into(),
+                name: "daftar[2].nilai".into(),
+                prompt: None,
+            },
+            Statement::Call {
+                id: "m8".into(),
+                value: "urutkan(daftar, 3)".into(),
+            },
             decl_struct("m9", "juara", "Mahasiswa", Some("terbaik(daftar)")),
             out("m10", "daftar[0].nama + \":\" + daftar[0].nilai"),
             out("m11", "daftar[1].nama + \":\" + daftar[1].nilai"),
             out("m12", "daftar[2].nama + \":\" + daftar[2].nilai"),
             out("m13", "\"Juara=\" + juara.nama"),
-            Statement::Return { id: "m14".into(), maybe_value: None },
+            Statement::Return {
+                id: "m14".into(),
+                maybe_value: None,
+            },
         ],
     };
 
@@ -288,7 +366,9 @@ fn struct_array_sort_by_reference_and_return_struct_and_input() {
     let mut outcome = interp.run(&round, &mut host).expect("struct array run");
     while let RunOutcome::NeedsInput { .. } = outcome {
         let ans = answers.pop().expect("more answers");
-        outcome = interp.resume_with_input(&round, ans, &mut host).expect("resume");
+        outcome = interp
+            .resume_with_input(&round, ans, &mut host)
+            .expect("resume");
     }
     assert!(matches!(outcome, RunOutcome::Finished));
     assert_eq!(
@@ -318,7 +398,10 @@ fn recursive_struct_definition_errors_cleanly() {
         statements: vec![
             Statement::Begin { id: "b0".into() },
             decl_struct("b1", "n", "Node", None),
-            Statement::Return { id: "b2".into(), maybe_value: None },
+            Statement::Return {
+                id: "b2".into(),
+                maybe_value: None,
+            },
         ],
     };
     let prog = Program {

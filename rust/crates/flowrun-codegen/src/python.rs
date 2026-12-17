@@ -114,7 +114,10 @@ impl CodeGen for Python {
             Builtin::NowUs => "(time.perf_counter() * 1000000.0)".to_string(),
             Builtin::ElapsedMs => format!("((time.perf_counter() * 1000.0) - ({}))", a(0)),
             Builtin::ElapsedSec => {
-                format!("(((time.perf_counter() * 1000000.0) - ({})) / 1000000.0)", a(0))
+                format!(
+                    "(((time.perf_counter() * 1000000.0) - ({})) / 1000000.0)",
+                    a(0)
+                )
             }
             // <cmath>
             Builtin::Round => format!("round({})", a(0)),
@@ -157,7 +160,11 @@ impl CodeGen for Python {
             Builtin::VecInsert => format!("{}.insert({}, {})", a(0), a(1), a(2)),
             Builtin::VecErase => format!("{}.pop({})", a(0), a(1)),
             Builtin::VecClear => format!("{}.clear()", a(0)),
-            Builtin::VecResize => format!("{v}[:] = ({v} + [0] * max(0, ({n}) - len({v})))[:({n})]", v=a(0), n=a(1)),
+            Builtin::VecResize => format!(
+                "{v}[:] = ({v} + [0] * max(0, ({n}) - len({v})))[:({n})]",
+                v = a(0),
+                n = a(1)
+            ),
             Builtin::VecSize => format!("len({})", a(0)),
             Builtin::VecEmpty => format!("(len({}) == 0)", a(0)),
             Builtin::VecFront => format!("{}[0]", a(0)),
@@ -165,18 +172,34 @@ impl CodeGen for Python {
             Builtin::VecAt => format!("{}[{}]", a(0), a(1)),
             Builtin::VecSort => format!("{}.sort()", a(0)),
             Builtin::VecReverse => format!("{}.reverse()", a(0)),
-            Builtin::VecFind => format!("({v}.index({x}) if {x} in {v} else -1)", v=a(0), x=a(1)),
+            Builtin::VecFind => {
+                format!("({v}.index({x}) if {x} in {v} else -1)", v = a(0), x = a(1))
+            }
             Builtin::VecContains => format!("({} in {})", a(1), a(0)),
-            Builtin::VecSwap => format!("{v}[{i}], {v}[{j}] = {v}[{j}], {v}[{i}]", v=a(0), i=a(1), j=a(2)),
+            Builtin::VecSwap => format!(
+                "{v}[{i}], {v}[{j}] = {v}[{j}], {v}[{i}]",
+                v = a(0),
+                i = a(1),
+                j = a(2)
+            ),
             Builtin::VecSum => format!("sum({})", a(0)),
             Builtin::VecMin => format!("min({})", a(0)),
             Builtin::VecMax => format!("max({})", a(0)),
             Builtin::VecJoin => format!("{}.join(map(str, {}))", a(1), a(0)),
             Builtin::VecSortDesc => format!("{}.sort(reverse=True)", a(0)),
             Builtin::VecSortBy => format!("{}.sort(key=lambda _x: getattr(_x, {}))", a(0), a(1)),
-            Builtin::VecSortByDesc => format!("{}.sort(key=lambda _x: getattr(_x, {}), reverse=True)", a(0), a(1)),
-            Builtin::VecFindBy => format!("next((i for i, _x in enumerate({}) if getattr(_x, {}) == {}), -1)", a(0), a(1), a(2)),
-            Builtin::VecAvg => format!("(sum({v}) / len({v}))", v=a(0)),
+            Builtin::VecSortByDesc => format!(
+                "{}.sort(key=lambda _x: getattr(_x, {}), reverse=True)",
+                a(0),
+                a(1)
+            ),
+            Builtin::VecFindBy => format!(
+                "next((i for i, _x in enumerate({}) if getattr(_x, {}) == {}), -1)",
+                a(0),
+                a(1),
+                a(2)
+            ),
+            Builtin::VecAvg => format!("(sum({v}) / len({v}))", v = a(0)),
             Builtin::StackPush | Builtin::QueuePush => format!("{}.append({})", a(0), a(1)),
             Builtin::StackPop => format!("{}.pop()", a(0)),
             Builtin::StackTop | Builtin::QueueBack => format!("{}[-1]", a(0)),

@@ -762,12 +762,20 @@ fn verbose_function_label(function: &Function) -> String {
         let params = function
             .parameters
             .iter()
-            .map(|p| format!("{}: {}", p.name, p.tpe.display_name(p.struct_name.as_deref())))
+            .map(|p| {
+                format!(
+                    "{}: {}",
+                    p.name,
+                    p.tpe.display_name(p.struct_name.as_deref())
+                )
+            })
             .collect::<Vec<_>>()
             .join(", ");
         format!(
             "{title}({params}): {}",
-            function.tpe.display_name(function.return_struct_name.as_deref())
+            function
+                .tpe
+                .display_name(function.return_struct_name.as_deref())
         )
     }
 }

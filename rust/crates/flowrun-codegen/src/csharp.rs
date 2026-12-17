@@ -141,7 +141,9 @@ impl Brace for CSharp {
             g.incr_indent();
             for f in &s.fields {
                 let ft = match f.tpe {
-                    ExpressionType::Struct => f.struct_name.clone().unwrap_or_else(|| "object".into()),
+                    ExpressionType::Struct => {
+                        f.struct_name.clone().unwrap_or_else(|| "object".into())
+                    }
                     other => gen_type(other),
                 };
                 let def_val = match f.tpe {

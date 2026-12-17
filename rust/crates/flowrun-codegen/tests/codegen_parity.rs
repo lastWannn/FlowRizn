@@ -201,7 +201,10 @@ fn no_golden_languages_still_generate() {
     let go_arr = generate(&load_fixture("fx_arrays"), Language::Golang)
         .expect("golang supports array & matrix slice allocation")
         .text();
-    assert!(go_arr.contains("make([]"), "expected Go slice make([]):\n{go_arr}");
+    assert!(
+        go_arr.contains("make([]"),
+        "expected Go slice make([]):\n{go_arr}"
+    );
 }
 
 #[test]

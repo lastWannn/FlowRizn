@@ -1,0 +1,8 @@
+# Exclude legacy Scala reference sources and generated/vendored browser bundles
+# from GitHub Linguist language statistics so the repository reflects the Rust codebase.
+editor/** linguist-vendored
+interpreter/** linguist-vendored
+demo/** linguist-vendored
+docs/static/scripts/** linguist-generated
+docs/static/vendor/** linguist-vendored
+docs/static/wasm/** linguist-generated

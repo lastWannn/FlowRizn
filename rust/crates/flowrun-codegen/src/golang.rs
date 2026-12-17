@@ -46,24 +46,51 @@ impl CodeGen for Golang {
             Builtin::DiffTime => format!("({} - {})", arg(args, 0), arg(args, 1)),
             Builtin::NowMs => "(float64(time.Now().UnixNano()) / 1e6)".to_string(),
             Builtin::NowUs => "float64(time.Now().UnixMicro())".to_string(),
-            Builtin::ElapsedMs => format!("((float64(time.Now().UnixNano()) / 1e6) - ({}))", arg(args, 0)),
-            Builtin::ElapsedSec => format!("((float64(time.Now().UnixMicro()) - ({})) / 1000000.0)", arg(args, 0)),
+            Builtin::ElapsedMs => format!(
+                "((float64(time.Now().UnixNano()) / 1e6) - ({}))",
+                arg(args, 0)
+            ),
+            Builtin::ElapsedSec => format!(
+                "((float64(time.Now().UnixMicro()) - ({})) / 1000000.0)",
+                arg(args, 0)
+            ),
             Builtin::Round => format!("math.Round(float64({}))", arg(args, 0)),
             Builtin::Trunc => format!("math.Trunc(float64({}))", arg(args, 0)),
             Builtin::Cbrt => format!("math.Cbrt(float64({}))", arg(args, 0)),
             Builtin::Exp => format!("math.Exp(float64({}))", arg(args, 0)),
-            Builtin::Hypot => format!("math.Hypot(float64({}), float64({}))", arg(args, 0), arg(args, 1)),
+            Builtin::Hypot => format!(
+                "math.Hypot(float64({}), float64({}))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::Asin => format!("math.Asin(float64({}))", arg(args, 0)),
             Builtin::Acos => format!("math.Acos(float64({}))", arg(args, 0)),
             Builtin::Atan => format!("math.Atan(float64({}))", arg(args, 0)),
-            Builtin::Atan2 => format!("math.Atan2(float64({}), float64({}))", arg(args, 0), arg(args, 1)),
-            Builtin::Fmod => format!("math.Mod(float64({}), float64({}))", arg(args, 0), arg(args, 1)),
+            Builtin::Atan2 => format!(
+                "math.Atan2(float64({}), float64({}))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
+            Builtin::Fmod => format!(
+                "math.Mod(float64({}), float64({}))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::Min => format!("min({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Max => format!("max({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::Clamp => format!("max({}, min({}, {}))", arg(args, 1), arg(args, 0), arg(args, 2)),
+            Builtin::Clamp => format!(
+                "max({}, min({}, {}))",
+                arg(args, 1),
+                arg(args, 0),
+                arg(args, 2)
+            ),
             Builtin::Gcd => format!("gcd({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Lcm => format!("lcm({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::RandomRange => format!("({0} + rand.Intn(({1}) - ({0}) + 1))", arg(args, 0), arg(args, 1)),
+            Builtin::RandomRange => format!(
+                "({0} + rand.Intn(({1}) - ({0}) + 1))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::RandomReal => "rand.Float64()".to_string(),
             Builtin::Substring => format!("{}[{}:{}]", arg(args, 0), arg(args, 1), arg(args, 2)),
             Builtin::IndexOf => format!("strings.Index({}, {})", arg(args, 0), arg(args, 1)),
@@ -71,30 +98,55 @@ impl CodeGen for Golang {
             Builtin::ToUpper => format!("strings.ToUpper({})", arg(args, 0)),
             Builtin::ToLower => format!("strings.ToLower({})", arg(args, 0)),
             Builtin::Trim => format!("strings.TrimSpace({})", arg(args, 0)),
-            Builtin::Replace => format!("strings.ReplaceAll({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Replace => format!(
+                "strings.ReplaceAll({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IntToReal => format!("float64({})", arg(args, 0)),
             Builtin::IntToString => format!("strconv.Itoa({})", arg(args, 0)),
             Builtin::RealToString => format!("fmt.Sprintf(\"%g\", {})", arg(args, 0)),
             Builtin::StringToReal => format!("parseFloat({})", arg(args, 0)),
             Builtin::BoolToString => format!("strconv.FormatBool({})", arg(args, 0)),
-            Builtin::Fixed => format!("fmt.Sprintf(\"%.*f\", {}, float64({}))", arg(args, 1), arg(args, 0)),
+            Builtin::Fixed => format!(
+                "fmt.Sprintf(\"%.*f\", {}, float64({}))",
+                arg(args, 1),
+                arg(args, 0)
+            ),
             // <vector>
-            Builtin::PushBack => format!("{v} = append({v}, {x})", v=arg(args, 0), x=arg(args, 1)),
-            Builtin::PopBack => format!("{v} = {v}[:len({v})-1]", v=arg(args, 0)),
-            Builtin::VecInsert => format!("{v} = slices.Insert({v}, {i}, {x})", v=arg(args, 0), i=arg(args, 1), x=arg(args, 2)),
-            Builtin::VecErase => format!("{v} = slices.Delete({v}, {i}, {i}+1)", v=arg(args, 0), i=arg(args, 1)),
-            Builtin::VecClear => format!("{v} = {v}[:0]", v=arg(args, 0)),
+            Builtin::PushBack => {
+                format!("{v} = append({v}, {x})", v = arg(args, 0), x = arg(args, 1))
+            }
+            Builtin::PopBack => format!("{v} = {v}[:len({v})-1]", v = arg(args, 0)),
+            Builtin::VecInsert => format!(
+                "{v} = slices.Insert({v}, {i}, {x})",
+                v = arg(args, 0),
+                i = arg(args, 1),
+                x = arg(args, 2)
+            ),
+            Builtin::VecErase => format!(
+                "{v} = slices.Delete({v}, {i}, {i}+1)",
+                v = arg(args, 0),
+                i = arg(args, 1)
+            ),
+            Builtin::VecClear => format!("{v} = {v}[:0]", v = arg(args, 0)),
             Builtin::VecResize => format!("vecResize(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecSize => format!("len({})", arg(args, 0)),
             Builtin::VecEmpty => format!("(len({}) == 0)", arg(args, 0)),
             Builtin::VecFront => format!("{}[0]", arg(args, 0)),
-            Builtin::VecBack => format!("{v}[len({v})-1]", v=arg(args, 0)),
+            Builtin::VecBack => format!("{v}[len({v})-1]", v = arg(args, 0)),
             Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
             Builtin::VecSort => format!("slices.Sort({})", arg(args, 0)),
             Builtin::VecReverse => format!("slices.Reverse({})", arg(args, 0)),
             Builtin::VecFind => format!("slices.Index({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecContains => format!("slices.Contains({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecSwap => format!("{v}[{i}], {v}[{j}] = {v}[{j}], {v}[{i}]", v=arg(args, 0), i=arg(args, 1), j=arg(args, 2)),
+            Builtin::VecSwap => format!(
+                "{v}[{i}], {v}[{j}] = {v}[{j}], {v}[{i}]",
+                v = arg(args, 0),
+                i = arg(args, 1),
+                j = arg(args, 2)
+            ),
             Builtin::VecSum => format!("vecSum({})", arg(args, 0)),
             Builtin::VecMin => format!("slices.Min({})", arg(args, 0)),
             Builtin::VecMax => format!("slices.Max({})", arg(args, 0)),
@@ -102,18 +154,35 @@ impl CodeGen for Golang {
             Builtin::VecSortDesc => format!("vecSortDesc({})", arg(args, 0)),
             Builtin::VecSortBy => format!("vecSortBy({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecSortByDesc => format!("vecSortByDesc({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecFindBy => format!(
+                "vecFindBy({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecAvg => format!("vecAvg({})", arg(args, 0)),
-            Builtin::StackPush | Builtin::QueuePush => format!("{v} = append({v}, {x})", v=arg(args, 0), x=arg(args, 1)),
+            Builtin::StackPush | Builtin::QueuePush => {
+                format!("{v} = append({v}, {x})", v = arg(args, 0), x = arg(args, 1))
+            }
             Builtin::StackPop => format!("stackPop(&{})", arg(args, 0)),
-            Builtin::StackTop | Builtin::QueueBack => format!("{v}[len({v})-1]", v=arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}[len({v})-1]", v = arg(args, 0)),
             Builtin::StackSize | Builtin::QueueSize => format!("len({})", arg(args, 0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("(len({}) == 0)", arg(args, 0)),
             Builtin::QueuePop => format!("queuePop(&{})", arg(args, 0)),
             Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
-            Builtin::MapSet => format!("{}[fmt.Sprint({})] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapSet => format!(
+                "{}[fmt.Sprint({})] = {}",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapGet => format!("{}[fmt.Sprint({})]", arg(args, 0), arg(args, 1)),
-            Builtin::MapGetOr => format!("mapGetOr({}, fmt.Sprint({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGetOr => format!(
+                "mapGetOr({}, fmt.Sprint({}), {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapHas => format!("mapHas({}, fmt.Sprint({}))", arg(args, 0), arg(args, 1)),
             Builtin::MapDel => format!("delete({}, fmt.Sprint({}))", arg(args, 0), arg(args, 1)),
             Builtin::MapClear => format!("clear({})", arg(args, 0)),
@@ -142,21 +211,67 @@ impl Brace for Golang {
         if program_needs_math(g.program) {
             imports.push("\"math\"");
         }
-        if ProgramExt::uses_any_builtin(g.program, &[Builtin::RandomInteger, Builtin::RandomRange, Builtin::RandomReal]) {
+        if ProgramExt::uses_any_builtin(
+            g.program,
+            &[
+                Builtin::RandomInteger,
+                Builtin::RandomRange,
+                Builtin::RandomReal,
+            ],
+        ) {
             imports.push("\"math/rand\"");
         }
         if ProgramExt::has_inputs(g.program)
-            || ProgramExt::uses_any_builtin(g.program, &[Builtin::StringToInteger, Builtin::IntToString, Builtin::BoolToString])
+            || ProgramExt::uses_any_builtin(
+                g.program,
+                &[
+                    Builtin::StringToInteger,
+                    Builtin::IntToString,
+                    Builtin::BoolToString,
+                ],
+            )
         {
             imports.push("\"strconv\"");
         }
-        if ProgramExt::uses_any_builtin(g.program, &[Builtin::Clock, Builtin::Time, Builtin::NowMs, Builtin::NowUs, Builtin::ElapsedMs, Builtin::ElapsedSec]) {
+        if ProgramExt::uses_any_builtin(
+            g.program,
+            &[
+                Builtin::Clock,
+                Builtin::Time,
+                Builtin::NowMs,
+                Builtin::NowUs,
+                Builtin::ElapsedMs,
+                Builtin::ElapsedSec,
+            ],
+        ) {
             imports.push("\"time\"");
         }
-        if ProgramExt::uses_any_builtin(g.program, &[Builtin::IndexOf, Builtin::Contains, Builtin::ToUpper, Builtin::ToLower, Builtin::Trim, Builtin::Replace]) {
+        if ProgramExt::uses_any_builtin(
+            g.program,
+            &[
+                Builtin::IndexOf,
+                Builtin::Contains,
+                Builtin::ToUpper,
+                Builtin::ToLower,
+                Builtin::Trim,
+                Builtin::Replace,
+            ],
+        ) {
             imports.push("\"strings\"");
         }
-        if ProgramExt::uses_any_builtin(g.program, &[Builtin::VecInsert, Builtin::VecErase, Builtin::VecSort, Builtin::VecReverse, Builtin::VecFind, Builtin::VecContains, Builtin::VecMin, Builtin::VecMax]) {
+        if ProgramExt::uses_any_builtin(
+            g.program,
+            &[
+                Builtin::VecInsert,
+                Builtin::VecErase,
+                Builtin::VecSort,
+                Builtin::VecReverse,
+                Builtin::VecFind,
+                Builtin::VecContains,
+                Builtin::VecMin,
+                Builtin::VecMax,
+            ],
+        ) {
             imports.push("\"slices\"");
         }
         g.add_line(&format!(
@@ -186,7 +301,13 @@ impl Brace for Golang {
         let params = f
             .parameters
             .iter()
-            .map(|p| format!("{} {}", p.name, gen_type_named(p.tpe, p.struct_name.as_deref())))
+            .map(|p| {
+                format!(
+                    "{} {}",
+                    p.name,
+                    gen_type_named(p.tpe, p.struct_name.as_deref())
+                )
+            })
             .collect::<Vec<_>>()
             .join(", ");
         let ret = gen_type_named(f.tpe, f.return_struct_name.as_deref());
@@ -199,7 +320,12 @@ impl Brace for Golang {
 
     fn declare_line(&self, g: &Gen<'_>, name: &str, tpe: ExpressionType, init: &str) -> String {
         let sname = g.var_struct_name(name);
-        format!("var {} {} = {}", name, gen_type_named(tpe, sname.as_deref()), init)
+        format!(
+            "var {} {} = {}",
+            name,
+            gen_type_named(tpe, sname.as_deref()),
+            init
+        )
     }
 
     fn assign_line(&self, name: &str, value: &str) -> String {

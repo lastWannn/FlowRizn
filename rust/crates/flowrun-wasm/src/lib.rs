@@ -131,7 +131,9 @@ pub fn validate_program(json: &str) -> String {
         program: &Program,
     ) -> Option<(ExpressionType, Option<String>)> {
         match atom {
-            Atom::Identifier(name) => lookup_var(scopes, name).map(|v| (v.tpe, v.struct_name.clone())),
+            Atom::Identifier(name) => {
+                lookup_var(scopes, name).map(|v| (v.tpe, v.struct_name.clone()))
+            }
             Atom::ArrayIndexAccess { name, .. } => {
                 lookup_var(scopes, name).map(|v| (v.tpe.element(), v.struct_name.clone()))
             }
@@ -149,7 +151,11 @@ pub fn validate_program(json: &str) -> String {
                 Some((tpe.element(), sname))
             }
             Atom::FunctionCall { name, .. } => {
-                if let Some(f) = program.all_functions().into_iter().find(|f| f.name == *name) {
+                if let Some(f) = program
+                    .all_functions()
+                    .into_iter()
+                    .find(|f| f.name == *name)
+                {
                     return Some((f.tpe, f.return_struct_name.clone()));
                 }
                 if program.struct_def(name).is_some() {
@@ -209,7 +215,9 @@ pub fn validate_program(json: &str) -> String {
                                 if !def.fields.iter().any(|f| f.name == *field) {
                                     ctx.push(
                                         stmt_id,
-                                        format!("Field '{field}' tidak ditemukan pada struct '{sn}'"),
+                                        format!(
+                                            "Field '{field}' tidak ditemukan pada struct '{sn}'"
+                                        ),
                                     );
                                 }
                             }
@@ -270,7 +278,10 @@ pub fn validate_program(json: &str) -> String {
                         );
                     }
                 } else {
-                    ctx.push(stmt_id, format!("Fungsi atau struct '{name}' tidak dikenal"));
+                    ctx.push(
+                        stmt_id,
+                        format!("Fungsi atau struct '{name}' tidak dikenal"),
+                    );
                 }
             }
         }
@@ -352,7 +363,10 @@ pub fn validate_program(json: &str) -> String {
                     if n.is_empty() {
                         ctx.push(id, "Nama variabel deklarasi tidak boleh kosong");
                     } else if scopes.last().is_some_and(|sc| sc.contains_key(n)) {
-                        ctx.push(id, format!("Variabel '{n}' sudah dideklarasikan di blok ini"));
+                        ctx.push(
+                            id,
+                            format!("Variabel '{n}' sudah dideklarasikan di blok ini"),
+                        );
                     }
                     if (*tpe == ExpressionType::Struct || *tpe == ExpressionType::StructArray)
                         && !struct_name
@@ -660,11 +674,7 @@ fn status_json(
 /// recursively. Supports indexed targets (`data[i]`, `m[r][c]`) and dotted
 /// struct field chains (`m.nilai`, `mhs[i].nilai`, `mhs[i].alamat.kota`).
 fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
-    fn walk(
-        stmts: &[Statement],
-        base: &str,
-        found: &mut Option<(ExpressionType, Option<String>)>,
-    ) {
+    fn walk(stmts: &[Statement], base: &str, found: &mut Option<(ExpressionType, Option<String>)>) {
         if found.is_some() {
             return;
         }
@@ -712,7 +722,8 @@ fn declared_type(program: &Program, name: &str) -> Option<ExpressionType> {
     }
     let (mut tpe, mut sname) = found?;
     if let Some((before_idx, _)) = flowrun_core::interpreter::split_trailing_field_index(name) {
-        if let Some((receiver, fields)) = flowrun_core::interpreter::split_field_target(before_idx) {
+        if let Some((receiver, fields)) = flowrun_core::interpreter::split_field_target(before_idx)
+        {
             if receiver.contains('[') {
                 tpe = tpe.element();
             }

@@ -418,11 +418,9 @@ impl Interpreter {
             Statement::Input { id, name, prompt } => {
                 let base = target_root_ident(name);
                 if !self.symbols.is_declared_var(base) {
-                    return Err(eval_error(
-                        id,
-                        format!("Variable '{name}' is not declared."),
-                    )
-                    .into());
+                    return Err(
+                        eval_error(id, format!("Variable '{name}' is not declared.")).into(),
+                    );
                 }
                 let answer = self.take_or_pause_input(id, name, prompt.clone())?;
                 self.assign_value_to_target(id, name, answer, host)?;
@@ -439,9 +437,7 @@ impl Interpreter {
                 Ok(None)
             }
 
-            Statement::Block { statements, .. } => {
-                Ok(self.exec_block(program, statements, host)?)
-            }
+            Statement::Block { statements, .. } => Ok(self.exec_block(program, statements, host)?),
 
             Statement::If {
                 id,
@@ -678,7 +674,9 @@ impl Interpreter {
                 if program.struct_def(name).is_some() {
                     return Ok(self.construct_struct_value(node_id, name, &args)?);
                 }
-                return Err(eval_error(node_id, format!("Function '{name}' is not declared.")).into());
+                return Err(
+                    eval_error(node_id, format!("Function '{name}' is not declared.")).into(),
+                );
             }
         };
         if !self.symbols.is_declared_function(name) {
@@ -737,7 +735,10 @@ impl Interpreter {
         }
         self.return_value = None;
         let outcome = self.exec_function(&program, &fun, bindings, host)?;
-        if matches!(outcome, RunOutcome::NeedsInput { .. } | RunOutcome::Paused { .. }) {
+        if matches!(
+            outcome,
+            RunOutcome::NeedsInput { .. } | RunOutcome::Paused { .. }
+        ) {
             return Err(EvalErr::Stop(outcome));
         }
         Ok(self.return_value.take().unwrap_or(Value::None))
@@ -772,7 +773,10 @@ impl Interpreter {
     ) -> Result<(), EvalErr> {
         if tpe == ExpressionType::Struct {
             let sname = struct_name.filter(|s| !s.is_empty()).ok_or_else(|| {
-                eval_error(id, format!("Struct declaration '{name}' is missing struct type name"))
+                eval_error(
+                    id,
+                    format!("Struct declaration '{name}' is missing struct type name"),
+                )
             })?;
             let val = match init_value.filter(|s| !s.trim().is_empty()) {
                 None => self.default_struct_value(id, sname, 0)?,
@@ -836,11 +840,9 @@ impl Interpreter {
                 )
             })?;
             if len < 0 {
-                return Err(eval_error(
-                    id,
-                    format!("Array length can not be negative: '{len}'"),
-                )
-                .into());
+                return Err(
+                    eval_error(id, format!("Array length can not be negative: '{len}'")).into(),
+                );
             }
             Ok(self.create_array(id, name, tpe, struct_name, len as usize)?)
         } else if tpe.is_matrix() {
@@ -929,7 +931,10 @@ impl Interpreter {
                     let nested = f.struct_name.as_deref().ok_or_else(|| {
                         eval_error(
                             id,
-                            format!("Field '{}.{}' is missing struct type name", def.name, f.name),
+                            format!(
+                                "Field '{}.{}' is missing struct type name",
+                                def.name, f.name
+                            ),
                         )
                     })?;
                     self.default_struct_value(id, nested, depth + 1)?
@@ -938,7 +943,10 @@ impl Interpreter {
                     let nested = f.struct_name.as_deref().ok_or_else(|| {
                         eval_error(
                             id,
-                            format!("Field '{}.{}' is missing struct type name", def.name, f.name),
+                            format!(
+                                "Field '{}.{}' is missing struct type name",
+                                def.name, f.name
+                            ),
                         )
                     })?;
                     Value::struct_array(nested.to_string(), Vec::new())
@@ -1077,13 +1085,8 @@ impl Interpreter {
                 ))
             }
         };
-        self.symbols.add_struct_var(
-            id,
-            name,
-            tpe,
-            struct_name.map(str::to_string),
-            Some(value),
-        )?;
+        self.symbols
+            .add_struct_var(id, name, tpe, struct_name.map(str::to_string), Some(value))?;
         Ok(())
     }
 
@@ -1123,11 +1126,7 @@ impl Interpreter {
     ) -> Result<(), EvalErr> {
         let base = target_root_ident(name);
         if !self.symbols.is_declared_var(base) {
-            return Err(eval_error(
-                id,
-                format!("Variable '{base}' is not declared."),
-            )
-            .into());
+            return Err(eval_error(id, format!("Variable '{base}' is not declared.")).into());
         }
         let prev_target = self.current_input_target.replace(name.to_string());
         let res = self.eval_text(id, expr, host);
@@ -1160,11 +1159,7 @@ impl Interpreter {
             return self.assign_array_value(id, array_name, index_expr, value, host);
         }
         if !self.symbols.is_declared_var(name) {
-            return Err(eval_error(
-                id,
-                format!("Variable '{name}' is not declared."),
-            )
-            .into());
+            return Err(eval_error(id, format!("Variable '{name}' is not declared.")).into());
         }
         let sym = self.symbols.get_symbol(id, name)?;
         if sym.tpe == ExpressionType::Struct {
@@ -1230,7 +1225,10 @@ impl Interpreter {
         if index < 0 || (index as usize) >= len {
             return Err(eval_error(
                 id,
-                format!("Array index out of bounds: '{index}' (0..{})", len as i64 - 1),
+                format!(
+                    "Array index out of bounds: '{index}' (0..{})",
+                    len as i64 - 1
+                ),
             )
             .into());
         }
@@ -1238,7 +1236,14 @@ impl Interpreter {
         match &array {
             Value::IntegerArray(v) => {
                 let Value::Integer(x) = value else {
-                    return Err(eval_error(id, format!("Expected Integer for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into());
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Expected Integer for '{target_expr}[{index}]', got '{}'",
+                            value.value_and_type_string()
+                        ),
+                    )
+                    .into());
                 };
                 v.borrow_mut()[idx] = x;
             }
@@ -1246,30 +1251,68 @@ impl Interpreter {
                 let x = match value {
                     Value::Real(r) => r,
                     Value::Integer(i) => i as f64,
-                    _ => return Err(eval_error(id, format!("Expected Real for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into()),
+                    _ => {
+                        return Err(eval_error(
+                            id,
+                            format!(
+                                "Expected Real for '{target_expr}[{index}]', got '{}'",
+                                value.value_and_type_string()
+                            ),
+                        )
+                        .into())
+                    }
                 };
                 v.borrow_mut()[idx] = x;
             }
             Value::StringArray(v) => {
                 let Value::String(s) = value else {
-                    return Err(eval_error(id, format!("Expected String for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into());
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Expected String for '{target_expr}[{index}]', got '{}'",
+                            value.value_and_type_string()
+                        ),
+                    )
+                    .into());
                 };
                 v.borrow_mut()[idx] = s;
             }
             Value::BooleanArray(v) => {
                 let Value::Boolean(b) = value else {
-                    return Err(eval_error(id, format!("Expected Boolean for '{target_expr}[{index}]', got '{}'", value.value_and_type_string())).into());
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Expected Boolean for '{target_expr}[{index}]', got '{}'",
+                            value.value_and_type_string()
+                        ),
+                    )
+                    .into());
                 };
                 v.borrow_mut()[idx] = b;
             }
             Value::StructArray { type_name, items } => {
                 let Value::Struct(sv) = &value else {
-                    return Err(eval_error(id, format!("Expected Struct '{type_name}', got '{}'", value.value_and_type_string())).into());
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Expected Struct '{type_name}', got '{}'",
+                            value.value_and_type_string()
+                        ),
+                    )
+                    .into());
                 };
                 if sv.borrow().type_name != *type_name {
-                    return Err(eval_error(id, format!("Expected Struct '{type_name}', got '{}'", sv.borrow().type_name)).into());
+                    return Err(eval_error(
+                        id,
+                        format!(
+                            "Expected Struct '{type_name}', got '{}'",
+                            sv.borrow().type_name
+                        ),
+                    )
+                    .into());
                 }
-                items.borrow_mut()[idx] = std::rc::Rc::new(std::cell::RefCell::new(sv.borrow().deep_clone()));
+                items.borrow_mut()[idx] =
+                    std::rc::Rc::new(std::cell::RefCell::new(sv.borrow().deep_clone()));
             }
             _ => unreachable!(),
         }
@@ -1371,11 +1414,7 @@ impl Interpreter {
         host: &mut H,
     ) -> Result<(), EvalErr> {
         if !self.symbols.is_declared_var(name) {
-            return Err(eval_error(
-                id,
-                format!("Variable '{name}' is not declared."),
-            )
-            .into());
+            return Err(eval_error(id, format!("Variable '{name}' is not declared.")).into());
         }
         let index_value = self.eval_text(id, index_expr, host)?;
         let index = index_value.as_integer().ok_or_else(|| {
@@ -1481,11 +1520,7 @@ impl Interpreter {
         host: &mut H,
     ) -> Result<(), EvalErr> {
         if !self.symbols.is_declared_var(name) {
-            return Err(eval_error(
-                id,
-                format!("Variable '{name}' is not declared."),
-            )
-            .into());
+            return Err(eval_error(id, format!("Variable '{name}' is not declared.")).into());
         }
         let row_value = self.eval_text(id, row_expr, host)?;
         let col_value = self.eval_text(id, col_expr, host)?;
@@ -1631,9 +1666,7 @@ fn statement_id(stmt: &Statement) -> String {
 /// Extract the leading variable identifier before any `[` or `.`.
 pub fn target_root_ident(name: &str) -> &str {
     let trimmed = name.trim();
-    let end = trimmed
-        .find(['[', '.'])
-        .unwrap_or(trimmed.len());
+    let end = trimmed.find(['[', '.']).unwrap_or(trimmed.len());
     trimmed[..end].trim()
 }
 

@@ -42,8 +42,14 @@ impl CodeGen for Swift {
             Builtin::DiffTime => format!("({} - {})", arg(args, 0), arg(args, 1)),
             Builtin::NowMs => "(Date().timeIntervalSince1970 * 1000.0)".to_string(),
             Builtin::NowUs => "(Date().timeIntervalSince1970 * 1000000.0)".to_string(),
-            Builtin::ElapsedMs => format!("((Date().timeIntervalSince1970 * 1000.0) - ({}))", arg(args, 0)),
-            Builtin::ElapsedSec => format!("((Double(clock()) - ({})) / Double(CLOCKS_PER_SEC))", arg(args, 0)),
+            Builtin::ElapsedMs => format!(
+                "((Date().timeIntervalSince1970 * 1000.0) - ({}))",
+                arg(args, 0)
+            ),
+            Builtin::ElapsedSec => format!(
+                "((Double(clock()) - ({})) / Double(CLOCKS_PER_SEC))",
+                arg(args, 0)
+            ),
             Builtin::Round => format!("round(Double({}))", arg(args, 0)),
             Builtin::Trunc => format!("trunc(Double({}))", arg(args, 0)),
             Builtin::Cbrt => format!("cbrt(Double({}))", arg(args, 0)),
@@ -56,28 +62,57 @@ impl CodeGen for Swift {
             Builtin::Fmod => format!("fmod(Double({}), Double({}))", arg(args, 0), arg(args, 1)),
             Builtin::Min => format!("min({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Max => format!("max({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::Clamp => format!("max({}, min({}, {}))", arg(args, 1), arg(args, 0), arg(args, 2)),
+            Builtin::Clamp => format!(
+                "max({}, min({}, {}))",
+                arg(args, 1),
+                arg(args, 0),
+                arg(args, 2)
+            ),
             Builtin::Gcd => format!("gcd({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Lcm => format!("lcm({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::RandomRange => format!("Int.random(in: ({})...({}))", arg(args, 0), arg(args, 1)),
+            Builtin::RandomRange => {
+                format!("Int.random(in: ({})...({}))", arg(args, 0), arg(args, 1))
+            }
             Builtin::RandomReal => "Double.random(in: 0.0..<1.0)".to_string(),
-            Builtin::Substring => format!("substring({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Substring => format!(
+                "substring({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IndexOf => format!("indexOf({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Contains => format!("{}.contains({})", arg(args, 0), arg(args, 1)),
             Builtin::ToUpper => format!("{}.uppercased()", arg(args, 0)),
             Builtin::ToLower => format!("{}.lowercased()", arg(args, 0)),
-            Builtin::Trim => format!("{}.trimmingCharacters(in: .whitespacesAndNewlines)", arg(args, 0)),
-            Builtin::Replace => format!("{}.replacingOccurrences(of: {}, with: {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Trim => format!(
+                "{}.trimmingCharacters(in: .whitespacesAndNewlines)",
+                arg(args, 0)
+            ),
+            Builtin::Replace => format!(
+                "{}.replacingOccurrences(of: {}, with: {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IntToReal => format!("Double({})", arg(args, 0)),
             Builtin::IntToString => format!("String({})", arg(args, 0)),
             Builtin::RealToString => format!("String({})", arg(args, 0)),
             Builtin::StringToReal => format!("(Double({}) ?? 0.0)", arg(args, 0)),
             Builtin::BoolToString => format!("String({})", arg(args, 0)),
-            Builtin::Fixed => format!("String(format: \"%.*f\", {}, Double({}))", arg(args, 1), arg(args, 0)),
+            Builtin::Fixed => format!(
+                "String(format: \"%.*f\", {}, Double({}))",
+                arg(args, 1),
+                arg(args, 0)
+            ),
             // <vector>
             Builtin::PushBack => format!("{}.append({})", arg(args, 0), arg(args, 1)),
             Builtin::PopBack => format!("{}.removeLast()", arg(args, 0)),
-            Builtin::VecInsert => format!("{}.insert({}, at: {})", arg(args, 0), arg(args, 2), arg(args, 1)),
+            Builtin::VecInsert => format!(
+                "{}.insert({}, at: {})",
+                arg(args, 0),
+                arg(args, 2),
+                arg(args, 1)
+            ),
             Builtin::VecErase => format!("{}.remove(at: {})", arg(args, 0), arg(args, 1)),
             Builtin::VecClear => format!("{}.removeAll()", arg(args, 0)),
             Builtin::VecResize => format!("vecResize(&{}, {})", arg(args, 0), arg(args, 1)),
@@ -88,30 +123,66 @@ impl CodeGen for Swift {
             Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
             Builtin::VecSort => format!("{}.sort()", arg(args, 0)),
             Builtin::VecReverse => format!("{}.reverse()", arg(args, 0)),
-            Builtin::VecFind => format!("({}.firstIndex(of: {}) ?? -1)", arg(args, 0), arg(args, 1)),
+            Builtin::VecFind => {
+                format!("({}.firstIndex(of: {}) ?? -1)", arg(args, 0), arg(args, 1))
+            }
             Builtin::VecContains => format!("{}.contains({})", arg(args, 0), arg(args, 1)),
-            Builtin::VecSwap => format!("{}.swapAt({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSwap => format!(
+                "{}.swapAt({}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecSum => format!("{}.reduce(0, +)", arg(args, 0)),
             Builtin::VecMin => format!("{}.min()!", arg(args, 0)),
             Builtin::VecMax => format!("{}.max()!", arg(args, 0)),
-            Builtin::VecJoin => format!("{}.map {{ String(describing: $0) }}.joined(separator: {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecJoin => format!(
+                "{}.map {{ String(describing: $0) }}.joined(separator: {})",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::VecSortDesc => format!("{}.sort(by: >)", arg(args, 0)),
             Builtin::VecSortBy => format!("vecSortBy(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecSortByDesc => format!("vecSortByDesc(&{}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecFindBy => format!(
+                "vecFindBy({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecAvg => format!("vecAvg({})", arg(args, 0)),
-            Builtin::StackPush | Builtin::QueuePush => format!("{}.append({})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPush | Builtin::QueuePush => {
+                format!("{}.append({})", arg(args, 0), arg(args, 1))
+            }
             Builtin::StackPop => format!("{}.removeLast()", arg(args, 0)),
             Builtin::StackTop | Builtin::QueueBack => format!("{}.last!", arg(args, 0)),
             Builtin::StackSize | Builtin::QueueSize => format!("{}.count", arg(args, 0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.isEmpty", arg(args, 0)),
             Builtin::QueuePop => format!("{}.removeFirst()", arg(args, 0)),
             Builtin::QueueFront => format!("{}.first!", arg(args, 0)),
-            Builtin::MapSet => format!("{}[String(describing: {})] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapSet => format!(
+                "{}[String(describing: {})] = {}",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapGet => format!("{}[String(describing: {})]!", arg(args, 0), arg(args, 1)),
-            Builtin::MapGetOr => format!("({}[String(describing: {})] ?? {})", arg(args, 0), arg(args, 1), arg(args, 2)),
-            Builtin::MapHas => format!("({}[String(describing: {})] != nil)", arg(args, 0), arg(args, 1)),
-            Builtin::MapDel => format!("({}.removeValue(forKey: String(describing: {})) != nil)", arg(args, 0), arg(args, 1)),
+            Builtin::MapGetOr => format!(
+                "({}[String(describing: {})] ?? {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::MapHas => format!(
+                "({}[String(describing: {})] != nil)",
+                arg(args, 0),
+                arg(args, 1)
+            ),
+            Builtin::MapDel => format!(
+                "({}.removeValue(forKey: String(describing: {})) != nil)",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::MapClear => format!("{}.removeAll()", arg(args, 0)),
             Builtin::MapSize => format!("{}.count", arg(args, 0)),
             Builtin::MapKeys => format!("Array({}.keys)", arg(args, 0)),

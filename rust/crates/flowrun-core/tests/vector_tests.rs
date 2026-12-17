@@ -7,7 +7,9 @@ use flowrun_core::{
 
 struct OutHost(Vec<String>);
 impl Host for OutHost {
-    fn output(&mut self, text: &str, _nl: bool) { self.0.push(text.to_string()); }
+    fn output(&mut self, text: &str, _nl: bool) {
+        self.0.push(text.to_string());
+    }
     fn clear_output(&mut self) {}
     fn input(&mut self, _id: &str, _name: &str, _p: Option<&str>) -> Result<Value, FlowRunError> {
         Err(FlowRunError::Json("no input".into()))
@@ -29,9 +31,18 @@ fn vector_operations_on_int_and_struct_arrays_and_pass_by_ref() {
         return_struct_name: None,
         statements: vec![
             Statement::Begin { id: "fb".into() },
-            Statement::Call { id: "fc1".into(), value: "pushBack(arr, 100)".into() },
-            Statement::Call { id: "fc2".into(), value: "pushBack(arr, 5)".into() },
-            Statement::Return { id: "fr".into(), maybe_value: None },
+            Statement::Call {
+                id: "fc1".into(),
+                value: "pushBack(arr, 100)".into(),
+            },
+            Statement::Call {
+                id: "fc2".into(),
+                value: "pushBack(arr, 5)".into(),
+            },
+            Statement::Return {
+                id: "fr".into(),
+                maybe_value: None,
+            },
         ],
     };
 
@@ -91,14 +102,21 @@ fn vector_operations_on_int_and_struct_arrays_and_pass_by_ref() {
         structs: vec![StructDef {
             id: "st_t".into(),
             name: "Titik".into(),
-            fields: vec![StructField { id: "fx".into(), name: "x".into(), tpe: ExpressionType::Integer, struct_name: None }],
+            fields: vec![StructField {
+                id: "fx".into(),
+                name: "x".into(),
+                tpe: ExpressionType::Integer,
+                struct_name: None,
+            }],
         }],
         version: "0.3".into(),
         revision: 1,
     };
 
     let mut host = OutHost(vec![]);
-    Interpreter::new().run(&prog, &mut host).expect("vector run should succeed");
+    Interpreter::new()
+        .run(&prog, &mut host)
+        .expect("vector run should succeed");
     assert_eq!(
         host.0,
         vec![

@@ -285,9 +285,12 @@ impl Brace for CPlusPlus {
             Builtin::VecMax,
             Builtin::VecSwap,
         ]);
-        let uses_numeric = g
-            .program
-            .uses_any_builtin(&[Builtin::Gcd, Builtin::Lcm, Builtin::VecSum, Builtin::VecAvg]);
+        let uses_numeric = g.program.uses_any_builtin(&[
+            Builtin::Gcd,
+            Builtin::Lcm,
+            Builtin::VecSum,
+            Builtin::VecAvg,
+        ]);
         let uses_cstdlib = g
             .program
             .uses_any_builtin(&[Builtin::RandomRange, Builtin::RandomReal]);
@@ -348,7 +351,9 @@ impl Brace for CPlusPlus {
         if uses_string {
             g.add_line("#include <string>");
         }
-        if g.program.uses_any_builtin(&[Builtin::ToUpper, Builtin::ToLower]) {
+        if g.program
+            .uses_any_builtin(&[Builtin::ToUpper, Builtin::ToLower])
+        {
             g.add_line("#include <cctype>");
         }
         if uses_fixed {
@@ -762,9 +767,11 @@ fn uses_cpp_map(program: &flowrun_core::Program) -> bool {
     fn has_map_decl(stmts: &[flowrun_core::Statement]) -> bool {
         stmts.iter().any(|s| match s {
             flowrun_core::Statement::Declare { tpe, .. } => *tpe == ExpressionType::Map,
-            flowrun_core::Statement::If { true_block, false_block, .. } => {
-                has_map_decl(&true_block.statements) || has_map_decl(&false_block.statements)
-            }
+            flowrun_core::Statement::If {
+                true_block,
+                false_block,
+                ..
+            } => has_map_decl(&true_block.statements) || has_map_decl(&false_block.statements),
             flowrun_core::Statement::While { body, .. }
             | flowrun_core::Statement::DoWhile { body, .. }
             | flowrun_core::Statement::ForLoop { body, .. } => has_map_decl(&body.statements),
@@ -823,7 +830,11 @@ fn infer_map_cpp_val_type(program: &flowrun_core::Program, var_name: &str) -> &'
             }
         }
     }
-    fn scan_stmts(stmts: &[flowrun_core::Statement], target: &str, found: &mut Option<&'static str>) {
+    fn scan_stmts(
+        stmts: &[flowrun_core::Statement],
+        target: &str,
+        found: &mut Option<&'static str>,
+    ) {
         for s in stmts {
             if found.is_some() {
                 return;
@@ -836,7 +847,11 @@ fn infer_map_cpp_val_type(program: &flowrun_core::Program, var_name: &str) -> &'
                         scan_expr(&e, target, found);
                     }
                 }
-                flowrun_core::Statement::If { true_block, false_block, .. } => {
+                flowrun_core::Statement::If {
+                    true_block,
+                    false_block,
+                    ..
+                } => {
                     scan_stmts(&true_block.statements, target, found);
                     scan_stmts(&false_block.statements, target, found);
                 }

@@ -200,7 +200,11 @@ pub enum Statement {
         id: String,
         name: String,
         tpe: ExpressionType,
-        #[serde(rename = "structName", default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            rename = "structName",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
         struct_name: Option<String>,
         #[serde(rename = "initValue", default)]
         init_value: Option<String>,
@@ -286,7 +290,11 @@ pub struct Parameter {
     pub id: String,
     pub name: String,
     pub tpe: ExpressionType,
-    #[serde(rename = "structName", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "structName",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub struct_name: Option<String>,
 }
 
@@ -299,7 +307,11 @@ pub struct Function {
     pub parameters: Vec<Parameter>,
     #[serde(default)]
     pub tpe: ExpressionType,
-    #[serde(rename = "returnStructName", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "returnStructName",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub return_struct_name: Option<String>,
     #[serde(default)]
     pub statements: Vec<Statement>,

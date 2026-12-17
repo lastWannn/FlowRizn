@@ -73,10 +73,7 @@ pub fn wrap_label(text: &str, max_cols: usize, max_lines: usize) -> String {
 /// Multiline slanted shapes (`luft == true`) get extra horizontal slack so top-left
 /// and bottom-right characters never touch the slanted parallelogram walls.
 pub fn node_width(label: &str, luft: bool) -> f64 {
-    let lines: Vec<&str> = label
-        .split('\n')
-        .flat_map(|s| s.split("\\n"))
-        .collect();
+    let lines: Vec<&str> = label.split('\n').flat_map(|s| s.split("\\n")).collect();
     let line_count = lines.len().max(1);
     let extra = if luft {
         0.5 + if line_count > 1 {

@@ -40,7 +40,10 @@ impl CodeGen for NodeJs {
             Builtin::NowMs => "performance.now()".to_string(),
             Builtin::NowUs => "(performance.now() * 1000)".to_string(),
             Builtin::ElapsedMs => format!("(performance.now() - ({}))", arg(args, 0)),
-            Builtin::ElapsedSec => format!("(((performance.now() * 1000) - ({})) / 1000000.0)", arg(args, 0)),
+            Builtin::ElapsedSec => format!(
+                "(((performance.now() * 1000) - ({})) / 1000000.0)",
+                arg(args, 0)
+            ),
             Builtin::Round => format!("Math.round({})", arg(args, 0)),
             Builtin::Trunc => format!("Math.trunc({})", arg(args, 0)),
             Builtin::Cbrt => format!("Math.cbrt({})", arg(args, 0)),
@@ -53,18 +56,37 @@ impl CodeGen for NodeJs {
             Builtin::Fmod => format!("(({}) % ({}))", arg(args, 0), arg(args, 1)),
             Builtin::Min => format!("Math.min({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Max => format!("Math.max({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::Clamp => format!("Math.max({}, Math.min({}, {}))", arg(args, 1), arg(args, 0), arg(args, 2)),
+            Builtin::Clamp => format!(
+                "Math.max({}, Math.min({}, {}))",
+                arg(args, 1),
+                arg(args, 0),
+                arg(args, 2)
+            ),
             Builtin::Gcd => format!("gcd({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Lcm => format!("lcm({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::RandomRange => format!("(Math.floor(Math.random() * (({1}) - ({0}) + 1)) + ({0}))", arg(args, 0), arg(args, 1)),
+            Builtin::RandomRange => format!(
+                "(Math.floor(Math.random() * (({1}) - ({0}) + 1)) + ({0}))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::RandomReal => "Math.random()".to_string(),
-            Builtin::Substring => format!("{}.substring({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Substring => format!(
+                "{}.substring({}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IndexOf => format!("{}.indexOf({})", arg(args, 0), arg(args, 1)),
             Builtin::Contains => format!("{}.includes({})", arg(args, 0), arg(args, 1)),
             Builtin::ToUpper => format!("{}.toUpperCase()", arg(args, 0)),
             Builtin::ToLower => format!("{}.toLowerCase()", arg(args, 0)),
             Builtin::Trim => format!("{}.trim()", arg(args, 0)),
-            Builtin::Replace => format!("{}.replaceAll({}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Replace => format!(
+                "{}.replaceAll({}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IntToReal => format!("Number({})", arg(args, 0)),
             Builtin::IntToString => format!("String({})", arg(args, 0)),
             Builtin::RealToString => format!("String({})", arg(args, 0)),
@@ -74,39 +96,79 @@ impl CodeGen for NodeJs {
             // <vector>
             Builtin::PushBack => format!("{}.push({})", arg(args, 0), arg(args, 1)),
             Builtin::PopBack => format!("{}.pop()", arg(args, 0)),
-            Builtin::VecInsert => format!("{}.splice({}, 0, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecInsert => format!(
+                "{}.splice({}, 0, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecErase => format!("{}.splice({}, 1)[0]", arg(args, 0), arg(args, 1)),
             Builtin::VecClear => format!("({}.length = 0)", arg(args, 0)),
             Builtin::VecResize => format!("({}.length = {})", arg(args, 0), arg(args, 1)),
             Builtin::VecSize => format!("{}.length", arg(args, 0)),
             Builtin::VecEmpty => format!("({}.length === 0)", arg(args, 0)),
             Builtin::VecFront => format!("{}[0]", arg(args, 0)),
-            Builtin::VecBack => format!("{v}[{v}.length - 1]", v=arg(args, 0)),
+            Builtin::VecBack => format!("{v}[{v}.length - 1]", v = arg(args, 0)),
             Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
             Builtin::VecSort => format!("{}.sort((a, b) => a - b)", arg(args, 0)),
             Builtin::VecReverse => format!("{}.reverse()", arg(args, 0)),
             Builtin::VecFind => format!("{}.indexOf({})", arg(args, 0), arg(args, 1)),
             Builtin::VecContains => format!("{}.includes({})", arg(args, 0), arg(args, 1)),
-            Builtin::VecSwap => format!("[{v}[{i}], {v}[{j}]] = [{v}[{j}], {v}[{i}]]", v=arg(args, 0), i=arg(args, 1), j=arg(args, 2)),
+            Builtin::VecSwap => format!(
+                "[{v}[{i}], {v}[{j}]] = [{v}[{j}], {v}[{i}]]",
+                v = arg(args, 0),
+                i = arg(args, 1),
+                j = arg(args, 2)
+            ),
             Builtin::VecSum => format!("{}.reduce((a, b) => a + b, 0)", arg(args, 0)),
             Builtin::VecMin => format!("Math.min(...{})", arg(args, 0)),
             Builtin::VecMax => format!("Math.max(...{})", arg(args, 0)),
             Builtin::VecJoin => format!("{}.join({})", arg(args, 0), arg(args, 1)),
             Builtin::VecSortDesc => format!("{}.sort((a, b) => b - a)", arg(args, 0)),
-            Builtin::VecSortBy => format!("{}.sort((a, b) => a[{f}] > b[{f}] ? 1 : -1)", arg(args, 0), f=arg(args, 1)),
-            Builtin::VecSortByDesc => format!("{}.sort((a, b) => b[{f}] > a[{f}] ? 1 : -1)", arg(args, 0), f=arg(args, 1)),
-            Builtin::VecFindBy => format!("{}.findIndex(_x => _x[{}] === {})", arg(args, 0), arg(args, 1), arg(args, 2)),
-            Builtin::VecAvg => format!("({v}.reduce((a, b) => a + b, 0) / {v}.length)", v=arg(args, 0)),
-            Builtin::StackPush | Builtin::QueuePush => format!("{}.push({})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortBy => format!(
+                "{}.sort((a, b) => a[{f}] > b[{f}] ? 1 : -1)",
+                arg(args, 0),
+                f = arg(args, 1)
+            ),
+            Builtin::VecSortByDesc => format!(
+                "{}.sort((a, b) => b[{f}] > a[{f}] ? 1 : -1)",
+                arg(args, 0),
+                f = arg(args, 1)
+            ),
+            Builtin::VecFindBy => format!(
+                "{}.findIndex(_x => _x[{}] === {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::VecAvg => format!(
+                "({v}.reduce((a, b) => a + b, 0) / {v}.length)",
+                v = arg(args, 0)
+            ),
+            Builtin::StackPush | Builtin::QueuePush => {
+                format!("{}.push({})", arg(args, 0), arg(args, 1))
+            }
             Builtin::StackPop => format!("{}.pop()", arg(args, 0)),
-            Builtin::StackTop | Builtin::QueueBack => format!("{v}[{v}.length - 1]", v=arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => {
+                format!("{v}[{v}.length - 1]", v = arg(args, 0))
+            }
             Builtin::StackSize | Builtin::QueueSize => format!("{}.length", arg(args, 0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("({}.length === 0)", arg(args, 0)),
             Builtin::QueuePop => format!("{}.shift()", arg(args, 0)),
             Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
-            Builtin::MapSet => format!("{}.set(String({}), {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapSet => format!(
+                "{}.set(String({}), {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapGet => format!("{}.get(String({}))", arg(args, 0), arg(args, 1)),
-            Builtin::MapGetOr => format!("({m}.has(String({k})) ? {m}.get(String({k})) : {d})", m=arg(args, 0), k=arg(args, 1), d=arg(args, 2)),
+            Builtin::MapGetOr => format!(
+                "({m}.has(String({k})) ? {m}.get(String({k})) : {d})",
+                m = arg(args, 0),
+                k = arg(args, 1),
+                d = arg(args, 2)
+            ),
             Builtin::MapHas => format!("{}.has(String({}))", arg(args, 0), arg(args, 1)),
             Builtin::MapDel => format!("{}.delete(String({}))", arg(args, 0), arg(args, 1)),
             Builtin::MapClear => format!("{}.clear()", arg(args, 0)),
@@ -263,10 +325,10 @@ impl Brace for NodeJs {
                 let sname = g.var_struct_name(name).unwrap_or_else(|| "Object".into());
                 format!("Array.from({{ length: {d1} }}, () => new {sname}())")
             }
-        ExpressionType::Map => match init_value.filter(|s| !s.trim().is_empty()) {
-            Some(v) => self.parse_gen_expr(g, v)?,
-            None => "new Map()".to_string(),
-        },
+            ExpressionType::Map => match init_value.filter(|s| !s.trim().is_empty()) {
+                Some(v) => self.parse_gen_expr(g, v)?,
+                None => "new Map()".to_string(),
+            },
         })
     }
 }

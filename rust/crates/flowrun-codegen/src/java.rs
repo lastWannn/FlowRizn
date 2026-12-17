@@ -30,7 +30,9 @@ impl CodeGen for Java {
             g.incr_indent();
             for f in &s.fields {
                 let ft = match f.tpe {
-                    ExpressionType::Struct => f.struct_name.clone().unwrap_or_else(|| "Object".into()),
+                    ExpressionType::Struct => {
+                        f.struct_name.clone().unwrap_or_else(|| "Object".into())
+                    }
                     other => gen_type(other),
                 };
                 let def_val = match f.tpe {
@@ -91,7 +93,9 @@ impl CodeGen for Java {
             Builtin::NowMs => "(System.nanoTime() / 1000000.0)".to_string(),
             Builtin::NowUs => "(System.nanoTime() / 1000.0)".to_string(),
             Builtin::ElapsedMs => format!("((System.nanoTime() / 1000000.0) - ({}))", a(0)),
-            Builtin::ElapsedSec => format!("(((System.nanoTime() / 1000.0) - ({})) / 1000000.0)", a(0)),
+            Builtin::ElapsedSec => {
+                format!("(((System.nanoTime() / 1000.0) - ({})) / 1000000.0)", a(0))
+            }
             // <cmath>
             Builtin::Round => format!("(double)Math.round({})", a(0)),
             Builtin::Trunc => format!("(double)((long)({}))", a(0)),
@@ -110,7 +114,9 @@ impl CodeGen for Java {
             Builtin::Gcd => format!("gcd({}, {})", a(0), a(1)),
             Builtin::Lcm => format!("lcm({}, {})", a(0), a(1)),
             // <cstdlib>
-            Builtin::RandomRange => format!("({0} + random.nextInt(({1}) - ({0}) + 1))", a(0), a(1)),
+            Builtin::RandomRange => {
+                format!("({0} + random.nextInt(({1}) - ({0}) + 1))", a(0), a(1))
+            }
             Builtin::RandomReal => "random.nextDouble()".to_string(),
             // <string>
             Builtin::Substring => format!("{}.substring({}, {})", a(0), a(1), a(2)),
@@ -126,10 +132,14 @@ impl CodeGen for Java {
             Builtin::RealToString => format!("String.valueOf({})", a(0)),
             Builtin::StringToReal => format!("Double.parseDouble({})", a(0)),
             Builtin::BoolToString => format!("String.valueOf({})", a(0)),
-            Builtin::Fixed => format!("String.format(\"%.\" + ({}) + \"f\", (double)({}))", a(1), a(0)),
+            Builtin::Fixed => format!(
+                "String.format(\"%.\" + ({}) + \"f\", (double)({}))",
+                a(1),
+                a(0)
+            ),
             // <vector>
             Builtin::PushBack => format!("{}.add({})", a(0), a(1)),
-            Builtin::PopBack => format!("{v}.remove({v}.size() - 1)", v=a(0)),
+            Builtin::PopBack => format!("{v}.remove({v}.size() - 1)", v = a(0)),
             Builtin::VecInsert => format!("{}.add({}, {})", a(0), a(1), a(2)),
             Builtin::VecErase => format!("{}.remove((int)({}))", a(0), a(1)),
             Builtin::VecClear => format!("{}.clear()", a(0)),
@@ -137,7 +147,7 @@ impl CodeGen for Java {
             Builtin::VecSize => format!("{}.size()", a(0)),
             Builtin::VecEmpty => format!("{}.isEmpty()", a(0)),
             Builtin::VecFront => format!("{}.get(0)", a(0)),
-            Builtin::VecBack => format!("{v}.get({v}.size() - 1)", v=a(0)),
+            Builtin::VecBack => format!("{v}.get({v}.size() - 1)", v = a(0)),
             Builtin::VecAt => format!("{}.get({})", a(0), a(1)),
             Builtin::VecSort => format!("Collections.sort({})", a(0)),
             Builtin::VecReverse => format!("Collections.reverse({})", a(0)),
@@ -147,22 +157,30 @@ impl CodeGen for Java {
             Builtin::VecSum => format!("{}.stream().mapToDouble(Number::doubleValue).sum()", a(0)),
             Builtin::VecMin => format!("Collections.min({})", a(0)),
             Builtin::VecMax => format!("Collections.max({})", a(0)),
-            Builtin::VecJoin => format!("{}.stream().map(String::valueOf).collect(Collectors.joining({}))", a(0), a(1)),
-            Builtin::VecSortDesc => format!("Collections.sort({}, Collections.reverseOrder())", a(0)),
+            Builtin::VecJoin => format!(
+                "{}.stream().map(String::valueOf).collect(Collectors.joining({}))",
+                a(0),
+                a(1)
+            ),
+            Builtin::VecSortDesc => {
+                format!("Collections.sort({}, Collections.reverseOrder())", a(0))
+            }
             Builtin::VecSortBy => format!("vecSortBy({}, {})", a(0), a(1)),
             Builtin::VecSortByDesc => format!("vecSortByDesc({}, {})", a(0), a(1)),
             Builtin::VecFindBy => format!("vecFindBy({}, {}, {})", a(0), a(1), a(2)),
             Builtin::VecAvg => format!("vecAvg({})", a(0)),
             Builtin::StackPush | Builtin::QueuePush => format!("{}.add({})", a(0), a(1)),
-            Builtin::StackPop => format!("{v}.remove({v}.size() - 1)", v=a(0)),
-            Builtin::StackTop | Builtin::QueueBack => format!("{v}.get({v}.size() - 1)", v=a(0)),
+            Builtin::StackPop => format!("{v}.remove({v}.size() - 1)", v = a(0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}.get({v}.size() - 1)", v = a(0)),
             Builtin::StackSize | Builtin::QueueSize => format!("{}.size()", a(0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("{}.isEmpty()", a(0)),
             Builtin::QueuePop => format!("{}.remove(0)", a(0)),
             Builtin::QueueFront => format!("{}.get(0)", a(0)),
             Builtin::MapSet => format!("{}.put(String.valueOf({}), {})", a(0), a(1), a(2)),
             Builtin::MapGet => format!("{}.get(String.valueOf({}))", a(0), a(1)),
-            Builtin::MapGetOr => format!("{}.getOrDefault(String.valueOf({}), {})", a(0), a(1), a(2)),
+            Builtin::MapGetOr => {
+                format!("{}.getOrDefault(String.valueOf({}), {})", a(0), a(1), a(2))
+            }
             Builtin::MapHas => format!("{}.containsKey(String.valueOf({}))", a(0), a(1)),
             Builtin::MapDel => format!("({}.remove(String.valueOf({})) != null)", a(0), a(1)),
             Builtin::MapClear => format!("{}.clear()", a(0)),

@@ -62,7 +62,10 @@ impl CodeGen for Php {
             Builtin::NowMs => "(microtime(true) * 1000.0)".to_string(),
             Builtin::NowUs => "(microtime(true) * 1000000.0)".to_string(),
             Builtin::ElapsedMs => format!("((microtime(true) * 1000.0) - ({}))", arg(args, 0)),
-            Builtin::ElapsedSec => format!("(((microtime(true) * 1000000.0) - ({})) / 1000000.0)", arg(args, 0)),
+            Builtin::ElapsedSec => format!(
+                "(((microtime(true) * 1000000.0) - ({})) / 1000000.0)",
+                arg(args, 0)
+            ),
             Builtin::Round => format!("round({})", arg(args, 0)),
             Builtin::Trunc => format!("(float)intval({})", arg(args, 0)),
             Builtin::Cbrt => format!("pow({}, 1.0 / 3.0)", arg(args, 0)),
@@ -75,61 +78,127 @@ impl CodeGen for Php {
             Builtin::Fmod => format!("fmod({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Min => format!("min({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Max => format!("max({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::Clamp => format!("max({}, min({}, {}))", arg(args, 1), arg(args, 0), arg(args, 2)),
+            Builtin::Clamp => format!(
+                "max({}, min({}, {}))",
+                arg(args, 1),
+                arg(args, 0),
+                arg(args, 2)
+            ),
             Builtin::Gcd => format!("gcd({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Lcm => format!("lcm({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::RandomRange => format!("rand({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::RandomReal => "(mt_rand() / mt_getrandmax())".to_string(),
-            Builtin::Substring => format!("substr({0}, {1}, ({2}) - ({1}))", arg(args, 0), arg(args, 1), arg(args, 2)),
-            Builtin::IndexOf => format!("(($p = strpos({}, {})) === false ? -1 : $p)", arg(args, 0), arg(args, 1)),
+            Builtin::Substring => format!(
+                "substr({0}, {1}, ({2}) - ({1}))",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::IndexOf => format!(
+                "(($p = strpos({}, {})) === false ? -1 : $p)",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::Contains => format!("str_contains({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::ToUpper => format!("strtoupper({})", arg(args, 0)),
             Builtin::ToLower => format!("strtolower({})", arg(args, 0)),
             Builtin::Trim => format!("trim({})", arg(args, 0)),
-            Builtin::Replace => format!("str_replace({}, {}, {})", arg(args, 1), arg(args, 2), arg(args, 0)),
+            Builtin::Replace => format!(
+                "str_replace({}, {}, {})",
+                arg(args, 1),
+                arg(args, 2),
+                arg(args, 0)
+            ),
             Builtin::IntToReal => format!("floatval({})", arg(args, 0)),
             Builtin::IntToString => format!("strval({})", arg(args, 0)),
             Builtin::RealToString => format!("strval({})", arg(args, 0)),
             Builtin::StringToReal => format!("floatval({})", arg(args, 0)),
             Builtin::BoolToString => format!("(({}) ? \"true\" : \"false\")", arg(args, 0)),
-            Builtin::Fixed => format!("number_format({}, {}, \".\", \"\")", arg(args, 0), arg(args, 1)),
+            Builtin::Fixed => format!(
+                "number_format({}, {}, \".\", \"\")",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             // <vector>
             Builtin::PushBack => format!("array_push({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::PopBack => format!("array_pop({})", arg(args, 0)),
-            Builtin::VecInsert => format!("array_splice({}, {}, 0, [{}])", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecInsert => format!(
+                "array_splice({}, {}, 0, [{}])",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecErase => format!("array_splice({}, {}, 1)[0]", arg(args, 0), arg(args, 1)),
             Builtin::VecClear => format!("({} = [])", arg(args, 0)),
-            Builtin::VecResize => format!("({v} = array_pad(array_slice({v}, 0, {n}), {n}, 0))", v=arg(args, 0), n=arg(args, 1)),
+            Builtin::VecResize => format!(
+                "({v} = array_pad(array_slice({v}, 0, {n}), {n}, 0))",
+                v = arg(args, 0),
+                n = arg(args, 1)
+            ),
             Builtin::VecSize => format!("count({})", arg(args, 0)),
             Builtin::VecEmpty => format!("(count({}) === 0)", arg(args, 0)),
             Builtin::VecFront => format!("{}[0]", arg(args, 0)),
-            Builtin::VecBack => format!("{v}[count({v}) - 1]", v=arg(args, 0)),
+            Builtin::VecBack => format!("{v}[count({v}) - 1]", v = arg(args, 0)),
             Builtin::VecAt => format!("{}[{}]", arg(args, 0), arg(args, 1)),
             Builtin::VecSort => format!("sort({})", arg(args, 0)),
-            Builtin::VecReverse => format!("({v} = array_reverse({v}))", v=arg(args, 0)),
-            Builtin::VecFind => format!("(($i = array_search({}, {}, true)) === false ? -1 : $i)", arg(args, 1), arg(args, 0)),
+            Builtin::VecReverse => format!("({v} = array_reverse({v}))", v = arg(args, 0)),
+            Builtin::VecFind => format!(
+                "(($i = array_search({}, {}, true)) === false ? -1 : $i)",
+                arg(args, 1),
+                arg(args, 0)
+            ),
             Builtin::VecContains => format!("in_array({}, {}, true)", arg(args, 1), arg(args, 0)),
-            Builtin::VecSwap => format!("vec_swap({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSwap => format!(
+                "vec_swap({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecSum => format!("array_sum({})", arg(args, 0)),
             Builtin::VecMin => format!("min({})", arg(args, 0)),
             Builtin::VecMax => format!("max({})", arg(args, 0)),
             Builtin::VecJoin => format!("implode({}, {})", arg(args, 1), arg(args, 0)),
             Builtin::VecSortDesc => format!("rsort({})", arg(args, 0)),
             Builtin::VecSortBy => format!("vec_sort_by({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecSortByDesc => format!("vec_sort_by_desc({}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecFindBy => format!("vec_find_by({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
-            Builtin::VecAvg => format!("(array_sum({v}) / count({v}))", v=arg(args, 0)),
-            Builtin::StackPush | Builtin::QueuePush => format!("array_push({}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::VecSortByDesc => {
+                format!("vec_sort_by_desc({}, {})", arg(args, 0), arg(args, 1))
+            }
+            Builtin::VecFindBy => format!(
+                "vec_find_by({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
+            Builtin::VecAvg => format!("(array_sum({v}) / count({v}))", v = arg(args, 0)),
+            Builtin::StackPush | Builtin::QueuePush => {
+                format!("array_push({}, {})", arg(args, 0), arg(args, 1))
+            }
             Builtin::StackPop => format!("array_pop({})", arg(args, 0)),
-            Builtin::StackTop | Builtin::QueueBack => format!("{v}[count({v}) - 1]", v=arg(args, 0)),
+            Builtin::StackTop | Builtin::QueueBack => {
+                format!("{v}[count({v}) - 1]", v = arg(args, 0))
+            }
             Builtin::StackSize | Builtin::QueueSize => format!("count({})", arg(args, 0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("(count({}) === 0)", arg(args, 0)),
             Builtin::QueuePop => format!("array_shift({})", arg(args, 0)),
             Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
-            Builtin::MapSet => format!("{}[(string)({})] = {}", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapSet => format!(
+                "{}[(string)({})] = {}",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapGet => format!("{}[(string)({})]", arg(args, 0), arg(args, 1)),
-            Builtin::MapGetOr => format!("({m}[(string)({k})] ?? ({d}))", m=arg(args, 0), k=arg(args, 1), d=arg(args, 2)),
-            Builtin::MapHas => format!("array_key_exists((string)({}), {})", arg(args, 1), arg(args, 0)),
+            Builtin::MapGetOr => format!(
+                "({m}[(string)({k})] ?? ({d}))",
+                m = arg(args, 0),
+                k = arg(args, 1),
+                d = arg(args, 2)
+            ),
+            Builtin::MapHas => format!(
+                "array_key_exists((string)({}), {})",
+                arg(args, 1),
+                arg(args, 0)
+            ),
             Builtin::MapDel => format!("map_del({}, (string)({}))", arg(args, 0), arg(args, 1)),
             Builtin::MapClear => format!("({} = [])", arg(args, 0)),
             Builtin::MapSize => format!("count({})", arg(args, 0)),
@@ -230,7 +299,9 @@ impl Brace for Php {
         let mat_elem = |elem_default: &str, g: &mut Gen<'_>| -> Result<String, String> {
             let r = self.parse_gen_expr(g, len1)?;
             let c = self.parse_gen_expr(g, len2)?;
-            Ok(format!("array_fill(0, {r}, array_fill(0, {c}, {elem_default}))"))
+            Ok(format!(
+                "array_fill(0, {r}, array_fill(0, {c}, {elem_default}))"
+            ))
         };
         match tpe {
             ExpressionType::IntegerArray => arr_elem("0", g),

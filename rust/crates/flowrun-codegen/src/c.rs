@@ -50,10 +50,9 @@ impl CodeGen for C {
                 "(((double)clock() * 1000.0 / CLOCKS_PER_SEC) - ({}))",
                 arg(args, 0)
             ),
-            Builtin::ElapsedSec => format!(
-                "(((double)clock() - ({})) / CLOCKS_PER_SEC)",
-                arg(args, 0)
-            ),
+            Builtin::ElapsedSec => {
+                format!("(((double)clock() - ({})) / CLOCKS_PER_SEC)", arg(args, 0))
+            }
             // <math.h>
             Builtin::Round => format!("round({})", arg(args, 0)),
             Builtin::Trunc => format!("trunc({})", arg(args, 0)),
@@ -66,8 +65,16 @@ impl CodeGen for C {
             Builtin::Atan2 => format!("atan2({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Fmod => format!("fmod({}, {})", arg(args, 0), arg(args, 1)),
             // utility
-            Builtin::Min => format!("(({0}) < ({1}) ? ({0}) : ({1}))", arg(args, 0), arg(args, 1)),
-            Builtin::Max => format!("(({0}) > ({1}) ? ({0}) : ({1}))", arg(args, 0), arg(args, 1)),
+            Builtin::Min => format!(
+                "(({0}) < ({1}) ? ({0}) : ({1}))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
+            Builtin::Max => format!(
+                "(({0}) > ({1}) ? ({0}) : ({1}))",
+                arg(args, 0),
+                arg(args, 1)
+            ),
             Builtin::Clamp => format!(
                 "(({0}) < ({1}) ? ({1}) : (({0}) > ({2}) ? ({2}) : ({0})))",
                 arg(args, 0),
@@ -85,13 +92,23 @@ impl CodeGen for C {
             ),
             Builtin::RandomReal => "((double)rand() / RAND_MAX)".to_string(),
             // <string.h>
-            Builtin::Substring => format!("substring({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Substring => format!(
+                "substring({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::IndexOf => format!("indexOf({}, {})", arg(args, 0), arg(args, 1)),
             Builtin::Contains => format!("(strstr({}, {}) != NULL)", arg(args, 0), arg(args, 1)),
             Builtin::ToUpper => format!("toUpper({})", arg(args, 0)),
             Builtin::ToLower => format!("toLower({})", arg(args, 0)),
             Builtin::Trim => format!("trim({})", arg(args, 0)),
-            Builtin::Replace => format!("replaceAll({}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::Replace => format!(
+                "replaceAll({}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             // Konversi
             Builtin::IntToReal => format!("((double)({}))", arg(args, 0)),
             Builtin::IntToString => format!("int2string({})", arg(args, 0)),
@@ -102,7 +119,12 @@ impl CodeGen for C {
             // <vector>
             Builtin::PushBack => format!("vec_push_back(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::PopBack => format!("vec_pop_back(&{})", arg(args, 0)),
-            Builtin::VecInsert => format!("vec_insert(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecInsert => format!(
+                "vec_insert(&{}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecErase => format!("vec_erase(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecClear => format!("vec_clear(&{})", arg(args, 0)),
             Builtin::VecResize => format!("vec_resize(&{}, {})", arg(args, 0), arg(args, 1)),
@@ -115,26 +137,50 @@ impl CodeGen for C {
             Builtin::VecReverse => format!("vec_reverse(&{})", arg(args, 0)),
             Builtin::VecFind => format!("vec_find(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecContains => format!("(vec_find(&{}, {}) >= 0)", arg(args, 0), arg(args, 1)),
-            Builtin::VecSwap => format!("vec_swap(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSwap => format!(
+                "vec_swap(&{}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecSum => format!("vec_sum(&{})", arg(args, 0)),
             Builtin::VecMin => format!("vec_min(&{})", arg(args, 0)),
             Builtin::VecMax => format!("vec_max(&{})", arg(args, 0)),
             Builtin::VecJoin => format!("vec_join(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::VecSortDesc => format!("vec_sort_desc(&{})", arg(args, 0)),
             Builtin::VecSortBy => format!("vec_sort_by(&{}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecSortByDesc => format!("vec_sort_by_desc(&{}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::VecFindBy => format!("vec_find_by(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::VecSortByDesc => {
+                format!("vec_sort_by_desc(&{}, {})", arg(args, 0), arg(args, 1))
+            }
+            Builtin::VecFindBy => format!(
+                "vec_find_by(&{}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::VecAvg => format!("vec_avg(&{})", arg(args, 0)),
-            Builtin::StackPush | Builtin::QueuePush => format!("vec_push_back(&{}, {})", arg(args, 0), arg(args, 1)),
+            Builtin::StackPush | Builtin::QueuePush => {
+                format!("vec_push_back(&{}, {})", arg(args, 0), arg(args, 1))
+            }
             Builtin::StackPop => format!("vec_pop_back(&{})", arg(args, 0)),
             Builtin::StackTop | Builtin::QueueBack => format!("vec_back(&{})", arg(args, 0)),
             Builtin::StackSize | Builtin::QueueSize => format!("vec_size(&{})", arg(args, 0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("vec_empty(&{})", arg(args, 0)),
             Builtin::QueuePop => format!("vec_erase(&{}, 0)", arg(args, 0)),
             Builtin::QueueFront => format!("{}[0]", arg(args, 0)),
-            Builtin::MapSet => format!("map_set(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapSet => format!(
+                "map_set(&{}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapGet => format!("map_get(&{}, {})", arg(args, 0), arg(args, 1)),
-            Builtin::MapGetOr => format!("map_get_or(&{}, {}, {})", arg(args, 0), arg(args, 1), arg(args, 2)),
+            Builtin::MapGetOr => format!(
+                "map_get_or(&{}, {}, {})",
+                arg(args, 0),
+                arg(args, 1),
+                arg(args, 2)
+            ),
             Builtin::MapHas => format!("map_has(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::MapDel => format!("map_del(&{}, {})", arg(args, 0), arg(args, 1)),
             Builtin::MapClear => format!("map_clear(&{})", arg(args, 0)),
@@ -226,7 +272,13 @@ impl Brace for C {
         let params = f
             .parameters
             .iter()
-            .map(|p| format!("{} {}", gen_type_named(p.tpe, p.struct_name.as_deref()), p.name))
+            .map(|p| {
+                format!(
+                    "{} {}",
+                    gen_type_named(p.tpe, p.struct_name.as_deref()),
+                    p.name
+                )
+            })
             .collect::<Vec<_>>()
             .join(", ");
         format!(

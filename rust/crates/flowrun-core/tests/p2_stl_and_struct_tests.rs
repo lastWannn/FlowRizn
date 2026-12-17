@@ -7,7 +7,9 @@ use flowrun_core::{
 
 struct OutHost(Vec<String>);
 impl Host for OutHost {
-    fn output(&mut self, text: &str, _nl: bool) { self.0.push(text.to_string()); }
+    fn output(&mut self, text: &str, _nl: bool) {
+        self.0.push(text.to_string());
+    }
     fn clear_output(&mut self) {}
     fn input(&mut self, _id: &str, _name: &str, _p: Option<&str>) -> Result<Value, FlowRunError> {
         Err(FlowRunError::Json("no input".into()))
@@ -20,10 +22,30 @@ fn struct_constructor_array_field_vector_sort_by_stack_queue_map() {
         id: "st1".into(),
         name: "Mahasiswa".into(),
         fields: vec![
-            StructField { id: "f1".into(), name: "nim".into(), tpe: ExpressionType::String, struct_name: None },
-            StructField { id: "f2".into(), name: "nama".into(), tpe: ExpressionType::String, struct_name: None },
-            StructField { id: "f3".into(), name: "nilai".into(), tpe: ExpressionType::Integer, struct_name: None },
-            StructField { id: "f4".into(), name: "tugas".into(), tpe: ExpressionType::IntegerArray, struct_name: None },
+            StructField {
+                id: "f1".into(),
+                name: "nim".into(),
+                tpe: ExpressionType::String,
+                struct_name: None,
+            },
+            StructField {
+                id: "f2".into(),
+                name: "nama".into(),
+                tpe: ExpressionType::String,
+                struct_name: None,
+            },
+            StructField {
+                id: "f3".into(),
+                name: "nilai".into(),
+                tpe: ExpressionType::Integer,
+                struct_name: None,
+            },
+            StructField {
+                id: "f4".into(),
+                name: "tugas".into(),
+                tpe: ExpressionType::IntegerArray,
+                struct_name: None,
+            },
         ],
     };
 
@@ -95,11 +117,19 @@ fn struct_constructor_array_field_vector_sort_by_stack_queue_map() {
     };
 
     let prog = Program {
-        id: "p2_all".into(), name: "P2All".into(), config: FlowRunConfig::default(),
-        main, functions: vec![], structs: vec![mhs_def], version: "0.3".into(), revision: 1,
+        id: "p2_all".into(),
+        name: "P2All".into(),
+        config: FlowRunConfig::default(),
+        main,
+        functions: vec![],
+        structs: vec![mhs_def],
+        version: "0.3".into(),
+        revision: 1,
     };
     let mut host = OutHost(vec![]);
-    Interpreter::new().run(&prog, &mut host).expect("P2 test should succeed");
+    Interpreter::new()
+        .run(&prog, &mut host)
+        .expect("P2 test should succeed");
     assert_eq!(
         host.0,
         vec![

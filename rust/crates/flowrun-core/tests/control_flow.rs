@@ -303,11 +303,17 @@ fn input_into_array_inside_loop_collects_distinct_values_per_iteration() {
     let mut host = CollectingHost::default();
     let o1 = interp.run(&prog, &mut host).unwrap();
     assert!(matches!(o1, RunOutcome::NeedsInput { ref name, .. } if name == "a[i]"));
-    let o2 = interp.resume_with_input(&prog, Value::Integer(10), &mut host).unwrap();
+    let o2 = interp
+        .resume_with_input(&prog, Value::Integer(10), &mut host)
+        .unwrap();
     assert!(matches!(o2, RunOutcome::NeedsInput { ref name, .. } if name == "a[i]"));
-    let o3 = interp.resume_with_input(&prog, Value::Integer(20), &mut host).unwrap();
+    let o3 = interp
+        .resume_with_input(&prog, Value::Integer(20), &mut host)
+        .unwrap();
     assert!(matches!(o3, RunOutcome::NeedsInput { ref name, .. } if name == "a[i]"));
-    let o4 = interp.resume_with_input(&prog, Value::Integer(30), &mut host).unwrap();
+    let o4 = interp
+        .resume_with_input(&prog, Value::Integer(30), &mut host)
+        .unwrap();
     assert_eq!(o4, RunOutcome::Finished);
     assert_eq!(host.text(), "in:0\nin:1\nin:2\n10,20,30\n");
 }
@@ -326,11 +332,13 @@ fn clear_output_and_read_input_builtin_work_in_expressions() {
     let mut interp = Interpreter::new();
     let mut host = CollectingHost::default();
     let o1 = interp.run(&prog, &mut host).unwrap();
-    assert!(matches!(o1, RunOutcome::NeedsInput { ref name, prompt: Some(ref p), .. } if name == "x" && p == "num"));
+    assert!(
+        matches!(o1, RunOutcome::NeedsInput { ref name, prompt: Some(ref p), .. } if name == "x" && p == "num")
+    );
     assert_eq!(host.text(), "");
-    let o2 = interp.resume_with_input(&prog, Value::Integer(42), &mut host).unwrap();
+    let o2 = interp
+        .resume_with_input(&prog, Value::Integer(42), &mut host)
+        .unwrap();
     assert_eq!(o2, RunOutcome::Finished);
     assert_eq!(host.text(), "kept:42\n");
 }
-
-

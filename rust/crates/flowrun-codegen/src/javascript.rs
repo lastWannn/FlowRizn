@@ -72,7 +72,9 @@ impl CodeGen for Javascript {
             Builtin::NowMs => "performance.now()".to_string(),
             Builtin::NowUs => "(performance.now() * 1000)".to_string(),
             Builtin::ElapsedMs => format!("(performance.now() - ({}))", a(0)),
-            Builtin::ElapsedSec => format!("(((performance.now() * 1000) - ({})) / 1000000.0)", a(0)),
+            Builtin::ElapsedSec => {
+                format!("(((performance.now() * 1000) - ({})) / 1000000.0)", a(0))
+            }
             // <cmath>
             Builtin::Round => format!("Math.round({})", a(0)),
             Builtin::Trunc => format!("Math.trunc({})", a(0)),
@@ -91,7 +93,11 @@ impl CodeGen for Javascript {
             Builtin::Gcd => format!("gcd({}, {})", a(0), a(1)),
             Builtin::Lcm => format!("lcm({}, {})", a(0), a(1)),
             // <cstdlib>
-            Builtin::RandomRange => format!("(Math.floor(Math.random() * (({1}) - ({0}) + 1)) + ({0}))", a(0), a(1)),
+            Builtin::RandomRange => format!(
+                "(Math.floor(Math.random() * (({1}) - ({0}) + 1)) + ({0}))",
+                a(0),
+                a(1)
+            ),
             Builtin::RandomReal => "Math.random()".to_string(),
             // <string>
             Builtin::Substring => format!("{}.substring({}, {})", a(0), a(1), a(2)),
@@ -118,32 +124,50 @@ impl CodeGen for Javascript {
             Builtin::VecSize => format!("{}.length", a(0)),
             Builtin::VecEmpty => format!("({}.length === 0)", a(0)),
             Builtin::VecFront => format!("{}[0]", a(0)),
-            Builtin::VecBack => format!("{v}[{v}.length - 1]", v=a(0)),
+            Builtin::VecBack => format!("{v}[{v}.length - 1]", v = a(0)),
             Builtin::VecAt => format!("{}[{}]", a(0), a(1)),
             Builtin::VecSort => format!("{}.sort((a, b) => a - b)", a(0)),
             Builtin::VecReverse => format!("{}.reverse()", a(0)),
             Builtin::VecFind => format!("{}.indexOf({})", a(0), a(1)),
             Builtin::VecContains => format!("{}.includes({})", a(0), a(1)),
-            Builtin::VecSwap => format!("[{v}[{i}], {v}[{j}]] = [{v}[{j}], {v}[{i}]]", v=a(0), i=a(1), j=a(2)),
+            Builtin::VecSwap => format!(
+                "[{v}[{i}], {v}[{j}]] = [{v}[{j}], {v}[{i}]]",
+                v = a(0),
+                i = a(1),
+                j = a(2)
+            ),
             Builtin::VecSum => format!("{}.reduce((a, b) => a + b, 0)", a(0)),
             Builtin::VecMin => format!("Math.min(...{})", a(0)),
             Builtin::VecMax => format!("Math.max(...{})", a(0)),
             Builtin::VecJoin => format!("{}.join({})", a(0), a(1)),
             Builtin::VecSortDesc => format!("{}.sort((a, b) => b - a)", a(0)),
-            Builtin::VecSortBy => format!("{}.sort((a, b) => a[{f}] > b[{f}] ? 1 : -1)", a(0), f=a(1)),
-            Builtin::VecSortByDesc => format!("{}.sort((a, b) => b[{f}] > a[{f}] ? 1 : -1)", a(0), f=a(1)),
+            Builtin::VecSortBy => format!(
+                "{}.sort((a, b) => a[{f}] > b[{f}] ? 1 : -1)",
+                a(0),
+                f = a(1)
+            ),
+            Builtin::VecSortByDesc => format!(
+                "{}.sort((a, b) => b[{f}] > a[{f}] ? 1 : -1)",
+                a(0),
+                f = a(1)
+            ),
             Builtin::VecFindBy => format!("{}.findIndex(_x => _x[{}] === {})", a(0), a(1), a(2)),
-            Builtin::VecAvg => format!("({v}.reduce((a, b) => a + b, 0) / {v}.length)", v=a(0)),
+            Builtin::VecAvg => format!("({v}.reduce((a, b) => a + b, 0) / {v}.length)", v = a(0)),
             Builtin::StackPush | Builtin::QueuePush => format!("{}.push({})", a(0), a(1)),
             Builtin::StackPop => format!("{}.pop()", a(0)),
-            Builtin::StackTop | Builtin::QueueBack => format!("{v}[{v}.length - 1]", v=a(0)),
+            Builtin::StackTop | Builtin::QueueBack => format!("{v}[{v}.length - 1]", v = a(0)),
             Builtin::StackSize | Builtin::QueueSize => format!("{}.length", a(0)),
             Builtin::StackEmpty | Builtin::QueueEmpty => format!("({}.length === 0)", a(0)),
             Builtin::QueuePop => format!("{}.shift()", a(0)),
             Builtin::QueueFront => format!("{}[0]", a(0)),
             Builtin::MapSet => format!("{}.set(String({}), {})", a(0), a(1), a(2)),
             Builtin::MapGet => format!("{}.get(String({}))", a(0), a(1)),
-            Builtin::MapGetOr => format!("({m}.has(String({k})) ? {m}.get(String({k})) : {d})", m=a(0), k=a(1), d=a(2)),
+            Builtin::MapGetOr => format!(
+                "({m}.has(String({k})) ? {m}.get(String({k})) : {d})",
+                m = a(0),
+                k = a(1),
+                d = a(2)
+            ),
             Builtin::MapHas => format!("{}.has(String({}))", a(0), a(1)),
             Builtin::MapDel => format!("{}.delete(String({}))", a(0), a(1)),
             Builtin::MapClear => format!("{}.clear()", a(0)),

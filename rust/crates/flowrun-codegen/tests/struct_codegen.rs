@@ -14,9 +14,24 @@ fn generates_valid_struct_code_for_all_languages() {
             id: "st1".into(),
             name: "Mahasiswa".into(),
             fields: vec![
-                StructField { id: "f1".into(), name: "nim".into(), tpe: ExpressionType::String, struct_name: None },
-                StructField { id: "f2".into(), name: "nama".into(), tpe: ExpressionType::String, struct_name: None },
-                StructField { id: "f3".into(), name: "nilai".into(), tpe: ExpressionType::Integer, struct_name: None },
+                StructField {
+                    id: "f1".into(),
+                    name: "nim".into(),
+                    tpe: ExpressionType::String,
+                    struct_name: None,
+                },
+                StructField {
+                    id: "f2".into(),
+                    name: "nama".into(),
+                    tpe: ExpressionType::String,
+                    struct_name: None,
+                },
+                StructField {
+                    id: "f3".into(),
+                    name: "nilai".into(),
+                    tpe: ExpressionType::Integer,
+                    struct_name: None,
+                },
             ],
         }],
         main: Function {
@@ -47,11 +62,30 @@ fn generates_valid_struct_code_for_all_languages() {
                     length_value1: "3".into(),
                     length_value2: String::new(),
                 },
-                Statement::Assign { id: "a1".into(), name: "m.nama".into(), value: "\"Budi\"".into() },
-                Statement::Assign { id: "a2".into(), name: "m.nilai".into(), value: "90".into() },
-                Statement::Assign { id: "a3".into(), name: "daftar[0]".into(), value: "m".into() },
-                Statement::Output { id: "o1".into(), value: "daftar[0].nama".into(), newline: true },
-                Statement::Return { id: "r0".into(), maybe_value: None },
+                Statement::Assign {
+                    id: "a1".into(),
+                    name: "m.nama".into(),
+                    value: "\"Budi\"".into(),
+                },
+                Statement::Assign {
+                    id: "a2".into(),
+                    name: "m.nilai".into(),
+                    value: "90".into(),
+                },
+                Statement::Assign {
+                    id: "a3".into(),
+                    name: "daftar[0]".into(),
+                    value: "m".into(),
+                },
+                Statement::Output {
+                    id: "o1".into(),
+                    value: "daftar[0].nama".into(),
+                    newline: true,
+                },
+                Statement::Return {
+                    id: "r0".into(),
+                    maybe_value: None,
+                },
             ],
         },
         functions: vec![Function {
@@ -67,8 +101,15 @@ fn generates_valid_struct_code_for_all_languages() {
             return_struct_name: None,
             statements: vec![
                 Statement::Begin { id: "fb0".into() },
-                Statement::Output { id: "fo1".into(), value: "x.nama".into(), newline: true },
-                Statement::Return { id: "fr0".into(), maybe_value: None },
+                Statement::Output {
+                    id: "fo1".into(),
+                    value: "x.nama".into(),
+                    newline: true,
+                },
+                Statement::Return {
+                    id: "fr0".into(),
+                    maybe_value: None,
+                },
             ],
         }],
         version: "0.3".into(),
@@ -91,12 +132,19 @@ fn generates_valid_struct_code_for_all_languages() {
         Language::Swift,
     ];
     for lang in all_langs {
-        let res = generate(&prog, lang).unwrap_or_else(|e| panic!("codegen failed for {lang:?}: {e}"));
+        let res =
+            generate(&prog, lang).unwrap_or_else(|e| panic!("codegen failed for {lang:?}: {e}"));
         let code = res.lines.join("\n");
-        assert!(code.contains("Mahasiswa"), "{lang:?} missing Mahasiswa:\n{code}");
+        assert!(
+            code.contains("Mahasiswa"),
+            "{lang:?} missing Mahasiswa:\n{code}"
+        );
     }
 
-    let cpp = generate(&prog, Language::CPlusPlus).unwrap().lines.join("\n");
+    let cpp = generate(&prog, Language::CPlusPlus)
+        .unwrap()
+        .lines
+        .join("\n");
     assert!(cpp.contains("struct Mahasiswa {"), "cpp:\n{cpp}");
     assert!(cpp.contains("Mahasiswa m{};"), "cpp:\n{cpp}");
     assert!(cpp.contains("Mahasiswa daftar[3]{};"), "cpp:\n{cpp}");
