@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const SESSION_COOKIE_NAME: &str = "flowrun_session";
@@ -39,12 +39,48 @@ static ID_SEQ: AtomicU64 = AtomicU64::new(1);
 /// (the .wasm and its JS glue live in docs/static/wasm/).
 const WASM_EDITOR_HTML: &str = include_str!("wasm_editor.html");
 
+const MAX_CONCURRENT_CONNS: usize = 128;
+static ACTIVE_CONNS: AtomicUsize = AtomicUsize::new(0);
+
+struct ConnGuard;
+
+impl Drop for ConnGuard {
+    fn drop(&mut self) {
+        ACTIVE_CONNS.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+fn try_acquire_conn() -> Option<ConnGuard> {
+    let mut cur = ACTIVE_CONNS.load(Ordering::Acquire);
+    loop {
+        if cur >= MAX_CONCURRENT_CONNS {
+            return None;
+        }
+        match ACTIVE_CONNS.compare_exchange_weak(cur, cur + 1, Ordering::AcqRel, Ordering::Acquire)
+        {
+            Ok(_) => return Some(ConnGuard),
+            Err(next) => cur = next,
+        }
+    }
+}
+
 fn main() {
     let addr = std::env::var("FLOWRUN_API_ADDR").unwrap_or_else(|_| "0.0.0.0:8088".into());
     let listener = TcpListener::bind(&addr).expect("bind");
     eprintln!("flowrun-api listening on {addr}");
-    for stream in listener.incoming().flatten() {
+    for mut stream in listener.incoming().flatten() {
+        let Some(guard) = try_acquire_conn() else {
+            let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(2)));
+            let _ = respond(
+                &mut stream,
+                "503 Service Unavailable",
+                "application/json",
+                &json_error("server busy"),
+            );
+            continue;
+        };
         std::thread::spawn(move || {
+            let _guard = guard;
             let _ = handle(stream);
         });
     }
@@ -105,7 +141,9 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
             accept_gzip = v.split(',').any(|e| e.trim().eq_ignore_ascii_case("gzip"));
         }
         if n.eq_ignore_ascii_case("x-forwarded-proto")
-            && v.split(',').next().is_some_and(|p| p.trim().eq_ignore_ascii_case("https"))
+            && v.split(',')
+                .next()
+                .is_some_and(|p| p.trim().eq_ignore_ascii_case("https"))
         {
             is_https = true;
         }
@@ -219,6 +257,7 @@ fn redirect_head_only(stream: &mut TcpStream, location: &str) -> std::io::Result
 
 fn handle(mut stream: TcpStream) -> std::io::Result<()> {
     stream.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
+    stream.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
     let Some(req) = read_request(&stream) else {
         return Ok(());
     };
@@ -279,7 +318,12 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         ("GET", "/legacy/") => match demo_html() {
             Some(html) => {
                 if is_head {
-                    respond_head_only(&mut stream, "200 OK", "text/html; charset=utf-8", html.len())
+                    respond_head_only(
+                        &mut stream,
+                        "200 OK",
+                        "text/html; charset=utf-8",
+                        html.len(),
+                    )
                 } else {
                     respond(&mut stream, "200 OK", "text/html; charset=utf-8", &html)
                 }
@@ -438,7 +482,10 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 if let Some(id) = share_id {
                     if is_valid_id(id) {
                         let view = req.path.ends_with("/view")
-                            || req.query.split('&').any(|kv| kv == "view=1" || kv == "readonly=1");
+                            || req
+                                .query
+                                .split('&')
+                                .any(|kv| kv == "view=1" || kv == "readonly=1");
                         let depth = req.path.matches('/').count().saturating_sub(1);
                         let up = "../".repeat(depth);
                         let loc = if view {
@@ -469,7 +516,12 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 match req.method.as_str() {
                     "GET" => return handle_get_program(&mut stream, id, user.as_ref()),
                     "PUT" => {
-                        return handle_save_program(&mut stream, Some(id), &req.body, user.as_ref());
+                        return handle_save_program(
+                            &mut stream,
+                            Some(id),
+                            &req.body,
+                            user.as_ref(),
+                        );
                     }
                     "PATCH" => {
                         return handle_patch_program(&mut stream, id, &req.body, user.as_ref());
@@ -486,7 +538,7 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 }
             }
             // static editor assets: /vendor/*, /scripts/*, /flowrun.css, /main.css, /images/*
-            if req.method == "GET" {
+            if method == "GET" {
                 // `/legacy/<asset>` serves the same files as `/<asset>`, so the
                 // legacy page's relative URLs resolve on every host.
                 let asset_path = req
@@ -495,7 +547,7 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                     .filter(|p| p.starts_with('/'))
                     .unwrap_or(&req.path);
                 if let Some((gzipped, resp)) = serve_static(asset_path, req.accept_gzip) {
-                    return respond_bytes(&mut stream, resp.0, resp.1, resp.2, gzipped);
+                    return respond_bytes(&mut stream, resp.0, resp.1, resp.2, gzipped, is_head);
                 }
             }
             respond(
@@ -585,6 +637,7 @@ fn respond_bytes(
     status: &str,
     body: Vec<u8>,
     gzipped: bool,
+    head_only: bool,
 ) -> std::io::Result<()> {
     let encoding = if gzipped {
         "Content-Encoding: gzip\r\n"
@@ -596,7 +649,9 @@ fn respond_bytes(
         body.len()
     );
     stream.write_all(head.as_bytes())?;
-    stream.write_all(&body)?;
+    if !head_only {
+        stream.write_all(&body)?;
+    }
     Ok(())
 }
 
@@ -724,7 +779,10 @@ fn generate_random_hex(num_bytes: usize) -> String {
         .and_then(|mut f| f.read_exact(&mut bytes))
         .is_ok();
     if !filled {
-        let mut x = now_secs() ^ ID_SEQ.fetch_add(1, Ordering::Relaxed).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut x = now_secs()
+            ^ ID_SEQ
+                .fetch_add(1, Ordering::Relaxed)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15);
         for b in &mut bytes {
             x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
             x ^= x >> 27;
@@ -868,9 +926,21 @@ fn load_session_in(root: &Path, token: &str) -> Option<AuthUser> {
         return None;
     }
     let sub = v.get("sub").and_then(|x| x.as_str())?.to_string();
-    let email = v.get("email").and_then(|x| x.as_str()).unwrap_or("").to_string();
-    let name = v.get("name").and_then(|x| x.as_str()).unwrap_or(&email).to_string();
-    let picture = v.get("picture").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let email = v
+        .get("email")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    let name = v
+        .get("name")
+        .and_then(|x| x.as_str())
+        .unwrap_or(&email)
+        .to_string();
+    let picture = v
+        .get("picture")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
     Some(AuthUser {
         sub,
         email,
@@ -919,7 +989,10 @@ fn verify_google_id_token(id_token: &str, expected_client_id: &str) -> Result<Au
     let v: serde_json::Value =
         serde_json::from_str(&body).map_err(|_| "respons Google tidak valid".to_string())?;
     if let Some(err) = v.get("error_description").or_else(|| v.get("error")) {
-        return Err(format!("token Google ditolak: {}", err.as_str().unwrap_or("invalid")));
+        return Err(format!(
+            "token Google ditolak: {}",
+            err.as_str().unwrap_or("invalid")
+        ));
     }
     let aud = v.get("aud").and_then(|x| x.as_str()).unwrap_or("");
     if aud != expected_client_id {
@@ -931,7 +1004,11 @@ fn verify_google_id_token(id_token: &str, expected_client_id: &str) -> Result<Au
     }
     let exp = v
         .get("exp")
-        .and_then(|x| x.as_str().and_then(|s| s.parse::<u64>().ok()).or_else(|| x.as_u64()))
+        .and_then(|x| {
+            x.as_str()
+                .and_then(|s| s.parse::<u64>().ok())
+                .or_else(|| x.as_u64())
+        })
         .unwrap_or(0);
     if exp <= now_secs() {
         return Err("token Google sudah kedaluwarsa".into());
@@ -1041,7 +1118,12 @@ fn handle_auth_google_token(stream: &mut TcpStream, req: &Request) -> std::io::R
     let user = match verify_google_id_token(credential, client_id) {
         Ok(u) => u,
         Err(msg) => {
-            return respond(stream, "401 Unauthorized", "application/json", &json_error(&msg));
+            return respond(
+                stream,
+                "401 Unauthorized",
+                "application/json",
+                &json_error(&msg),
+            );
         }
     };
     let token = match create_session_in(&data_root(), &user) {
@@ -1156,10 +1238,19 @@ fn handle_oauth_google_callback(stream: &mut TcpStream, req: &Request) -> std::i
             "https://oauth2.googleapis.com/token",
             "-H",
             "Content-Type: application/x-www-form-urlencoded",
-            "-d",
-            &form,
+            "--data-binary",
+            "@-",
         ])
-        .output();
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .and_then(|mut child| {
+            if let Some(mut stdin) = child.stdin.take() {
+                stdin.write_all(form.as_bytes())?;
+            }
+            child.wait_with_output()
+        });
     let body = match out {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
         _ => return redirect(stream, "../../?login_err=token_exchange"),
@@ -1375,7 +1466,11 @@ fn handle_save_program(
     };
 
     if let Some(ref ex) = existing {
-        if let Some(owner) = ex.get("ownerSub").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
+        if let Some(owner) = ex
+            .get("ownerSub")
+            .and_then(|x| x.as_str())
+            .filter(|s| !s.is_empty())
+        {
             let req_sub = user.map(|u| u.sub.as_str());
             if req_sub != Some(owner) {
                 return respond(
@@ -1494,7 +1589,11 @@ fn handle_patch_program(
             &json_error("corrupt program record"),
         );
     };
-    if let Some(owner) = record.get("ownerSub").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
+    if let Some(owner) = record
+        .get("ownerSub")
+        .and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
+    {
         if user.map(|u| u.sub.as_str()) != Some(owner) {
             return respond(
                 stream,
@@ -1607,7 +1706,11 @@ fn handle_delete_program(
         );
     };
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
-        if let Some(owner) = v.get("ownerSub").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
+        if let Some(owner) = v
+            .get("ownerSub")
+            .and_then(|x| x.as_str())
+            .filter(|s| !s.is_empty())
+        {
             if user.map(|u| u.sub.as_str()) != Some(owner) {
                 return respond(
                     stream,
@@ -1928,5 +2031,45 @@ mod tests {
         let h_http = session_cookie_header("abc", false);
         assert!(!h_http.contains("Secure"));
         assert!(clear_session_cookie_header(true).contains("; Secure;"));
+    }
+
+    #[test]
+    fn conn_guard_releases_slot_on_drop() {
+        let before = ACTIVE_CONNS.load(Ordering::Acquire);
+        {
+            let guard = try_acquire_conn().expect("acquire slot");
+            assert_eq!(ACTIVE_CONNS.load(Ordering::Acquire), before + 1);
+            drop(guard);
+        }
+        assert_eq!(ACTIVE_CONNS.load(Ordering::Acquire), before);
+    }
+
+    #[test]
+    fn respond_bytes_omits_body_on_head_only() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let handle = std::thread::spawn(move || {
+            let (mut server, _) = listener.accept().expect("accept");
+            respond_bytes(
+                &mut server,
+                "application/wasm",
+                "200 OK",
+                b"0123456789".to_vec(),
+                true,
+                true,
+            )
+            .expect("write head");
+        });
+        let mut client = TcpStream::connect(addr).expect("connect");
+        let mut raw = String::new();
+        client.read_to_string(&mut raw).expect("read");
+        handle.join().expect("join");
+
+        let (head, body) = raw.split_once("\r\n\r\n").expect("header boundary");
+        assert!(head.starts_with("HTTP/1.1 200 OK"));
+        assert!(head.contains("Content-Type: application/wasm"));
+        assert!(head.contains("Content-Encoding: gzip"));
+        assert!(head.contains("Content-Length: 10"));
+        assert!(body.is_empty());
     }
 }
