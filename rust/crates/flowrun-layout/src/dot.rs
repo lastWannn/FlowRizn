@@ -222,7 +222,7 @@ impl<'a> Gen<'a> {
                 let max_branch_y = ty.max(fy);
                 let if_end_id = format!("end_{id}");
                 let dot = format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
+                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{gw}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
                      true_dummy_up_{id} [{} shape=point width=0]\n\
                      false_dummy_up_{id} [{} shape=point width=0]\n\n\
                      {true_nodes}\n{false_nodes}\n\
@@ -230,7 +230,7 @@ impl<'a> Gen<'a> {
                      false_dummy_down_{id} [{} shape=point width=0]\n\n\
                      {if_end_id} [id=\"{if_end_id}#IfEnd\" class=\"flowrun-not-selectable\" {} {group} {} label=\"\" tooltip=\" \" shape=\"circle\" fixedsize=true width=0.2 height=0.2]\n",
                     pos(x, y, 0),
-                    dimensions(&g, true),
+                    dimensions(&gw, true),
                     theme.loop_node.graphviz_colors(),
                     pos(true_x, y, 0),
                     pos(false_x, y, 0),
@@ -255,7 +255,7 @@ impl<'a> Gen<'a> {
                 }
                 let max_branch_y = by;
                 let dot = format!(
-                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
+                    "{id} [id=\"{stmt_id}\" {} {} {group} label=\"{gw}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
                      true_dummy_up_{id} [{} shape=point width=0]\n\
                      false_dummy_up_{id} [{} shape=point width=0]\n\n\
                      {body}\n\n\
@@ -264,7 +264,7 @@ impl<'a> Gen<'a> {
                      false_dummy_down_{id} [{} shape=point width=0]\n\
                      end_dummy_down_{id} [{} {group} shape=point width=0]\n",
                     pos(x, y, 0),
-                    dimensions(&g, true),
+                    dimensions(&gw, true),
                     theme.loop_node.graphviz_colors(),
                     pos(x_true, y, 0),
                     pos(false_x, y, 0),
@@ -290,13 +290,13 @@ impl<'a> Gen<'a> {
                 let dot = format!(
                     "{do_while_end} [id=\"{do_while_end}#DoWhileEndId\" class=\"flowrun-not-selectable\" {} {group} label=\"\" tooltip=\" \" shape=\"circle\" fixedsize=true width=0.2 height=0.2 {}]\n\n\
                      {body}\n\n\
-                     {id} [id=\"{stmt_id}\" {} {} {group} label=\"{g}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
+                     {id} [id=\"{stmt_id}\" {} {} {group} label=\"{gw}\" tooltip=\"{g}\" shape=\"diamond\" {}]\n\n\
                      true_dummy_up_{id} [{} shape=point width=0]\n\
                      true_dummy_down_{id} [{} shape=point width=0]\n",
                     pos(x, y, 0),
                     theme.loop_node.graphviz_colors(),
                     pos(x, max_branch_y, 0),
-                    dimensions(&g, true),
+                    dimensions(&gw, true),
                     theme.loop_node.graphviz_colors(),
                     pos(true_x, y, 0),
                     pos(true_x, max_branch_y, 0),

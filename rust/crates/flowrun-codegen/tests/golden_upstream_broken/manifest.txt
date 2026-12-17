@@ -18,3 +18,4 @@ fibonacci_10.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` k
 fx_loops.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` keyword and closes do-while with `} while`
 fx_functions.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` keyword and closes do-while with `} while`
 fx_arrays.ruby.txt  upstream Ruby emits Swift stride(...), keeps the `next` keyword and closes do-while with `} while`
+input_echo.python.txt  upstream Python emits untyped input() for Integer variables

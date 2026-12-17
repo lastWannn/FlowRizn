@@ -4214,7 +4214,7 @@
             check_expr,
             validate_program,
             builtins_catalog,
-        } from './wasm/flowrun_wasm.js?v=20261216t';
+        } from './wasm/flowrun_wasm.js?v=20261217a';
 
         /* ================= constants & id helpers ================= */
         const STORAGE_KEY = 'flowrun-wasm-program-v2';
@@ -4352,7 +4352,7 @@
         let runTimer = null;
         let runMode = 'idle'; // 'idle' | 'auto' | 'step' | 'paused_bp' | 'waiting_input'
         let runToken = 0;
-        let renderedOutputLen = 0;
+        let renderedOutputText = '';
         let trailingOutputSamp = null;
         const EXEC_DELAY_KEY = 'flowrun_exec_delay_ms';
         let execDelayMs = (() => {
@@ -5664,6 +5664,30 @@
             setTimeout(updateZoomBadge, 60);
         }
 
+        function computeSvgViewport(svg) {
+            const svgRect = svg.getBoundingClientRect();
+            const vb = svg.viewBox && svg.viewBox.baseVal;
+            const vbW = (vb && vb.width > 0) ? vb.width : svgRect.width;
+            const vbH = (vb && vb.height > 0) ? vb.height : svgRect.height;
+            if (svgRect.width <= 0 || svgRect.height <= 0 || vbW <= 0 || vbH <= 0) return null;
+            const svgScale = Math.min(svgRect.width / vbW, svgRect.height / vbH);
+            const vbOffX = (svgRect.width - vbW * svgScale) / 2;
+            const vbOffY = (svgRect.height - vbH * svgScale) / 2;
+            return { svgRect, vbW, vbH, svgScale, vbOffX, vbOffY };
+        }
+
+        function computeGraphTransform(svg, g0, targetPxW, topMarginPx) {
+            const vp = computeSvgViewport(svg);
+            if (!vp) return null;
+            const bbox = g0.getBBox();
+            if (!bbox || bbox.width <= 0 || bbox.height <= 0) return null;
+            const k = targetPxW / (bbox.width * vp.svgScale);
+            const centerX = bbox.x + bbox.width / 2;
+            const tx = (vp.svgRect.width / 2 - vp.vbOffX) / vp.svgScale - centerX * k;
+            const ty = (topMarginPx - vp.vbOffY) / vp.svgScale - bbox.y * k;
+            return d3.zoomIdentity.translate(tx, ty).scale(k);
+        }
+
         function fitDiagramWidth() {
             if (!gv || !window.d3) return;
             const svg = el.drawArea.querySelector('svg');
@@ -5672,26 +5696,52 @@
             const g0 = svg && svg.querySelector('g.graph');
             if (!svg || !zb || !zSel || zSel.empty() || !g0) return;
             const areaRect = el.drawArea.getBoundingClientRect();
-            const gRect = g0.getBoundingClientRect();
             const bbox = g0.getBBox();
-            const curT = d3.zoomTransform(svg);
-            if (!bbox || bbox.width <= 0 || gRect.width <= 0 || areaRect.width <= 0) return;
-            const targetPxW = Math.min(areaRect.width * 0.84, Math.max(420, bbox.width * 1.12));
-            const ratio = targetPxW / gRect.width;
-            const newK = Math.max(baseZoomK * 0.9, Math.min(baseZoomK * 3.8, curT.k * ratio));
-            const scaleFactor = newK / curT.k;
-            // Center horizontally & place top of diagram near top edge of canvas
-            const curCenterX = (gRect.left + gRect.right) / 2 - areaRect.left;
-            const curTopY = gRect.top - areaRect.top;
-            const tx = areaRect.width / 2 - (curCenterX - curT.x) * scaleFactor;
-            const ty = 22 - (curTopY - curT.y) * scaleFactor;
-            zSel.transition().duration(180).call(zb.transform, d3.zoomIdentity.translate(tx, ty).scale(newK));
+            if (!bbox || bbox.width <= 0 || areaRect.width <= 0) return;
+            // Fit comfortably within the canvas width without overscaling tiny 2-node diagrams
+            const maxReadablePxW = Math.max(240, bbox.width * 1.45);
+            const targetPxW = Math.min(areaRect.width * 0.86, maxReadablePxW);
+            const nextT = computeGraphTransform(svg, g0, targetPxW, 24);
+            if (!nextT) return;
+            zSel.transition().duration(180).call(zb.transform, nextT);
             setTimeout(updateZoomBadge, 210);
+        }
+
+        function clampSmallDiagramZoom(graphvizInst) {
+            const svg = el.drawArea.querySelector('svg');
+            const g0 = svg && svg.querySelector('g.graph');
+            const zb = graphvizInst && graphvizInst.zoomBehavior && graphvizInst.zoomBehavior();
+            const zSel = graphvizInst && graphvizInst.zoomSelection && graphvizInst.zoomSelection();
+            if (!svg || !g0 || !zb || !zSel || zSel.empty() || !window.d3) return;
+            const vp = computeSvgViewport(svg);
+            if (!vp) return;
+            const bbox = g0.getBBox();
+            if (!bbox || bbox.width <= 0 || bbox.height <= 0) return;
+            const curT = d3.zoomTransform(svg);
+            const effectivePxPerPt = vp.svgScale * curT.k;
+            // Prevent tiny diagrams (e.g. Begin -> End) from blowing up huge at 100%
+            if (effectivePxPerPt > 1.75) {
+                const clampedK = 1.5 / vp.svgScale;
+                const targetPxW = bbox.width * vp.svgScale * clampedK;
+                const nextT = computeGraphTransform(svg, g0, targetPxW, 36);
+                if (nextT) {
+                    zSel.call(zb.transform, nextT);
+                    graphvizInst._originalTransform = nextT;
+                    baseZoomK = nextT.k;
+                }
+            }
         }
 
         function getGraphviz() {
             if (!gv) {
-                gv = d3.select(el.drawArea).graphviz({ zoom: true, fit: true });
+                gv = d3.select(el.drawArea).graphviz({
+                    zoom: true,
+                    fit: true,
+                    useWorker: false,
+                    tweenShapes: false,
+                    tweenPaths: false,
+                    fade: false,
+                });
                 gv.on('zoom', updateZoomBadge);
                 gv.on('end', function () {
                     const zb = this.zoomBehavior && this.zoomBehavior();
@@ -5717,6 +5767,7 @@
                             if (t && t.k) baseZoomK = t.k;
                         }
                     }
+                    clampSmallDiagramZoom(this);
                     updateZoomBadge();
                 });
             }
@@ -5733,8 +5784,26 @@
             return render_dot_with_style(JSON.stringify(program), viewFun, dockState.symbolStyle || 'iso');
         }
 
+        function afterDiagramRendered() {
+            clearSelected();
+            clearErrorNodes();
+            if (selectedStmtId) {
+                el.drawArea.querySelectorAll('.node').forEach(n => {
+                    if (n.id.split('#')[0] === selectedStmtId) n.classList.add('flowrun--selected');
+                });
+            }
+            el.drawArea.querySelectorAll('.node').forEach(n => {
+                const parts = (n.id || '').split('#');
+                if (DELETEABLE_TYPES.has(parts[1] || '')) n.classList.add('flowrun-node--movable');
+            });
+            highlightExecuting(dbgCurrent);
+            updateBreakpointMarkers();
+            runProgramLint();
+        }
+
         function loadCurrentFunction() {
             if (!wasmReady) return;
+            clearTimeout(diagramTimer);
             let dot;
             try {
                 dot = currentDOT();
@@ -5742,28 +5811,28 @@
                 el.drawArea.innerHTML = `<pre style="color:#d43627;padding:1rem">${String(e)}</pre>`;
                 return;
             }
-            const g = getGraphviz();
-            const w = el.drawArea.clientWidth;
-            const h = el.drawArea.clientHeight;
-            if (w > 0 && h > 0) g.width(w).height(h);
-            g.fit(true)
-                .engine('neato')
-                .renderDot(dot, () => {
-                    clearSelected();
-                    clearErrorNodes();
-                    if (selectedStmtId) {
-                        el.drawArea.querySelectorAll('.node').forEach(n => {
-                            if (n.id.split('#')[0] === selectedStmtId) n.classList.add('flowrun--selected');
-                        });
-                    }
-                    el.drawArea.querySelectorAll('.node').forEach(n => {
-                        const parts = (n.id || '').split('#');
-                        if (DELETEABLE_TYPES.has(parts[1] || '')) n.classList.add('flowrun-node--movable');
-                    });
-                    highlightExecuting(dbgCurrent);
-                    updateBreakpointMarkers();
-                    runProgramLint();
-                });
+            const renderOnce = () => {
+                const g = getGraphviz();
+                const w = el.drawArea.clientWidth;
+                const h = el.drawArea.clientHeight;
+                if (w > 0 && h > 0) g.width(w).height(h);
+                g.fit(true)
+                    .engine('neato')
+                    .transition(() => d3.transition().duration(0))
+                    .renderDot(dot, afterDiagramRendered);
+            };
+            try {
+                renderOnce();
+            } catch (_) {
+                // Self-heal if d3-graphviz internal DOM diff ever gets out of sync
+                gv = null;
+                el.drawArea.innerHTML = '';
+                try {
+                    renderOnce();
+                } catch (err2) {
+                    el.drawArea.innerHTML = `<pre style="color:#d43627;padding:1rem">${String(err2)}</pre>`;
+                }
+            }
         }
 
         /* ================= Static Canvas Linter ================= */
@@ -5827,14 +5896,11 @@
                 const errs = lintByStmtId.get(id);
                 if (errs && errs.length) {
                     n.classList.add('flowrun--lint-error');
-                    let t = n.querySelector('title');
-                    if (!t) {
-                        t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-                        n.prepend(t);
-                    }
-                    t.textContent = errs.map(e => '⚠ ' + e.message).join('\n');
+                    // NEVER mutate SVG <title>: d3-graphviz uses <title> as its DOM diff key!
+                    n.dataset.lintMsg = errs.map(e => '⚠ ' + e.message).join('\n');
                 } else {
                     n.classList.remove('flowrun--lint-error');
+                    delete n.dataset.lintMsg;
                 }
             });
         }
@@ -5870,16 +5936,17 @@
                 row.append(ic, body);
                 row.onclick = () => {
                     lintPopover.classList.remove('active');
-                    if (err.fnId && err.fnId !== currFunId) {
-                        currFunId = err.fnId;
+                    if (err.fnId && err.fnId !== viewFun) {
+                        viewFun = err.fnId;
                         loadFunctions();
                     }
                     selectedStmtId = err.id || null;
-                    loadCurrentFunction();
                     if (err.id) {
                         editStatement(err.id);
                         if (isCompactViewport()) setMobileTab('output');
                     }
+                    renderCode();
+                    loadCurrentFunction();
                 };
                 lintPopover.append(row);
             }
@@ -5958,6 +6025,36 @@
             return ['NONE', null];
         }
 
+        function findNearestEdgeAt(clientX, clientY, maxDist = 12) {
+            if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+            let bestEl = null;
+            let bestDist = maxDist;
+            el.drawArea.querySelectorAll('g.edge').forEach(edgeEl => {
+                if (!edgeEl.id || !edgeEl.id.includes('@')) return;
+                const path = edgeEl.querySelector('path');
+                if (!path || typeof path.getTotalLength !== 'function') return;
+                const len = path.getTotalLength();
+                if (!Number.isFinite(len) || len < 0.5) return;
+                const ctm = path.getScreenCTM();
+                const svgRoot = path.ownerSVGElement;
+                if (!ctm || !svgRoot) return;
+                const pt = svgRoot.createSVGPoint();
+                const steps = Math.max(4, Math.min(12, Math.ceil(len / 12)));
+                for (let i = 0; i <= steps; i++) {
+                    const p = path.getPointAtLength((len * i) / steps);
+                    pt.x = p.x;
+                    pt.y = p.y;
+                    const sp = pt.matrixTransform(ctm);
+                    const d = Math.hypot(clientX - sp.x, clientY - sp.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestEl = edgeEl;
+                    }
+                }
+            });
+            return bestEl;
+        }
+
         /* ================= code area (mirrors CodeArea.scala) ================= */
         function renderCode() {
             if (!wasmReady) return;
@@ -6006,7 +6103,7 @@
         function clearRuntime() {
             el.runtimeOutput.innerText = '';
             el.runtimeOutput.classList.remove('flowrun--error');
-            renderedOutputLen = 0;
+            renderedOutputText = '';
             trailingOutputSamp = null;
         }
 
@@ -6030,17 +6127,17 @@
         }
 
         function showRuntimeOutput(text) {
-            // Stream ONLY newly produced output incrementally (matches OutputArea.scala,
-            // preserves exact chronological order around Input prompts/echoes, zero flicker).
-            if (!text) return;
-            if (text.length < renderedOutputLen) {
+            // Stream newly produced output incrementally, and reliably clear prior output
+            // whenever clearOutput() empties or replaces the runtime output buffer.
+            const str = text == null ? '' : String(text);
+            if (!str.startsWith(renderedOutputText)) {
                 el.runtimeOutput.querySelectorAll('.flowrun-run-chunk').forEach(n => n.remove());
-                renderedOutputLen = 0;
+                renderedOutputText = '';
                 trailingOutputSamp = null;
             }
-            if (text.length === renderedOutputLen) return;
-            const delta = text.slice(renderedOutputLen);
-            renderedOutputLen = text.length;
+            if (str.length === renderedOutputText.length) return;
+            const delta = str.slice(renderedOutputText.length);
+            renderedOutputText = str;
 
             const parts = delta.split('\n');
             for (let i = 0; i < parts.length; i++) {
@@ -6405,7 +6502,9 @@
             });
         }
 
-        function insertSnippetIntoActiveExpr(snippet) {
+        function insertSnippetIntoActiveExpr(rawSnippet) {
+            // Strip optional-argument brackets like readInput([prompt]) -> readInput()
+            const snippet = String(rawSnippet || '').replace(/\(\[[^\]]*\]\)/g, '()');
             let target = (activeExprInput && document.contains(activeExprInput) && !activeExprInput.disabled)
                 ? activeExprInput
                 : el.stmtOutput.querySelector('.flowrun-expr-input:not(:disabled)');
@@ -6413,18 +6512,45 @@
                 copyToClipboard(snippet, `Pilih blok ekspresi dulu — disalin: ${snippet}`);
                 return false;
             }
-            const start = (target === activeExprInput) ? activeExprSel.start : target.value.length;
-            const end = (target === activeExprInput) ? activeExprSel.end : target.value.length;
-            const before = target.value.slice(0, start);
-            const after = target.value.slice(end);
-            target.value = before + snippet + after;
+            const curVal = target.value || '';
+            const trimmedVal = curVal.trim();
+            const curStmt = selectedStmtId ? findStmt(selectedStmtId) : null;
+            const curType = curStmt ? curStmt['@type'] : '';
+            const isDefaultPlaceholder = ['"Hello!"', '"Halo!"', '0', 'true', 'fun1()'].includes(trimmedVal);
+
+            let start = (target === activeExprInput) ? activeExprSel.start : curVal.length;
+            let end = (target === activeExprInput) ? activeExprSel.end : curVal.length;
+            let insertAt = start;
+            let nextVal;
+
+            if (start !== end) {
+                nextVal = curVal.slice(0, start) + snippet + curVal.slice(end);
+            } else if (!trimmedVal || isDefaultPlaceholder || curType === 'Call') {
+                nextVal = snippet;
+                insertAt = 0;
+            } else {
+                const before = curVal.slice(0, start);
+                const after = curVal.slice(end);
+                const beforeEndsOp = !before.trim() || /[+\-*/%(\[,=<>!&|]\s*$/.test(before);
+                if (beforeEndsOp) {
+                    nextVal = before + snippet + after;
+                } else if (!after.trim()) {
+                    const prefix = before.trimEnd() + ' + ';
+                    insertAt = prefix.length;
+                    nextVal = prefix + snippet;
+                } else {
+                    nextVal = before + snippet + after;
+                }
+            }
+
+            target.value = nextVal;
             target.focus();
             const openIdx = snippet.indexOf('(');
             const closeIdx = snippet.lastIndexOf(')');
             if (openIdx >= 0 && closeIdx > openIdx + 1) {
-                target.setSelectionRange(start + openIdx + 1, start + closeIdx);
+                target.setSelectionRange(insertAt + openIdx + 1, insertAt + closeIdx);
             } else {
-                const endPos = start + snippet.length;
+                const endPos = insertAt + snippet.length;
                 target.setSelectionRange(endPos, endPos);
             }
             activeExprInput = target;
@@ -6797,7 +6923,9 @@
             const f = currFun();
             if (blockId === 'fun-' + f.rawId) {
                 const idx = f.statements.findIndex(s => s.id === afterId);
-                return { list: f.statements, index: idx >= 0 ? idx + 1 : 0 };
+                const maxIdx = Math.max(1, f.statements.length - 1);
+                const rawIdx = idx >= 0 ? idx + 1 : 1;
+                return { list: f.statements, index: Math.min(maxIdx, Math.max(1, rawIdx)) };
             }
             let block = null;
             const walk = stmts => stmts.forEach(s => {
@@ -6815,20 +6943,11 @@
         }
 
         function insertStatementOnEdge(stmt) {
-            const loc = insertLocFor(ctxEdgeBlockId, ctxEdgeAfterId);
-            if (!loc) return;
-            endEditGroup();
-            const snap = snapshot();
-            loc.list.splice(loc.index, 0, stmt);
-            commitChange(snap, undefined, null);
-            clearStmt();
-            clearSyntax();
-            loadCurrentFunction();
-            renderCode();
-            updateBreakpointMarkers();
+            insertStatementAt(ctxEdgeBlockId, ctxEdgeAfterId, stmt, true);
         }
 
         function handleEdgeClick(event, edgeElem) {
+            if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
             hideAllMenus();
             if (!setEdgeIds(edgeElem.id)) return;
             edgeContextMenu.style.left = event.pageX + 'px';
@@ -7237,9 +7356,9 @@
                 clearStmt();
                 clearSyntax();
             }
-            loadCurrentFunction();
             renderCode();
             updateBreakpointMarkers();
+            loadCurrentFunction();
         }
 
         function moveStatementTo(stmtId, blockId, afterId) {
@@ -7258,23 +7377,28 @@
             dstLoc.list.splice(dstLoc.index, 0, moved);
             commitChange(snap, undefined, moved.id);
             editStatement(moved.id);
-            loadCurrentFunction();
             renderCode();
             updateBreakpointMarkers();
+            loadCurrentFunction();
         }
 
-        function deleteStatementById(stmtId) {
+        function deleteStatementById(stmtId, showToast = false) {
+            if (!stmtId || isRunning || readOnlyMode) return false;
+            const stmt = findStmt(stmtId);
+            if (!stmt || !DELETEABLE_TYPES.has(stmt['@type'])) return false;
             const loc = findLocation(stmtId, viewFun);
-            if (!loc) return;
+            if (!loc) return false;
             endEditGroup();
             const snap = snapshot();
             loc.list.splice(loc.index, 1);
             commitChange(snap, undefined, null);
             clearStmt();
             clearSyntax();
-            loadCurrentFunction();
             renderCode();
             updateBreakpointMarkers();
+            loadCurrentFunction();
+            if (showToast) toast('Blok dihapus', '#258139');
+            return true;
         }
 
         function initPalette() {
@@ -7665,32 +7789,79 @@
         }
 
         /* ================= clipboard & file IO ================= */
-        function showClipFallback(title, initialText, onConfirm) {
+        function showClipFallback(title, initialText, onConfirm, hintText = '') {
             const dlg = document.querySelector('dialog.flowrun-clip-fallback');
             dlg.innerHTML = '';
             const h = document.createElement('div');
-            h.style.marginBottom = '0.5rem';
+            h.style.marginBottom = '0.4rem';
             h.style.fontWeight = 'bold';
             h.textContent = title;
+            const errEl = document.createElement('div');
+            errEl.style.cssText = 'font-size:12px;color:#b91c1c;margin-bottom:0.4rem;min-height:1em;';
+            if (hintText) {
+                errEl.style.color = '#64748b';
+                errEl.textContent = hintText;
+            }
             const ta = document.createElement('textarea');
             ta.value = initialText || '';
+            ta.placeholder = onConfirm ? 'Tempel JSON proyek .flowrun di sini (Ctrl+V)…' : '';
             if (!onConfirm) ta.readOnly = true;
+            ta.oninput = () => { errEl.textContent = ''; };
             const actions = document.createElement('div');
             actions.className = 'actions';
             const cancel = document.createElement('button');
+            cancel.type = 'button';
             cancel.textContent = onConfirm ? 'Batal' : 'Tutup';
             cancel.onclick = () => dlg.close();
             actions.append(cancel);
             if (onConfirm) {
                 const ok = document.createElement('button');
+                ok.type = 'button';
                 ok.textContent = 'Muat';
-                ok.onclick = () => { dlg.close(); onConfirm(ta.value); };
+                ok.onclick = () => {
+                    const res = onConfirm(ta.value);
+                    if (res === false) {
+                        errEl.style.color = '#b91c1c';
+                        errEl.textContent = 'JSON proyek FlowRun tidak valid. Periksa formatnya lalu coba lagi.';
+                        ta.focus();
+                    } else {
+                        dlg.close();
+                    }
+                };
                 actions.append(ok);
             }
-            dlg.append(h, ta, actions);
-            dlg.showModal();
+            dlg.append(h, errEl, ta, actions);
+            if (!dlg.open) dlg.showModal();
             ta.focus();
             if (!onConfirm) ta.select();
+        }
+
+        async function openPasteJsonDialog() {
+            if (isRunning) return;
+            readOnlyMode = false;
+            applyReadOnlyState();
+            let clipText = '';
+            let hint = '';
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                try {
+                    const raw = await navigator.clipboard.readText();
+                    if (raw && raw.trim()) {
+                        try {
+                            normalise(raw);
+                            if (replaceProgramFromJson(raw)) {
+                                toast('Proyek JSON dimuat dari clipboard', '#258139');
+                                return;
+                            }
+                        } catch (_) {
+                            hint = 'Isi clipboard bukan JSON FlowRun yang valid. Tempel JSON secara manual di bawah ini.';
+                        }
+                    }
+                } catch (_) {}
+            }
+            showClipFallback('Tempel JSON FlowRun', clipText, txt => {
+                if (!txt || !txt.trim()) return false;
+                return replaceProgramFromJson(txt);
+            }, hint);
         }
 
         async function copyToClipboard(text, message) {
@@ -7748,10 +7919,10 @@
             }
             loadFunctions();
             if (selectedStmtId && !readOnlyMode) editStatement(selectedStmtId);
-            loadCurrentFunction();
             renderCode();
             updateHistoryButtons();
             updateBreakpointMarkers();
+            loadCurrentFunction();
         }
 
         /* ================= Cloud Save, Share, Fork, Export & Library ================= */
@@ -8353,16 +8524,7 @@
                 else if (act === 'copy-dot') copyToClipboard(currentDOT(), 'DOT disalin');
                 else if (act === 'paste-json') {
                     closeModal();
-                    if (isRunning) return;
-                    readOnlyMode = false;
-                    applyReadOnlyState();
-                    if (navigator.clipboard && navigator.clipboard.readText) {
-                        try {
-                            const txt = await navigator.clipboard.readText();
-                            if (txt && txt.trim()) { replaceProgramFromJson(txt); return; }
-                        } catch (_) {}
-                    }
-                    showClipFallback('Tempel JSON FlowRun', '', txt => replaceProgramFromJson(txt));
+                    await openPasteJsonDialog();
                 }
             };
 
@@ -9587,7 +9749,8 @@
                         endEditGroup();
                         selectedStmtId = nodeId;
                         clearSyntax();
-                        loadCurrentFunction();
+                        clearSelected();
+                        elem.classList.add('flowrun--selected');
                         editStatement(nodeId);
                         renderCode();
                         updateBreakpointMarkers();
@@ -9595,7 +9758,9 @@
                 } else if (kind === 'EDGE') {
                     handleEdgeClick(event, elem);
                 } else {
-                    deselect();
+                    const nearEdge = findNearestEdgeAt(event.clientX, event.clientY, 12);
+                    if (nearEdge) handleEdgeClick(event, nearEdge);
+                    else deselect();
                 }
             });
 
@@ -9609,7 +9774,9 @@
                 } else if (kind === 'EDGE') {
                     handleEdgeClick(event, elem);
                 } else {
-                    deselect();
+                    const nearEdge = findNearestEdgeAt(event.clientX, event.clientY, 12);
+                    if (nearEdge) handleEdgeClick(event, nearEdge);
+                    else deselect();
                 }
             });
 
@@ -9688,38 +9855,10 @@
             };
             nodeContextMenu.querySelector('.flowrun-delete').onclick = () => {
                 hideAllMenus();
-                const loc = findLocation(ctxTargetNodeId, viewFun);
-                if (!loc) return;
-                endEditGroup();
-                const snap = snapshot();
-                loc.list.splice(loc.index, 1);
-                commitChange(snap, undefined, null);
-                clearStmt();
-                clearSyntax();
-                loadCurrentFunction();
-                renderCode();
-                updateBreakpointMarkers();
+                deleteStatementById(ctxTargetNodeId, true);
             };
 
             // Undo / Redo + complete keyboard shortcuts (Delete, Ctrl+C/V, F5/Ctrl+Enter, F10, Esc, Zoom)
-            function deleteStatementById(id) {
-                if (!id || isRunning || readOnlyMode) return false;
-                const stmt = findStmt(id);
-                if (!stmt || !DELETEABLE_TYPES.has(stmt['@type'])) return false;
-                const loc = findLocation(id, viewFun);
-                if (!loc) return false;
-                endEditGroup();
-                const snap = snapshot();
-                loc.list.splice(loc.index, 1);
-                commitChange(snap, undefined, null);
-                clearStmt();
-                clearSyntax();
-                loadCurrentFunction();
-                renderCode();
-                updateBreakpointMarkers();
-                toast('Blok dihapus', '#258139');
-                return true;
-            }
 
             function copyStatementById(id) {
                 if (!id) return false;
@@ -9761,10 +9900,10 @@
                     stmts.splice(idx, 0, stmt);
                 }
                 commitChange(snap, undefined, stmt.id);
-                loadCurrentFunction();
                 editStatement(stmt.id);
                 renderCode();
                 updateBreakpointMarkers();
+                loadCurrentFunction();
                 toast('Blok ditempel', '#258139');
                 return true;
             }
@@ -9842,7 +9981,7 @@
                 }
 
                 if ((key === 'Delete' || key === 'Backspace') && selectedStmtId && !mod && !event.altKey) {
-                    if (deleteStatementById(selectedStmtId)) event.preventDefault();
+                    if (deleteStatementById(selectedStmtId, true)) event.preventDefault();
                 }
             });
             mountElem.addEventListener('focusout', () => endEditGroup());
@@ -9915,16 +10054,7 @@
                 else if (act === 'copy-json') copyToClipboard(JSON.stringify(program, null, 2), 'Source JSON disalin ke clipboard.');
                 else if (act === 'copy-dot') copyToClipboard(currentDOT(), 'DOT disalin ke clipboard.');
                 else if (act === 'paste-json') {
-                    if (isRunning) return;
-                    readOnlyMode = false;
-                    applyReadOnlyState();
-                    if (navigator.clipboard && navigator.clipboard.readText) {
-                        try {
-                            const txt = await navigator.clipboard.readText();
-                            if (txt && txt.trim()) { replaceProgramFromJson(txt); return; }
-                        } catch (_) {}
-                    }
-                    showClipFallback('Tempel Source JSON FlowRun', '', txt => replaceProgramFromJson(txt));
+                    await openPasteJsonDialog();
                 }
             });
             el.loadButton.onclick = () => {
@@ -10156,7 +10286,7 @@
                     btn.type = 'button';
                     btn.className = 'flowrun-stdlib-chip' + (cat === activeCat ? ' active' : '');
                     btn.textContent = `${cat} (${count})`;
-                    btn.onclick = () => { activeCat = cat; renderChips(); renderList(); };
+                    btn.onclick = () => { activeCat = cat; if (query) { query = ''; searchInp.value = ''; } renderChips(); renderList(); };
                     chipsEl.append(btn);
                 }
             }
@@ -10250,7 +10380,7 @@
             initElements();
             attachListeners();
             try {
-                await initWasm('./wasm/flowrun_wasm_bg.wasm?v=20261216t');
+                await initWasm({ module_or_path: './wasm/flowrun_wasm_bg.wasm?v=20261217a' });
                 wasmReady = true;
             } catch (e) {
                 window.__boot = 'err:' + e;

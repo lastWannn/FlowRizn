@@ -157,24 +157,52 @@ pub fn label(function: &Function, stmt: &Statement) -> String {
             init_value,
             tpe,
             struct_name,
+            length_value,
             length_value1,
+            length_value2,
             ..
-        } => match init_value {
-            Some(v) if !tpe.is_array() && !v.trim().is_empty() => format!("{name} = {v}"),
-            _ if *tpe == flowrun_core::ExpressionType::Struct => {
-                format!("{name}: {}", tpe.display_name(struct_name.as_deref()))
-            }
-            _ if *tpe == flowrun_core::ExpressionType::StructArray => {
-                let sname = struct_name.as_deref().unwrap_or("Struct");
-                if length_value1.trim().is_empty() {
-                    format!("{name}: {sname}[]")
-                } else {
-                    format!("{name}: {sname}[{length_value1}]")
+        } => {
+            let len1 = if length_value1.trim().is_empty() && *length_value >= 0 {
+                length_value.to_string()
+            } else {
+                length_value1.trim().to_string()
+            };
+            let len2 = length_value2.trim();
+            match init_value {
+                Some(v) if !tpe.is_array() && !tpe.is_matrix() && !v.trim().is_empty() => {
+                    format!("{name} = {v}")
                 }
+                _ if *tpe == flowrun_core::ExpressionType::Struct => {
+                    format!("{name}: {}", tpe.display_name(struct_name.as_deref()))
+                }
+                _ if *tpe == flowrun_core::ExpressionType::StructArray => {
+                    let sname = struct_name.as_deref().unwrap_or("Struct");
+                    if len1.is_empty() {
+                        format!("{name}: {sname}[]")
+                    } else {
+                        format!("{name}: {sname}[{len1}]")
+                    }
+                }
+                _ if *tpe == flowrun_core::ExpressionType::Map => format!("{name}: Map"),
+                _ if tpe.is_array() => {
+                    let elem = tpe.element().display_name(None);
+                    if len1.is_empty() {
+                        format!("{name}: {elem}[]")
+                    } else {
+                        format!("{name}: {elem}[{len1}]")
+                    }
+                }
+                _ if tpe.is_matrix() => {
+                    let elem = tpe.element().display_name(None);
+                    if len1.is_empty() && len2.is_empty() {
+                        format!("{name}: {elem}[][]")
+                    } else {
+                        format!("{name}: {elem}[{len1}][{len2}]")
+                    }
+                }
+                _ => format!("{name}: {}", tpe.display_name(None)),
             }
-            _ if *tpe == flowrun_core::ExpressionType::Map => format!("{name}: Map"),
-            _ => name.clone(),
-        },
+        }
         Statement::Assign { name, value, .. } => format!("{name} = {value}"),
         Statement::Call { value, .. } | Statement::Output { value, .. } => value.clone(),
         Statement::Input { name, .. } => name.clone(),

@@ -115,9 +115,13 @@ pub fn validate_program(json: &str) -> String {
     }
 
     fn builtin_arity(b: Builtin) -> (usize, usize) {
-        match core_builtin_arity(b) {
-            Some(n) => (n, n),
-            None => (0, 1), // variadic (e.g. readInput([prompt]))
+        match b {
+            Builtin::ClearOutput => (0, 0),
+            Builtin::ReadInput => (0, 1),
+            _ => match core_builtin_arity(b) {
+                Some(n) => (n, n),
+                None => (0, 1),
+            },
         }
     }
 
@@ -1290,5 +1294,50 @@ mod tests {
         assert!(msgs.iter().any(|m| m.contains("fieldSalah")));
         assert!(msgs.iter().any(|m| m.contains("pushBack")));
         assert!(msgs.iter().any(|m| m.contains("fungsiGaib")));
+    }
+
+    #[test]
+    fn clear_output_lints_clean_and_clears_buffer_in_debugger_and_runner() {
+        let prog = serde_json::json!({
+            "id": "clear_test",
+            "name": "ClearOutputTest",
+            "version": "0.3",
+            "revision": 1,
+            "functions": [],
+            "main": {
+                "rawId": "main",
+                "name": "main",
+                "tpe": "Void",
+                "parameters": [],
+                "statements": [
+                    {"@type": "Begin", "id": "b1"},
+                    {"@type": "Output", "id": "o1", "value": "\"halo\"", "newline": true},
+                    {"@type": "Call", "id": "c1", "value": "clearOutput()"},
+                    {"@type": "Output", "id": "o2", "value": "\"bersih\"", "newline": true},
+                    {"@type": "Return", "id": "r1", "maybeValue": null}
+                ]
+            },
+            "config": {}
+        })
+        .to_string();
+
+        let lint: serde_json::Value = serde_json::from_str(&validate_program(&prog)).unwrap();
+        assert_eq!(lint["count"], 0, "clearOutput() must lint clean: {lint}");
+
+        let mut runner = RunnerState::new(&prog).expect("valid");
+        let fin = runner.start();
+        assert!(fin.contains("\"status\":\"finished\""), "{fin}");
+        assert_eq!(runner.output(), "bersih\n");
+
+        // Step-by-step debugger: output appears, then becomes empty after clearOutput(), then shows "bersih".
+        let mut dbg = DebugState::new(&prog).expect("valid");
+        dbg.step(); // Begin -> paused at o1
+        dbg.step(); // o1 -> paused at c1
+        assert_eq!(dbg.output(), "halo\n");
+        dbg.step(); // c1 (clearOutput) -> paused at o2
+        assert_eq!(dbg.output(), "");
+        let last = dbg.continue_run();
+        assert!(last.contains("\"status\":\"finished\""), "{last}");
+        assert_eq!(dbg.output(), "bersih\n");
     }
 }

@@ -1799,8 +1799,8 @@ fn examples_json() -> String {
         ),
         (
             "input_echo",
-            "Input & Sapaan",
-            "Membaca masukan pengguna lalu menampilkannya ke Output",
+            "Input & Echo Angka",
+            "Membaca sebuah angka dari pengguna lalu menampilkannya ke Output",
             EX_INPUT_ECHO,
         ),
         (
@@ -1823,8 +1823,8 @@ fn examples_json() -> String {
         ),
         (
             "input_math",
-            "Hitung Input Angka",
-            "Membaca beberapa angka lalu menghitung hasilnya secara otomatis",
+            "Input & String",
+            "Membaca nama dan umur, manipulasi string, serta percabangan If dewasa/anak",
             EX_INPUT,
         ),
         (

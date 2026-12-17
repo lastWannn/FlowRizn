@@ -173,6 +173,11 @@ fn syntactic_fixes_are_locked_in() {
         py.contains("# uji semua loop dan tipe") && !py.contains("\"\"\" */"),
         "python comments must not keep the upstream `\"\"\" */` bug: {py}"
     );
+    let py_in = generate_case("input_echo", "python");
+    assert!(
+        py_in.contains("n = int(input(\"angka?\"))"),
+        "python Integer input must convert with int(): {py_in}"
+    );
 
     let java = generate_case("input_echo", "java");
     assert!(

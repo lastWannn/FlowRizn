@@ -231,6 +231,9 @@ fn gen_main(gen: &Python, g: &mut Gen<'_>) -> Result<(), String> {
 
 fn gen_function(gen: &Python, g: &mut Gen<'_>, function: &Function) -> Result<(), String> {
     g.enter_scope(&function.id(), &function.name);
+    for p in &function.parameters {
+        g.declare_struct(&p.id, &p.name, p.tpe, p.struct_name.clone());
+    }
     let params = crate::param_names(function);
     let header = format!("def {}({}):", function.name, params);
     let first = crate::first_id(&function.statements);
@@ -289,11 +292,22 @@ fn gen_statement(gen: &Python, g: &mut Gen<'_>, stmt: &Statement) -> Result<(), 
                     .use_input_prompt
                     .then(|| format!("Please enter {}: ", name))
             });
-            let text = match prompt {
-                Some(p) => format!("{} = input(\"{}\")", name, p),
-                None => format!("{} = input()", name),
+            let raw_input = match prompt {
+                Some(p) => format!("input(\"{}\")", p),
+                None => "input()".to_string(),
             };
-            g.add_line_for(&text, id);
+            let target_tpe =
+                g.var_type(name)
+                    .map(|t| if name.ends_with(']') { t.element() } else { t });
+            let rhs = match target_tpe {
+                Some(ExpressionType::Integer) => format!("int({raw_input})"),
+                Some(ExpressionType::Real) => format!("float({raw_input})"),
+                Some(ExpressionType::Boolean) => {
+                    format!("{raw_input}.strip().lower() in (\"true\", \"1\", \"ya\", \"benar\")")
+                }
+                _ => raw_input,
+            };
+            g.add_line_for(&format!("{name} = {rhs}"), id);
         }
         Statement::Output { id, value, newline } => {
             let gen_value = gen.parse_gen_expr(g, value)?;

@@ -342,3 +342,50 @@ fn clear_output_and_read_input_builtin_work_in_expressions() {
     assert_eq!(o2, RunOutcome::Finished);
     assert_eq!(host.text(), "kept:42\n");
 }
+
+#[test]
+fn recursion_returning_array_assigned_to_array_variable() {
+    let json = r#"{
+      "id": "rec_arr", "name": "RecArray", "version": "0.3", "revision": 1,
+      "main": {
+        "rawId": "main", "name": "main", "tpe": "Void", "parameters": [],
+        "statements": [
+          {"@type":"Begin","id":"b0"},
+          {"@type":"Declare","id":"d0","name":"hasil","tpe":"IntegerArray","initValue":null,"lengthValue":-1,"lengthValue1":"0","lengthValue2":""},
+          {"@type":"Assign","id":"a0","name":"hasil","value":"buatDeret(4)"},
+          {"@type":"Output","id":"o0","value":"vecJoin(hasil, \",\")","newline":true},
+          {"@type":"Return","id":"r0","maybeValue":null}
+        ]
+      },
+      "functions": [
+        {
+          "rawId": "f1", "name": "buatDeret", "tpe": "IntegerArray",
+          "parameters": [{"id":"p1","name":"n","tpe":"Integer"}],
+          "statements": [
+            {"@type":"Begin","id":"fb0"},
+            {"@type":"Declare","id":"fd0","name":"arr","tpe":"IntegerArray","initValue":null,"lengthValue":-1,"lengthValue1":"0","lengthValue2":""},
+            {"@type":"If","id":"fi0","condition":"n <= 0",
+              "trueBlock":{"id":"ft0","statements":[
+                {"@type":"Return","id":"fr0","maybeValue":"arr"}
+              ]},
+              "falseBlock":{"id":"ff0","statements":[
+                {"@type":"Assign","id":"fa1","name":"arr","value":"buatDeret(n - 1)"},
+                {"@type":"Call","id":"fc1","value":"pushBack(arr, n * 10)"},
+                {"@type":"Return","id":"fr1","maybeValue":"arr"}
+              ]}
+            },
+            {"@type":"Return","id":"fr2","maybeValue":"arr"}
+          ]
+        }
+      ],
+      "config": {}
+    }"#;
+
+    let prog = Program::from_json(json).expect("valid program");
+    let mut host = CollectingHost::default();
+    let outcome = Interpreter::new()
+        .run(&prog, &mut host)
+        .expect("run succeeds");
+    assert_eq!(outcome, RunOutcome::Finished);
+    assert_eq!(host.text(), "10,20,30,40\n");
+}
