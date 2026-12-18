@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "FlowRun",
-  "version": "0.1.0",
-  "identifier": "sbs.sltwn.flowrun",
+  "productName": "FlowRizn",
+  "version": "0.2.0",
+  "identifier": "sbs.sltwn.flowrizn",
   "build": {
     "frontendDist": "dist"
   },
@@ -18,14 +18,14 @@
     "publisher": "Wann",
     "category": "Education",
     "shortDescription": "Editor dan interpreter flowchart interaktif offline",
-    "longDescription": "FlowRun adalah aplikasi desktop offline untuk membuat, menjalankan, mendebug flowchart, serta menghasilkan kode sumber dalam 13 bahasa pemrograman.",
+    "longDescription": "FlowRizn adalah aplikasi desktop offline untuk membuat, menjalankan, mendebug flowchart, serta menghasilkan kode sumber dalam 13 bahasa pemrograman. Berbasis FlowRun karya SaCode (Apache License 2.0).",
     "fileAssociations": [
       {
         "ext": [
           "flowrun"
         ],
-        "name": "FlowRun Program",
-        "description": "Program flowchart FlowRun",
+        "name": "FlowRizn Program",
+        "description": "Program flowchart FlowRizn (.flowrun)",
         "role": "Editor",
         "mimeType": "application/x-flowrun+json"
       }
@@ -45,7 +45,13 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "license": "Apache-2.0",
+    "resources": {
+      "../../LICENSE": "licenses/LICENSE.txt",
+      "../../NOTICE": "licenses/NOTICE.txt",
+      "../../THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md"
+    }
   },
   "plugins": {
     "updater": {

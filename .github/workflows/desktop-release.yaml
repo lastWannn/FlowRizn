@@ -48,14 +48,17 @@ jobs:
           projectPath: rust/desktop
           tauriScript: npx --yes @tauri-apps/cli@2
           tagName: ${{ github.ref_name }}
-          releaseName: "FlowRun Desktop v__VERSION__"
+          releaseName: "FlowRizn Desktop v__VERSION__"
           releaseBody: |
-            ## FlowRun Desktop v__VERSION__
+            ## FlowRizn Desktop v__VERSION__
 
-            Aplikasi desktop offline FlowRun (berbasis Rust + WebAssembly + Tauri 2) untuk Windows.
+            Aplikasi desktop offline **FlowRizn** (berbasis Rust + WebAssembly + Tauri 2) untuk Windows.
 
             - **Sepenuhnya offline & berbasis file `.flowrun`**: Buka, edit, simpan (`Ctrl+S`), ekspor PNG/SVG/PDF/HTML/kode sumber 13 bahasa, dan jalankan seluruh 11 template bawaan tanpa internet.
-            - **Asosiasi file `.flowrun`**: klik ganda file `.flowrun` langsung membuka di FlowRun.
+            - **Asosiasi file `.flowrun`**: klik ganda file `.flowrun` langsung membuka di FlowRizn.
+            - **Atribusi**: Berbasis FlowRun karya SaCode (Sakib Hadžiavdić), Apache License 2.0.
+
+            > **Catatan upgrade dari FlowRun 0.1.0**: Karena nama dan identitas aplikasi berubah menjadi `FlowRizn` (`sbs.sltwn.flowrizn`), versi ini terpasang terpisah dari **FlowRun 0.1.0**. Anda dapat meng-*uninstall* FlowRun 0.1.0 secara manual setelah memasang versi ini.
 
             > **Catatan Windows SmartScreen**: Karena installer belum ditandatangani dengan sertifikat code-signing komersial, Windows SmartScreen dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan instalasi.
           releaseDraft: false

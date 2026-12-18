@@ -6,7 +6,7 @@
     const tauriCore = window.__TAURI__ && window.__TAURI__.core;
     const tauriEvent = window.__TAURI__ && window.__TAURI__.event;
     if (!tauriCore || !tauriEvent) {
-        console.error('[FlowRun Desktop] __TAURI__ global API is missing');
+        console.error('[FlowRizn Desktop] __TAURI__ global API is missing');
         return;
     }
 
@@ -252,6 +252,24 @@
     });
 
     // -------------------------------------------------------------------------
+    // External http(s) links open in system browser via tauri-plugin-opener
+    // -------------------------------------------------------------------------
+    document.addEventListener('click', e => {
+        const link = e.target && e.target.closest && e.target.closest('a[href]');
+        if (!link) return;
+        const href = link.getAttribute('href') || '';
+        if (/^https?:\/\//i.test(href)) {
+            e.preventDefault();
+            const openExternal = window.__TAURI__ && window.__TAURI__.opener && window.__TAURI__.opener.openUrl;
+            if (typeof openExternal === 'function') {
+                Promise.resolve(openExternal(href)).catch(() => {});
+            } else {
+                invoke('plugin:opener|open_url', { url: href }).catch(() => {});
+            }
+        }
+    }, true);
+
+    // -------------------------------------------------------------------------
     // External .flowrun/.json drag-and-drop (never interferes with internal palette DnD)
     // -------------------------------------------------------------------------
     function isDropFlowrunFile(e) {
@@ -307,6 +325,12 @@
             const c1 = window.__boot === 'ok' && !!window.__TAURI__ && !!window.__flowrunEditor;
             if (!record('boot_and_globals', c1, `boot=${window.__boot}, tauri=${!!window.__TAURI__}, editor=${!!window.__flowrunEditor}`)) {
                 throw new Error('boot_and_globals failed');
+            }
+
+            // Check 2: branding title
+            const titleNow = String(document.title || '');
+            if (!record('branding', titleNow === 'FlowRizn', `title=${titleNow}`)) {
+                throw new Error('branding failed');
             }
 
             // Check 2: diagram rendered >= 2 SVG nodes

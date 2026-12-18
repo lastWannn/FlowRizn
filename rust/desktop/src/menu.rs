@@ -75,9 +75,9 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()?;
 
     // Bantuan
-    let m_site = MenuItemBuilder::with_id("site", "Situs FlowRun").build(app)?;
+    let m_site = MenuItemBuilder::with_id("site", "Situs FlowRizn").build(app)?;
     let m_repo = MenuItemBuilder::with_id("repo", "Repositori GitHub").build(app)?;
-    let m_about = MenuItemBuilder::with_id("about", "Tentang FlowRun").build(app)?;
+    let m_about = MenuItemBuilder::with_id("about", "Tentang FlowRizn").build(app)?;
 
     let bantuan = SubmenuBuilder::new(app, "Bantuan")
         .item(&m_site)
@@ -118,11 +118,11 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         "about" => {
             let ver = app.package_info().version.to_string();
             let msg = format!(
-                "FlowRun Desktop v{ver}\n\nEditor & interpreter flowchart interaktif offline berbasis Rust + WebAssembly + Tauri 2.\n\nhttps://sltwn.sbs/flowrun/"
+                "FlowRizn Desktop v{ver}\n\nEditor & interpreter flowchart interaktif offline berbasis Rust + WebAssembly + Tauri 2.\n\nBerbasis FlowRun karya SaCode (Sakib Hadžiavdić), dilisensikan Apache License 2.0.\n\nhttps://sltwn.sbs/flowrun/"
             );
             app.dialog()
                 .message(msg)
-                .title("Tentang FlowRun")
+                .title("Tentang FlowRizn")
                 .kind(MessageDialogKind::Info)
                 .show(|_| {});
         }

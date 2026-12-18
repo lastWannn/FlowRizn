@@ -81,7 +81,7 @@ fn spawn_updater_check(handle: tauri::AppHandle) {
             prompt_handle
                 .dialog()
                 .message(format!("Versi {version} tersedia. Perbarui sekarang?"))
-                .title("Pembaruan FlowRun")
+                .title("Pembaruan FlowRizn")
                 .kind(MessageDialogKind::Info)
                 .buttons(MessageDialogButtons::OkCancelCustom(
                     "Perbarui".to_string(),
@@ -154,7 +154,7 @@ fn main() {
 
             let mut win_builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title("FlowRun")
+                    .title("FlowRizn")
                     .inner_size(1440.0, 900.0)
                     .min_inner_size(1000.0, 640.0)
                     .disable_drag_drop_handler();
@@ -191,5 +191,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running FlowRun desktop application");
+        .expect("error while running FlowRizn desktop application");
 }

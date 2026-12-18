@@ -1,0 +1,17 @@
+FlowRizn
+Copyright 2026 Wann (lastWannn)
+
+This product is a modified derivative work of FlowRun
+(https://github.com/sacode387/FlowRun),
+Copyright 2021 SaCode (Sakib Hadžiavdić),
+licensed under the Apache License, Version 2.0.
+
+Modifications by Wann include a Rust + WebAssembly rewrite of the
+interpreter, flowchart layout and 13-language code generator, a new web
+editor and HTTP API server, and a Tauri 2 desktop application. The original
+Scala.js sources are retained under editor/, interpreter/ and demo/ with
+their original notices.
+
+"FlowRun" is referenced only to describe the origin of this software and
+compatibility with the .flowrun file format. FlowRizn is not affiliated
+with or endorsed by the original FlowRun authors.

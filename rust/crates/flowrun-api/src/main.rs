@@ -1898,7 +1898,7 @@ fn page() -> &'static str {
         r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FlowRun API</title>
+<title>FlowRizn API</title>
 <style>
 :root {{ color-scheme: dark; }}
 * {{ box-sizing: border-box; }}
@@ -1919,7 +1919,7 @@ select {{ background:#0f172a; color:#e2e8f0; border:1px solid #475569; border-ra
 #status {{ font-size:12px; color:#64748b; }}
 </style></head>
 <body>
-<header><h1>FlowRun</h1><span>REST API · rust port</span></header>
+<header><h1>FlowRizn</h1><span>REST API · rust port</span></header>
 <main>
 <section class="panel">
   <h2>Program (.flowrun JSON)</h2>

@@ -65,7 +65,7 @@ pub fn update_window_title(app: &AppHandle, state: &AppState) {
         });
 
     let suffix = if dirty { " *" } else { "" };
-    let title = format!("{display}{suffix} — FlowRun");
+    let title = format!("{display}{suffix} — FlowRizn");
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.set_title(&title);
     }

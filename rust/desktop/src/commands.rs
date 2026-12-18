@@ -86,7 +86,7 @@ pub async fn open_program_dialog(app: AppHandle) -> Result<Option<OpenedFile>, S
         app_clone
             .dialog()
             .file()
-            .add_filter("FlowRun", &["flowrun", "json"])
+            .add_filter("FlowRizn (.flowrun)", &["flowrun", "json"])
             .blocking_pick_file()
     })
     .await
@@ -161,7 +161,7 @@ pub async fn save_program(
                 let mut builder = app_clone
                     .dialog()
                     .file()
-                    .add_filter("FlowRun", &["flowrun"])
+                    .add_filter("FlowRizn (.flowrun)", &["flowrun"])
                     .set_file_name(&default_name);
                 if let Some(dir) = start_dir {
                     builder = builder.set_directory(dir);

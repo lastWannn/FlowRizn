@@ -1,27 +1,28 @@
-# FlowRun (Rust + WebAssembly)
+# FlowRizn
 
-A fast, self-contained Rust + WebAssembly port and extension of [FlowRun](https://github.com/sacode387/FlowRun) — visual flowcharts you can build, debug, run in the browser or desktop, and export to 13 programming languages.
+Editor & interpreter flowchart berbasis Rust + WebAssembly — turunan (derivative) dari [FlowRun](https://github.com/sacode387/FlowRun) karya SaCode, kompatibel dengan format `.flowrun`.
 
 ## Features
 
-- **Rust + WebAssembly runtime** (`flowrun-wasm`): parses, validates, lays out, debugs, runs, and generates code directly in the browser with full `.flowrun` JSON v0.3 compatibility.
+- **Rust + WebAssembly runtime** (`flowrun-wasm`): parses, validates, lays out, debugs, runs, and generates code directly in the browser or desktop with full `.flowrun` JSON v0.3 compatibility.
 - **Interactive Flowchart Editor**: dark/light themes, responsive desktop & mobile tabs, static linter, expression/struct autocomplete, fit-width zoom, and step/breakpoint debugging with live variable inspection.
 - **Rich Language & Data Structures**:
   - Primitives (`Integer`, `Real`, `String`, `Boolean`), 1D arrays, 2D matrices, and user-defined `struct` types (constructors, nested fields, array fields).
   - Dynamic `<vector>` operations, `Stack`, `Queue`, `Map`, `<ctime>` benchmarking helpers, and math/string standard library builtins.
 - **13-Language Code Generation** (`flowrun-codegen`): Java, JavaScript, Python, Scala, C#, C++ (modern C++17 `g++`-verified), C, Kotlin, PHP, Swift, Ruby, Go, and Node.js.
 - **Zero-dependency HTTP Server** (`flowrun-api`): serves the WASM editor at `/`, static precompressed assets (`/wasm/*`), program execution/codegen APIs (`/api/run`, `/api/codegen`), saved/shared programs (`/api/programs`), and optional Google OAuth login.
-- **Offline Desktop App** (`rust/desktop`): native Tauri 2 desktop application for Windows (and Linux) with local `.flowrun` file workflows, recent files, native export dialogs, file associations, and automatic updates.
+- **Offline Desktop App** (`rust/desktop`): native Tauri 2 desktop application (**FlowRizn**) for Windows (and Linux) with local `.flowrun` file workflows, recent files, native export dialogs, file associations, and automatic updates.
 
 ## Aplikasi Desktop
 
-FlowRun tersedia sebagai aplikasi desktop offline berbasis **Tauri 2** (menggunakan WebView2 bawaan Windows, ukuran installer ringan).
+**FlowRizn** tersedia sebagai aplikasi desktop offline berbasis **Tauri 2** (menggunakan WebView2 bawaan Windows, ukuran installer ringan).
 
 ### Unduh & Instalasi (Windows)
 
-1. Buka halaman [GitHub Releases](https://github.com/lastWannn/flowrun-rust/releases) dan unduh installer terbaru (`FlowRun_*_x64-setup.exe` atau `.msi`).
-2. **Catatan Windows SmartScreen**: karena installer belum menggunakan sertifikat *code signing*, Windows dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan.
-3. Mode desktop bekerja **100% offline** dan berbasis file `.flowrun` lokal (`Ctrl+N` Baru, `Ctrl+O` Buka, `Ctrl+S` Simpan, `Ctrl+Shift+S` Simpan Sebagai, `Ctrl+E` Ekspor, serta klik ganda / drag-and-drop file `.flowrun`).
+1. Buka halaman [GitHub Releases](https://github.com/lastWannn/flowrun-rust/releases) dan unduh installer terbaru (`FlowRizn_*_x64-setup.exe` atau `FlowRizn_*_x64_en-US.msi`).
+2. **Catatan upgrade dari FlowRun 0.1.0**: karena identitas aplikasi berubah dari `FlowRun` (`sbs.sltwn.flowrun`) menjadi `FlowRizn` (`sbs.sltwn.flowrizn`), versi `0.2.0` akan terpasang berdampingan. Silakan *uninstall* versi lama **FlowRun 0.1.0** jika sebelumnya sudah terpasang.
+3. **Catatan Windows SmartScreen**: karena installer belum menggunakan sertifikat *code signing*, Windows dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan.
+4. Mode desktop bekerja **100% offline** dan berbasis file `.flowrun` lokal (`Ctrl+N` Baru, `Ctrl+O` Buka, `Ctrl+S` Simpan, `Ctrl+Shift+S` Simpan Sebagai, `Ctrl+E` Ekspor, serta klik ganda / drag-and-drop file `.flowrun`).
 
 ### Pembaruan Otomatis (Auto-Update)
 
@@ -57,7 +58,7 @@ rust/
 │   ├── flowrun-examples/ # 11 built-in example templates shared by web & desktop
 │   ├── flowrun-wasm/     # wasm-bindgen browser bindings
 │   └── flowrun-api/      # Standalone HTTP API server + embedded WASM editor UI
-└── desktop/              # Standalone Tauri 2 desktop application workspace
+└── desktop/              # Standalone Tauri 2 desktop application workspace (FlowRizn)
 ```
 
 Legacy upstream Scala.js reference sources (`editor/`, `interpreter/`, `demo/`) remain in the repository for parity reference only and are not used by the Rust runtime.
@@ -97,6 +98,8 @@ FLOWRUN_API_ADDR=0.0.0.0:8088 FLOWRUN_REPO=.. ./target/release/flowrun-api
 
 Open `http://127.0.0.1:8088/` in your browser.
 
-## License
+## Atribusi & Lisensi
 
-[Apache 2.0](LICENSE) — ported and extended from [sacode387/FlowRun](https://github.com/sacode387/FlowRun).
+- **Lisensi proyek**: [Apache License 2.0](LICENSE) — ported and extended from [sacode387/FlowRun](https://github.com/sacode387/FlowRun) (Copyright 2021 SaCode / Sakib Hadžiavdić).
+- **Pemberitahuan turunan**: lihat [NOTICE](NOTICE).
+- **Lisensi pustaka pihak ketiga**: lihat [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
