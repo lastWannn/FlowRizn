@@ -1,0 +1,9 @@
+[package]
+name = "flowrun-examples"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Built-in example flowchart programs shared by FlowRun web and desktop"
+
+[dependencies]
+serde_json = { workspace = true }

@@ -1,0 +1,64 @@
+name: Desktop Release
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Release Windows (NSIS + MSI)
+    runs-on: windows-latest
+    env:
+      HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches tauri.conf.json version
+        shell: pwsh
+        run: |
+          $tagVer = "${{ github.ref_name }}" -replace '^desktop-v', ''
+          $confVer = (Get-Content rust/desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          Write-Host "Tag version: $tagVer | tauri.conf.json version: $confVer"
+          if ($tagVer -ne $confVer) {
+            Write-Error "Tag version ($tagVer) does not match rust/desktop/tauri.conf.json ($confVer)"
+            exit 1
+          }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/desktop
+
+      - name: Build and publish GitHub Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: rust/desktop
+          tauriScript: npx --yes @tauri-apps/cli@2
+          tagName: ${{ github.ref_name }}
+          releaseName: "FlowRun Desktop v__VERSION__"
+          releaseBody: |
+            ## FlowRun Desktop v__VERSION__
+
+            Aplikasi desktop offline FlowRun (berbasis Rust + WebAssembly + Tauri 2) untuk Windows.
+
+            - **Sepenuhnya offline & berbasis file `.flowrun`**: Buka, edit, simpan (`Ctrl+S`), ekspor PNG/SVG/PDF/HTML/kode sumber 13 bahasa, dan jalankan seluruh 11 template bawaan tanpa internet.
+            - **Asosiasi file `.flowrun`**: klik ganda file `.flowrun` langsung membuka di FlowRun.
+
+            > **Catatan Windows SmartScreen**: Karena installer belum ditandatangani dengan sertifikat code-signing komersial, Windows SmartScreen dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan instalasi.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: ${{ env.HAS_KEY == 'true' }}
+          args: ${{ env.HAS_KEY == 'true' && '--config tauri.windows.conf.json' || '--config ci-no-updater.json' }}

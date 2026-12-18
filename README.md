@@ -1,6 +1,6 @@
 # FlowRun (Rust + WebAssembly)
 
-A fast, self-contained Rust + WebAssembly port and extension of [FlowRun](https://github.com/sacode387/FlowRun) — visual flowcharts you can build, debug, run in the browser, and export to 13 programming languages.
+A fast, self-contained Rust + WebAssembly port and extension of [FlowRun](https://github.com/sacode387/FlowRun) — visual flowcharts you can build, debug, run in the browser or desktop, and export to 13 programming languages.
 
 ## Features
 
@@ -11,19 +11,53 @@ A fast, self-contained Rust + WebAssembly port and extension of [FlowRun](https:
   - Dynamic `<vector>` operations, `Stack`, `Queue`, `Map`, `<ctime>` benchmarking helpers, and math/string standard library builtins.
 - **13-Language Code Generation** (`flowrun-codegen`): Java, JavaScript, Python, Scala, C#, C++ (modern C++17 `g++`-verified), C, Kotlin, PHP, Swift, Ruby, Go, and Node.js.
 - **Zero-dependency HTTP Server** (`flowrun-api`): serves the WASM editor at `/`, static precompressed assets (`/wasm/*`), program execution/codegen APIs (`/api/run`, `/api/codegen`), saved/shared programs (`/api/programs`), and optional Google OAuth login.
+- **Offline Desktop App** (`rust/desktop`): native Tauri 2 desktop application for Windows (and Linux) with local `.flowrun` file workflows, recent files, native export dialogs, file associations, and automatic updates.
+
+## Aplikasi Desktop
+
+FlowRun tersedia sebagai aplikasi desktop offline berbasis **Tauri 2** (menggunakan WebView2 bawaan Windows, ukuran installer ringan).
+
+### Unduh & Instalasi (Windows)
+
+1. Buka halaman [GitHub Releases](https://github.com/lastWannn/flowrun-rust/releases) dan unduh installer terbaru (`FlowRun_*_x64-setup.exe` atau `.msi`).
+2. **Catatan Windows SmartScreen**: karena installer belum menggunakan sertifikat *code signing*, Windows dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan.
+3. Mode desktop bekerja **100% offline** dan berbasis file `.flowrun` lokal (`Ctrl+N` Baru, `Ctrl+O` Buka, `Ctrl+S` Simpan, `Ctrl+Shift+S` Simpan Sebagai, `Ctrl+E` Ekspor, serta klik ganda / drag-and-drop file `.flowrun`).
+
+### Pembaruan Otomatis (Auto-Update)
+
+Saat dijalankan, aplikasi memeriksa pembaruan secara otomatis di latar belakang dari `latest.json` pada GitHub Releases terbaru. Jika versi baru tersedia, muncul dialog konfirmasi untuk mengunduh dan memasang pembaruan secara otomatis.
+
+### Build Aplikasi Desktop dari Source
+
+```bash
+cd rust/desktop
+npx --yes @tauri-apps/cli@2 build
+```
+
+Prasyarat tambahan untuk build di **Linux (Ubuntu/Debian)**:
+
+```bash
+sudo apt-get update && sudo apt-get install -y \
+  libwebkit2gtk-4.1-dev build-essential curl wget file \
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+```
+
+Prasyarat di **Windows**: Rust MSVC toolchain, Visual Studio Build Tools (C++), Node.js, dan Microsoft Edge WebView2.
 
 ## Workspace Layout
 
 ```text
 rust/
 ├── Cargo.toml
-└── crates/
-    ├── flowrun-core/     # .flowrun AST, lexer, expression parser, evaluator, interpreter, debugger, builtins
-    ├── flowrun-codegen/  # 13-language source code generators + parity & g++ compile tests
-    ├── flowrun-layout/   # Flowchart graph model, geometry, themes, and DOT emitter
-    ├── flowrun-model/    # Document state, editing operations, undo/redo history
-    ├── flowrun-wasm/     # wasm-bindgen browser bindings
-    └── flowrun-api/      # Standalone HTTP API server + embedded WASM editor UI
+├── crates/
+│   ├── flowrun-core/     # .flowrun AST, lexer, expression parser, evaluator, interpreter, debugger, builtins
+│   ├── flowrun-codegen/  # 13-language source code generators + parity & g++ compile tests
+│   ├── flowrun-layout/   # Flowchart graph model, geometry, themes, and DOT emitter
+│   ├── flowrun-model/    # Document state, editing operations, undo/redo history
+│   ├── flowrun-examples/ # 11 built-in example templates shared by web & desktop
+│   ├── flowrun-wasm/     # wasm-bindgen browser bindings
+│   └── flowrun-api/      # Standalone HTTP API server + embedded WASM editor UI
+└── desktop/              # Standalone Tauri 2 desktop application workspace
 ```
 
 Legacy upstream Scala.js reference sources (`editor/`, `interpreter/`, `demo/`) remain in the repository for parity reference only and are not used by the Rust runtime.

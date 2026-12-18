@@ -14,3 +14,4 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 flowrun-core = { path = "../flowrun-core" }
 flowrun-codegen = { path = "../flowrun-codegen" }
+flowrun-examples = { path = "../flowrun-examples" }

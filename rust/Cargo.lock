@@ -20,6 +20,7 @@ version = "0.1.0"
 dependencies = [
  "flowrun-codegen",
  "flowrun-core",
+ "flowrun-examples",
  "serde",
  "serde_json",
 ]
@@ -37,6 +38,13 @@ name = "flowrun-core"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "flowrun-examples"
+version = "0.1.0"
+dependencies = [
  "serde_json",
 ]
 

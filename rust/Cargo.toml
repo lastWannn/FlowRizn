@@ -7,7 +7,9 @@ members = [
     "crates/flowrun-codegen",
     "crates/flowrun-model",
     "crates/flowrun-api",
+    "crates/flowrun-examples",
 ]
+exclude = ["desktop"]
 
 [workspace.package]
 version = "0.1.0"

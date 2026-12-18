@@ -4387,6 +4387,7 @@
         let mobilePaletteManual = null;
         let lastWasMobile = window.innerWidth < 768;
         const isMobileViewport = () => window.innerWidth < 768;
+        const IS_DESKTOP = !!window.__FLOWRUN_DESKTOP__;
         let currentCloudId = null;
         let currentCloudVisibility = 'public';
         let currentCloudIsOwner = true;
@@ -4577,6 +4578,9 @@
                 el.saveButton.title = currentCloudId
                     ? (isDirty ? 'Simpan perubahan (Ctrl+S)' : `Tersimpan (#${currentCloudId}) · Ctrl+S`)
                     : 'Simpan (Ctrl+S)';
+            }
+            if (IS_DESKTOP && window.__flowrunDesktop) {
+                window.__flowrunDesktop.documentState(!!dirty, program.name);
             }
         }
 
@@ -7945,6 +7949,9 @@
                     commitChange(snap, 'main', null);
                     if (opts.cloudId) markDirty(false);
                 }
+                if (IS_DESKTOP && window.__flowrunDesktop) {
+                    window.__flowrunDesktop.documentReplaced(opts.filePath || null, program.name);
+                }
                 onProgramReplaced();
                 return true;
             } catch (_) {
@@ -7979,6 +7986,10 @@
         }
 
         function downloadBlob(blob, filename) {
+            if (IS_DESKTOP && window.__flowrunDesktop) {
+                window.__flowrunDesktop.saveBlob(blob, filename);
+                return;
+            }
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -7986,6 +7997,48 @@
             document.body.appendChild(a);
             a.click();
             setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 250);
+        }
+
+        function desktopLoad(text, path) {
+            readOnlyMode = false;
+            replaceProgramFromJson(text, { cloudId: null, clearHistory: true, filePath: path });
+            applyReadOnlyState();
+        }
+
+        async function desktopSave(saveAs) {
+            if (!IS_DESKTOP || !window.__flowrunDesktop) return null;
+            try {
+                const text = JSON.stringify(program, null, 2);
+                const r = await window.__flowrunDesktop.saveProgram(text, !!saveAs, safeFilename(program.name));
+                if (r) {
+                    markDirty(false);
+                    toast('Tersimpan: ' + r.fileName, '#258139');
+                }
+                return r;
+            } catch (e) {
+                toast('Gagal menyimpan: ' + (e && e.message ? e.message : e), '#d32f2f');
+                return null;
+            }
+        }
+
+        async function desktopOpen() {
+            if (!IS_DESKTOP || !window.__flowrunDesktop || isRunning) return;
+            if (isDirty && !(await window.__flowrunDesktop.confirmDiscard())) return;
+            try {
+                const r = await window.__flowrunDesktop.openProgramDialog();
+                if (r) desktopLoad(r.contents, r.path);
+            } catch (e) {
+                toast('Gagal membuka file: ' + (e && e.message ? e.message : e), '#d32f2f');
+            }
+        }
+
+        async function desktopNew() {
+            if (isRunning) return;
+            if (IS_DESKTOP && window.__flowrunDesktop && isDirty && !(await window.__flowrunDesktop.confirmDiscard())) return;
+            readOnlyMode = false;
+            replaceProgramFromJson(JSON.stringify(defaultProgram()), { cloudId: null, clearHistory: IS_DESKTOP });
+            applyReadOnlyState();
+            toast('Proyek baru dibuat', '#258139');
         }
 
         function codeFileExt(lang) {
@@ -8403,10 +8456,32 @@
         function printFlowchart(opts = {}) {
             const res = buildStandaloneSvgString({ bg: opts.bg === 'grid' ? 'grid' : 'white' });
             if (!res) { toast('Diagram belum siap', '#ffd166'); return; }
+            const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const printDoc = `<!DOCTYPE html><html><head><title>${esc(program.name)}</title><style>body{margin:20px;font-family:system-ui,sans-serif;text-align:center;}h2{color:#015692;margin:0 0 12px;}svg{max-width:100%;height:auto;}@media print{body{margin:0;}}</style></head><body><h2>${esc(program.name)}</h2>${res.xml}</body></html>`;
+            if (IS_DESKTOP) {
+                const iframe = document.createElement('iframe');
+                iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+                document.body.appendChild(iframe);
+                const doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                if (!doc || !iframe.contentWindow) { iframe.remove(); return; }
+                doc.open();
+                doc.write(printDoc);
+                doc.close();
+                const cleanup = () => { if (iframe.parentNode) iframe.remove(); };
+                iframe.contentWindow.onafterprint = cleanup;
+                setTimeout(() => {
+                    try {
+                        iframe.contentWindow.focus();
+                        iframe.contentWindow.print();
+                    } finally {
+                        setTimeout(cleanup, 1500);
+                    }
+                }, 250);
+                return;
+            }
             const w = window.open('', '_blank', 'width=960,height=760');
             if (!w) { toast('Popup diblokir — gunakan unduh PDF saja', '#ffd166'); return; }
-            const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            w.document.write(`<!DOCTYPE html><html><head><title>${esc(program.name)}</title><style>body{margin:20px;font-family:system-ui,sans-serif;text-align:center;}h2{color:#015692;margin:0 0 12px;}svg{max-width:100%;height:auto;}@media print{body{margin:0;}}</style></head><body><h2>${esc(program.name)}</h2>${res.xml}</body></html>`);
+            w.document.write(printDoc);
             w.document.close();
             w.focus();
             setTimeout(() => w.print(), 250);
@@ -8992,11 +9067,11 @@
         async function openShareDialog(initialTab = 'link') {
             hideAllMenus();
             const dlg = document.querySelector('dialog.flowrun-share-dialog');
-            let activeTab = initialTab;
+            let activeTab = IS_DESKTOP ? 'export' : initialTab;
 
             dlg.innerHTML = `
                 <div class="fm-head">
-                    <h3><span class="material-icons">share</span> Bagikan &amp; Ekspor</h3>
+                    <h3><span class="material-icons">${IS_DESKTOP ? 'ios_share' : 'share'}</span> ${IS_DESKTOP ? 'Ekspor Flowchart' : 'Bagikan &amp; Ekspor'}</h3>
                     <div class="fm-head-actions">
                         <div class="fm-tab-group sh-tabs">
                             <button type="button" class="fm-tab" data-tab="link">Tautan</button>
@@ -9007,6 +9082,10 @@
                 </div>
                 <div class="fm-body sh-body"></div>
             `;
+            if (IS_DESKTOP) {
+                const linkTabBtn = dlg.querySelector('.sh-tabs .fm-tab[data-tab="link"]');
+                if (linkTabBtn) linkTabBtn.style.display = 'none';
+            }
 
             const bodyEl = dlg.querySelector('.sh-body');
             dlg.querySelector('.fm-close').onclick = () => dlg.close();
@@ -9180,10 +9259,10 @@
                 <div class="fm-body">
                     <div class="fm-tabs">
                         <div class="fm-tab-group">
-                            <button type="button" class="fm-tab" data-tab="saved">Proyek Saya</button>
+                            <button type="button" class="fm-tab" data-tab="saved">${IS_DESKTOP ? 'File Terakhir' : 'Proyek Saya'}</button>
                             <button type="button" class="fm-tab" data-tab="examples">Template</button>
                         </div>
-                        <input type="search" class="fm-search" placeholder="Cari proyek...">
+                        <input type="search" class="fm-search" placeholder="${IS_DESKTOP ? 'Cari file...' : 'Cari proyek...'}">
                     </div>
                     <div class="fm-list"></div>
                 </div>
@@ -9201,6 +9280,79 @@
                 listEl.innerHTML = '';
 
                 if (activeTab === 'saved') {
+                    if (IS_DESKTOP && window.__flowrunDesktop) {
+                        const filtered = savedItems.filter(it =>
+                            !q
+                            || String(it.name || '').toLowerCase().includes(q)
+                            || String(it.path || '').toLowerCase().includes(q)
+                        );
+                        if (!filtered.length) {
+                            const empty = document.createElement('div');
+                            empty.className = 'fm-empty';
+                            empty.textContent = savedItems.length
+                                ? 'Tidak ada file yang cocok dengan pencarian.'
+                                : 'Belum ada file. Gunakan Ctrl+O untuk membuka file .flowrun.';
+                            listEl.append(empty);
+                            return;
+                        }
+                        for (const it of filtered) {
+                            const card = document.createElement('div');
+                            card.className = 'fm-card';
+
+                            const info = document.createElement('div');
+                            info.className = 'fm-card-info';
+                            const titleRow = document.createElement('div');
+                            titleRow.className = 'fm-card-title';
+                            titleRow.textContent = it.name || 'Tanpa Judul';
+                            const meta = document.createElement('div');
+                            meta.className = 'fm-card-meta';
+                            meta.textContent = it.exists === false
+                                ? `${it.path} (tidak ditemukan)`
+                                : (it.path || '');
+                            info.append(titleRow, meta);
+
+                            const acts = document.createElement('div');
+                            acts.className = 'fm-card-actions';
+
+                            const openBtn = document.createElement('button');
+                            openBtn.type = 'button';
+                            openBtn.className = 'fm-btn primary';
+                            openBtn.innerHTML = '<span class="material-icons">open_in_new</span>Buka';
+                            openBtn.onclick = async () => {
+                                dlg.close();
+                                if (isDirty && !(await window.__flowrunDesktop.confirmDiscard())) return;
+                                try {
+                                    const r = await window.__flowrunDesktop.openPath(it.path);
+                                    desktopLoad(r.contents, r.path);
+                                    toast(`Membuka "${it.name || 'file'}"`, '#258139');
+                                } catch (e) {
+                                    toast('Gagal membuka file: ' + (e && e.message ? e.message : e), '#d32f2f');
+                                }
+                            };
+
+                            const delBtn = document.createElement('button');
+                            delBtn.type = 'button';
+                            delBtn.className = 'fm-btn danger';
+                            delBtn.title = 'Hapus dari daftar';
+                            delBtn.innerHTML = '<span class="material-icons">delete_outline</span>';
+                            delBtn.onclick = async () => {
+                                try {
+                                    await window.__flowrunDesktop.removeRecent(it.path);
+                                    savedItems = savedItems.filter(x => x.path !== it.path);
+                                    const savedTabBtn = dlg.querySelector('.fm-tab[data-tab="saved"]');
+                                    if (savedTabBtn) savedTabBtn.textContent = `File Terakhir (${savedItems.length})`;
+                                    renderList();
+                                } catch (e) {
+                                    toast('Gagal menghapus dari daftar: ' + (e && e.message ? e.message : e), '#d32f2f');
+                                }
+                            };
+
+                            acts.append(openBtn, delBtn);
+                            card.append(info, acts);
+                            listEl.append(card);
+                        }
+                        return;
+                    }
                     if (savedLoginRequired) {
                         const box = document.createElement('div');
                         box.className = 'fm-empty';
@@ -9349,10 +9501,11 @@
                         useBtn.type = 'button';
                         useBtn.className = 'fm-btn primary';
                         useBtn.innerHTML = '<span class="material-icons">play_circle_outline</span>Pakai';
-                        useBtn.onclick = () => {
+                        useBtn.onclick = async () => {
                             dlg.close();
+                            if (IS_DESKTOP && window.__flowrunDesktop && isDirty && !(await window.__flowrunDesktop.confirmDiscard())) return;
                             readOnlyMode = false;
-                            replaceProgramFromJson(JSON.stringify(ex.program), { cloudId: null });
+                            replaceProgramFromJson(JSON.stringify(ex.program), { cloudId: null, clearHistory: IS_DESKTOP });
                             applyReadOnlyState();
                             toast(`Template "${ex.title}" siap digunakan`, '#258139');
                         };
@@ -9364,8 +9517,12 @@
             };
 
             dlg.querySelector('.fm-close').onclick = () => dlg.close();
-            dlg.querySelector('.lib-new').onclick = () => {
+            dlg.querySelector('.lib-new').onclick = async () => {
                 dlg.close();
+                if (IS_DESKTOP) {
+                    await desktopNew();
+                    return;
+                }
                 readOnlyMode = false;
                 replaceProgramFromJson(JSON.stringify(defaultProgram()), { cloudId: null });
                 applyReadOnlyState();
@@ -9380,8 +9537,11 @@
             dlg.showModal();
 
             try {
+                const savedLoader = (IS_DESKTOP && window.__flowrunDesktop)
+                    ? window.__flowrunDesktop.recentFiles().then(list => ({ programs: list || [], loginRequired: false })).catch(() => ({ programs: [], loginRequired: false }))
+                    : fetch('./api/programs', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { programs: [] });
                 const [savedRes, exRes] = await Promise.all([
-                    fetch('./api/programs', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { programs: [] }),
+                    savedLoader,
                     cachedExamples ? Promise.resolve({ examples: cachedExamples }) : fetch('./api/examples').then(r => r.ok ? r.json() : { examples: [] }),
                 ]);
                 savedItems = savedRes.programs || [];
@@ -9389,7 +9549,11 @@
                 exampleItems = exRes.examples || [];
                 cachedExamples = exampleItems;
                 const savedTabBtn = dlg.querySelector('.fm-tab[data-tab="saved"]');
-                if (savedTabBtn) savedTabBtn.textContent = savedLoginRequired ? 'Proyek Saya' : `Proyek Saya (${savedItems.length})`;
+                if (savedTabBtn) {
+                    savedTabBtn.textContent = IS_DESKTOP
+                        ? `File Terakhir (${savedItems.length})`
+                        : (savedLoginRequired ? 'Proyek Saya' : `Proyek Saya (${savedItems.length})`);
+                }
                 const exTabBtn = dlg.querySelector('.fm-tab[data-tab="examples"]');
                 if (exTabBtn) exTabBtn.textContent = `Template (${exampleItems.length})`;
                 renderList();
@@ -10088,13 +10252,17 @@
             // IO, Save, Share, Export, Auth & Library buttons
             el.libraryButton.onclick = () => openLibraryDialog('saved');
             if (el.stdlibButton) el.stdlibButton.onclick = () => openStdlibDialog();
-            el.saveButton.onclick = () => saveToServer();
-            el.shareButton.onclick = () => openShareDialog('link');
-            el.authButton.onclick = e => {
-                e.stopPropagation();
-                if (authUser) openAccountPopover();
-                else openAuthDialog();
-            };
+            el.saveButton.onclick = () => (IS_DESKTOP ? desktopSave(false) : saveToServer());
+            el.shareButton.onclick = () => openShareDialog(IS_DESKTOP ? 'export' : 'link');
+            if (IS_DESKTOP) {
+                el.authButton.style.display = 'none';
+            } else {
+                el.authButton.onclick = e => {
+                    e.stopPropagation();
+                    if (authUser) openAccountPopover();
+                    else openAuthDialog();
+                };
+            }
             el.downloadButton.onclick = () => exportFlowrunFile();
             exportMenu.addEventListener('click', async e => {
                 const btn = e.target.closest('button[data-act]');
@@ -10113,6 +10281,7 @@
                 }
             });
             el.loadButton.onclick = () => {
+                if (IS_DESKTOP) { desktopOpen(); return; }
                 const inp = document.createElement('input');
                 inp.type = 'file';
                 inp.accept = '.flowrun,.json';
@@ -10136,11 +10305,12 @@
             readonlyBanner.querySelector('.rb-share').onclick = () => openShareDialog();
             readonlyBanner.querySelector('.rb-export').onclick = () => openExportDialog();
 
-            // Global Ctrl+S / Cmd+S to Save to Server
+            // Global Ctrl+S / Cmd+S to Save (desktop: Ctrl+Shift+S for Save As)
             window.addEventListener('keydown', e => {
                 if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
                     e.preventDefault();
-                    saveToServer();
+                    if (IS_DESKTOP) desktopSave(e.shiftKey);
+                    else saveToServer();
                 }
             });
 
@@ -10193,8 +10363,9 @@
                 }, 120);
             });
 
-            // Unsaved changes guard when leaving page
+            // Unsaved changes guard when leaving page (desktop uses native CloseRequested)
             window.addEventListener('beforeunload', e => {
+                if (IS_DESKTOP) return;
                 if (isDirty && !readOnlyMode) {
                     e.preventDefault();
                     e.returnValue = '';
@@ -10442,6 +10613,18 @@
             loadInitialProgram();
             initElements();
             attachListeners();
+            if (IS_DESKTOP) {
+                window.__flowrunEditor = {
+                    isDirty: () => isDirty,
+                    getProgramName: () => program.name,
+                    loadProgramJson: desktopLoad,
+                    newProgram: desktopNew,
+                    save: desktopSave,
+                    open: desktopOpen,
+                    openExport: () => openShareDialog('export'),
+                    toast,
+                };
+            }
             try {
                 await initWasm({ module_or_path: './wasm/flowrun_wasm_bg.wasm?v=__WASM_VER__' });
                 wasmReady = true;
@@ -10487,8 +10670,10 @@
             el.programNameInput.style.width = Math.max(program.name.length + 3, 10) + 'ch';
             syncConfigControls();
 
-            // Load Google Auth config & active session cookie
-            await refreshAuthState();
+            // Load Google Auth config & active session cookie (web only)
+            if (!IS_DESKTOP) {
+                await refreshAuthState();
+            }
 
             // Check shared URL params (?p=<id>&view=1, ?login=ok, ?login_err=...)
             const params = new URLSearchParams(location.search);
