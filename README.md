@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/flowrizn-lockup-dark.png">
+    <img src="assets/branding/flowrizn-lockup-light.png" alt="FlowRizn" width="420">
+  </picture>
+</p>
+
 # FlowRizn
 
 Editor & interpreter flowchart berbasis Rust + WebAssembly — turunan (derivative) dari [FlowRun](https://github.com/sacode387/FlowRun) karya SaCode, kompatibel dengan format `.flowrun`.
@@ -103,7 +110,7 @@ Open `http://127.0.0.1:8088/` in your browser.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-> **Status:** application to the SignPath Foundation open source program is pending. Windows releases up to and including `desktop-v0.2.2` are **not** code-signed yet.
+> **Status:** application to the SignPath Foundation open source program is pending. Windows releases up to and including `desktop-v0.2.3` are **not** code-signed yet.
 
 ### What is signed
 - FlowRizn Desktop for Windows: the application binary (`flowrun-desktop.exe`), the NSIS installer (`FlowRizn_<version>_x64-setup.exe`) and the MSI installer (`FlowRizn_<version>_x64_en-US.msi`).

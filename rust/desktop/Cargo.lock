@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "flowrun-desktop"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "flowrun-examples",
  "serde",
