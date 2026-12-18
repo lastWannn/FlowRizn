@@ -113,7 +113,7 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         "repo" => {
             let _ = app
                 .opener()
-                .open_url("https://github.com/lastWannn/flowrun-rust", None::<&str>);
+                .open_url("https://github.com/lastWannn/FlowRizn", None::<&str>);
         }
         "about" => {
             let ver = app.package_info().version.to_string();

@@ -19,7 +19,7 @@ Editor & interpreter flowchart berbasis Rust + WebAssembly — turunan (derivati
 
 ### Unduh & Instalasi (Windows)
 
-1. Buka halaman [GitHub Releases](https://github.com/lastWannn/flowrun-rust/releases) dan unduh installer terbaru (`FlowRizn_*_x64-setup.exe` atau `FlowRizn_*_x64_en-US.msi`).
+1. Buka halaman [GitHub Releases](https://github.com/lastWannn/FlowRizn/releases) dan unduh installer terbaru (`FlowRizn_*_x64-setup.exe` atau `FlowRizn_*_x64_en-US.msi`).
 2. **WebView2 otomatis**: installer menyertakan bootstrapper Microsoft Edge WebView2 dan akan memasangnya otomatis bila belum ada di Windows (butuh koneksi internet saat instalasi).
 3. **Catatan upgrade dari FlowRun 0.1.0**: karena identitas aplikasi berubah dari `FlowRun` (`sbs.sltwn.flowrun`) menjadi `FlowRizn` (`sbs.sltwn.flowrizn`), versi FlowRizn akan terpasang berdampingan. Silakan *uninstall* versi lama **FlowRun 0.1.0** jika sebelumnya sudah terpasang.
 4. **Catatan Windows SmartScreen**: karena installer belum menggunakan sertifikat *code signing*, Windows dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan.
@@ -103,7 +103,7 @@ Open `http://127.0.0.1:8088/` in your browser.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-> **Status:** application to the SignPath Foundation open source program is pending. Windows releases up to and including `desktop-v0.2.1` are **not** code-signed yet.
+> **Status:** application to the SignPath Foundation open source program is pending. Windows releases up to and including `desktop-v0.2.2` are **not** code-signed yet.
 
 ### What is signed
 - FlowRizn Desktop for Windows: the application binary (`flowrun-desktop.exe`), the NSIS installer (`FlowRizn_<version>_x64-setup.exe`) and the MSI installer (`FlowRizn_<version>_x64_en-US.msi`).
