@@ -3480,6 +3480,86 @@
         .flowrun-btn-config-close:hover {
             color: #015692 !important;
         }
+        /* Settings dialog: same visual language as fm-head / struct dialogs */
+        dialog.flowrun-config {
+            width: min(440px, 94vw);
+            max-width: 94vw;
+            max-height: min(88vh, 640px);
+            padding: 0;
+            border: 1px solid #b8d4de;
+            border-radius: 12px;
+            background: #fff;
+            color: #16323f;
+            font-family: 'Open Sans', sans-serif;
+            box-shadow: 0 18px 48px rgba(0, 42, 58, 0.28);
+            overflow: hidden;
+        }
+        dialog.flowrun-config[open] { display: flex; flex-direction: column; }
+        dialog.flowrun-config::backdrop { background: rgba(10, 25, 49, 0.36); backdrop-filter: blur(2px); }
+        dialog.flowrun-config .frc-head {
+            flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 16px; background: #f2f9fb; border-bottom: 1px solid #dbe7ea;
+        }
+        dialog.flowrun-config .frc-head h3 {
+            margin: 0; font-size: 15px; font-weight: 700; color: var(--flowrun-blue, #015692);
+            display: flex; align-items: center; gap: 8px;
+        }
+        dialog.flowrun-config .frc-head h3 .material-icons { font-size: 19px; }
+        dialog.flowrun-config .frc-close {
+            width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+            border: 1px solid #c5dbe6; border-radius: 8px; background: #fff; cursor: pointer;
+            transition: background-color 120ms ease;
+        }
+        dialog.flowrun-config .frc-close .material-icons { font-size: 18px; }
+        dialog.flowrun-config .frc-close:hover { background: #e4f1f8; }
+        dialog.flowrun-config .frc-close:focus-visible,
+        dialog.flowrun-config .frc-switch:focus-visible,
+        dialog.flowrun-config .frc-select:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+        dialog.flowrun-config .frc-body {
+            flex: 1 1 auto; min-height: 0; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 16px;
+        }
+        dialog.flowrun-config .frc-group { display: flex; flex-direction: column; }
+        dialog.flowrun-config .frc-group-title { margin: 0 0 2px; font-size: 12px; font-weight: 700; color: #365866; }
+        dialog.flowrun-config .frc-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 14px;
+            padding: 9px 2px; border-top: 1px solid #edf3f5; cursor: pointer;
+        }
+        dialog.flowrun-config .frc-group-title + .frc-row { border-top: none; }
+        dialog.flowrun-config .frc-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+        dialog.flowrun-config .frc-label { font-size: 13.5px; font-weight: 600; color: #16323f; }
+        dialog.flowrun-config .frc-hint { font-size: 12px; line-height: 1.35; color: #5b7785; }
+        dialog.flowrun-config .frc-switch {
+            appearance: none; -webkit-appearance: none; flex: 0 0 auto; position: relative;
+            width: 36px; height: 20px; margin: 0; border: none; border-radius: 999px;
+            background: #7c93a6; cursor: pointer; transition: background-color 120ms ease;
+        }
+        dialog.flowrun-config .frc-switch::after {
+            content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+            background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 120ms ease;
+        }
+        dialog.flowrun-config .frc-switch:checked { background: #015692; }
+        dialog.flowrun-config .frc-switch:checked::after { transform: translateX(16px); }
+        dialog.flowrun-config .frc-select {
+            flex: 0 0 auto; width: 204px; max-width: 60%; padding: 6px 10px;
+            font: inherit; font-size: 13px; color: #16323f; background: #fff;
+            border: 1px solid #c5dbe6; border-radius: 8px; cursor: pointer;
+        }
+        dialog.flowrun-config .frc-select:hover { border-color: #8cb9cf; }
+        dialog.flowrun-config .frc-foot {
+            flex: 0 0 auto; padding: 10px 16px; background: #f8fbfc; border-top: 1px solid #dbe7ea;
+            font-size: 12px; line-height: 1.5; color: #5b7785;
+        }
+        dialog.flowrun-config .frc-foot strong { color: #16323f; }
+        dialog.flowrun-config .frc-foot a { color: #015692; }
+        @media (max-width: 420px) {
+            dialog.flowrun-config .frc-row-select { flex-wrap: wrap; }
+            dialog.flowrun-config .frc-row-select .frc-select { max-width: none; width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            dialog.flowrun-config .frc-switch,
+            dialog.flowrun-config .frc-switch::after { transition: none; }
+        }
         .flowrun-btn-enter {
             color: #015692 !important;
             border: 1px solid #c5dbe6 !important;
@@ -3919,6 +3999,20 @@
             background: #263b5c !important;
             color: #f8fafc !important;
         }
+        [data-theme="dark"] dialog.flowrun-config .frc-head { background: #162236; border-bottom-color: #24344d; }
+        [data-theme="dark"] dialog.flowrun-config .frc-head h3 { color: #f1f5f9; }
+        [data-theme="dark"] dialog.flowrun-config .frc-close { background: #1b2a42; border-color: #2f4566; color: #cbd5e1 !important; }
+        [data-theme="dark"] dialog.flowrun-config .frc-close:hover { background: #263b5c; color: #f8fafc !important; }
+        [data-theme="dark"] dialog.flowrun-config .frc-group-title { color: #94a3b8; }
+        [data-theme="dark"] dialog.flowrun-config .frc-row { border-top-color: #1f2f47; }
+        [data-theme="dark"] dialog.flowrun-config .frc-label { color: #e2e8f0; }
+        [data-theme="dark"] dialog.flowrun-config .frc-hint { color: #94a3b8; }
+        [data-theme="dark"] dialog.flowrun-config .frc-switch { background: #5b6b80; }
+        [data-theme="dark"] dialog.flowrun-config .frc-switch:checked { background: #0284c7; }
+        [data-theme="dark"] dialog.flowrun-config .frc-select { background: #0b1322; border-color: #2a3e5b; color: #f1f5f9; }
+        [data-theme="dark"] dialog.flowrun-config .frc-foot { background: #0e1626; border-top-color: #24344d; color: #94a3b8; }
+        [data-theme="dark"] dialog.flowrun-config .frc-foot strong { color: #e2e8f0; }
+        [data-theme="dark"] dialog.flowrun-config .frc-foot a { color: #7dd3fc; }
         [data-theme="dark"] .flowrun-stdlib-desc { color: #cbd5e1 !important; }
         [data-theme="dark"] .flowrun-stdlib-search,
         [data-theme="dark"] .flowrun-struct-dialog input,
@@ -4136,53 +4230,65 @@
             <button class="flowrun-delete"> <span class="material-icons">remove</span> Hapus</button>
         </div>
 
-        <dialog class="flowrun-config">
-            <button class="flowrun-btn-config-close" title="Tutup"><span class="material-icons">close</span></button>
-            <div class="flowrun-config-layout">
-                <label>
-                    <input class="flowrun-cb-show-functions" type="checkbox">
-                    Tampilkan panel fungsi
-                </label>
-                <label>
-                    <input class="flowrun-cb-show-gen-code" type="checkbox">
-                    Tampilkan kode sumber
-                </label>
-                <label>
-                    <input class="flowrun-cb-show-debug-vars" type="checkbox">
-                    Tampilkan variabel debug
-                </label>
-                <label>
-                    <input class="flowrun-cb-show-io-btns" type="checkbox">
-                    Tampilkan tombol file
-                </label>
-                <label>
-                    <input class="flowrun-cb-use-input-prompt" type="checkbox">
-                    Gunakan prompt input
-                </label>
-                <label>
-                    <input class="flowrun-cb-echo-entered-value" type="checkbox">
-                    Tampilkan nilai input di output
-                </label>
-                <label style="margin-top:0.4rem;padding-top:0.4rem;border-top:1px solid #dbe7ea;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                    <span>Gaya simbol</span>
-                    <select class="flowrun-sel-symbol-style" style="padding:2px 6px;border:1px solid #9ec5d1;border-radius:4px;font-size:12px;">
-                        <option value="iso">ISO 5807 (Standar)</option>
-                        <option value="classic">Klasik (gaya FlowRun asli)</option>
-                    </select>
-                </label>
-                <label style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                    <span>Kecepatan eksekusi</span>
-                    <select class="flowrun-sel-exec-speed" style="padding:2px 6px;border:1px solid #9ec5d1;border-radius:4px;font-size:12px;">
-                        <option value="25">Normal (Asli)</option>
-                        <option value="10">Cepat</option>
-                        <option value="120">Sedang</option>
-                        <option value="350">Lambat</option>
-                        <option value="0">Instan</option>
-                    </select>
-                </label>
-                <div class="flowrun-about-credit" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(127,127,127,.25);font-size:11.5px;line-height:1.5;opacity:.85;">
-                    <strong>FlowRizn</strong> — berbasis <a href="https://github.com/sacode387/FlowRun" target="_blank" rel="noopener">FlowRun</a> karya SaCode (Sakib Hadžiavdić), dilisensikan <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache License 2.0</a>.
-                </div>
+        <dialog class="flowrun-config" aria-labelledby="flowrun-config-title">
+            <div class="frc-head">
+                <h3 id="flowrun-config-title"><span class="material-icons" aria-hidden="true">settings</span> Pengaturan</h3>
+                <button type="button" class="flowrun-btn-config-close frc-close" title="Tutup" aria-label="Tutup pengaturan"><span class="material-icons" aria-hidden="true">close</span></button>
+            </div>
+            <div class="flowrun-config-layout frc-body">
+                <section class="frc-group">
+                    <h4 class="frc-group-title">Tampilkan di layar</h4>
+                    <label class="frc-row">
+                        <span class="frc-text"><span class="frc-label">Panel fungsi</span><span class="frc-hint">Daftar fungsi dan struct di sisi kiri</span></span>
+                        <input class="flowrun-cb-show-functions frc-switch" type="checkbox" role="switch">
+                    </label>
+                    <label class="frc-row">
+                        <span class="frc-text"><span class="frc-label">Kode sumber</span><span class="frc-hint">Kode hasil generate di samping diagram</span></span>
+                        <input class="flowrun-cb-show-gen-code frc-switch" type="checkbox" role="switch">
+                    </label>
+                    <label class="frc-row">
+                        <span class="frc-text"><span class="frc-label">Variabel debug</span><span class="frc-hint">Nilai variabel saat Step dan breakpoint</span></span>
+                        <input class="flowrun-cb-show-debug-vars frc-switch" type="checkbox" role="switch">
+                    </label>
+                    <label class="frc-row">
+                        <span class="frc-text"><span class="frc-label">Tombol file</span><span class="frc-hint">Proyek, Simpan, Bagikan, Unduh, dan Impor di toolbar</span></span>
+                        <input class="flowrun-cb-show-io-btns frc-switch" type="checkbox" role="switch">
+                    </label>
+                </section>
+                <section class="frc-group">
+                    <h4 class="frc-group-title">Input dan output</h4>
+                    <label class="frc-row">
+                        <span class="frc-text"><span class="frc-label">Gunakan prompt input</span><span class="frc-hint">Tampilkan teks pesan prompt saat meminta input</span></span>
+                        <input class="flowrun-cb-use-input-prompt frc-switch" type="checkbox" role="switch">
+                    </label>
+                    <label class="frc-row">
+                        <span class="frc-text"><span class="frc-label">Tampilkan nilai input</span><span class="frc-hint">Tulis nilai yang dimasukkan ke panel Output</span></span>
+                        <input class="flowrun-cb-echo-entered-value frc-switch" type="checkbox" role="switch">
+                    </label>
+                </section>
+                <section class="frc-group">
+                    <h4 class="frc-group-title">Diagram dan eksekusi</h4>
+                    <label class="frc-row frc-row-select">
+                        <span class="frc-text"><span class="frc-label">Gaya simbol</span><span class="frc-hint">Bentuk blok pada flowchart</span></span>
+                        <select class="flowrun-sel-symbol-style frc-select">
+                            <option value="iso">ISO 5807 (Standar)</option>
+                            <option value="classic">Klasik (gaya FlowRun asli)</option>
+                        </select>
+                    </label>
+                    <label class="frc-row frc-row-select">
+                        <span class="frc-text"><span class="frc-label">Kecepatan eksekusi</span><span class="frc-hint">Jeda antar langkah saat Run</span></span>
+                        <select class="flowrun-sel-exec-speed frc-select">
+                            <option value="25">Normal (Asli)</option>
+                            <option value="10">Cepat</option>
+                            <option value="120">Sedang</option>
+                            <option value="350">Lambat</option>
+                            <option value="0">Instan</option>
+                        </select>
+                    </label>
+                </section>
+            </div>
+            <div class="flowrun-about-credit frc-foot">
+                <strong>FlowRizn</strong> berbasis <a href="https://github.com/sacode387/FlowRun" target="_blank" rel="noopener">FlowRun</a> karya SaCode (Sakib Hadžiavdić), dilisensikan <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache License 2.0</a>.
             </div>
         </dialog>
     </template>
