@@ -99,6 +99,28 @@ FLOWRUN_API_ADDR=0.0.0.0:8088 FLOWRUN_REPO=.. ./target/release/flowrun-api
 
 Open `http://127.0.0.1:8088/` in your browser.
 
+## Code Signing Policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+> **Status:** application to the SignPath Foundation open source program is pending. Windows releases up to and including `desktop-v0.2.1` are **not** code-signed yet.
+
+### What is signed
+- FlowRizn Desktop for Windows: the application binary (`flowrun-desktop.exe`), the NSIS installer (`FlowRizn_<version>_x64-setup.exe`) and the MSI installer (`FlowRizn_<version>_x64_en-US.msi`).
+- All signed artifacts are built exclusively by the public GitHub Actions workflow [`.github/workflows/desktop-release.yaml`](.github/workflows/desktop-release.yaml) from `desktop-v*` tags of this repository. Nothing is built or signed on a developer machine.
+
+### Team roles
+- **Committers and reviewers:** [Wann (@lastWannn)](https://github.com/lastWannn). Contributions from outside the team are submitted as pull requests and reviewed before being merged.
+- **Approvers:** [Wann (@lastWannn)](https://github.com/lastWannn). Every signing request for a release must be manually approved.
+- All team members use multi-factor authentication for GitHub and SignPath.
+
+### Privacy policy
+FlowRizn Desktop does not collect telemetry, analytics or personal data, and never uploads your programs or files. It only uses the network in the following cases:
+- **Update check:** at startup the app downloads `latest.json` from this repository's GitHub Releases (`github.com`) to see whether a newer version exists. An update is downloaded and installed only after you confirm it.
+- **Links you click:** links such as the project website or repository open in your default web browser.
+
+The separate web version at <https://sltwn.sbs/flowrun/> offers an optional Google sign-in that is used only to save and share projects on that server.
+
 ## Atribusi & Lisensi
 
 - **Lisensi proyek**: [Apache License 2.0](LICENSE) — ported and extended from [sacode387/FlowRun](https://github.com/sacode387/FlowRun) (Copyright 2021 SaCode / Sakib Hadžiavdić).
