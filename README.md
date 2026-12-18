@@ -20,9 +20,10 @@ Editor & interpreter flowchart berbasis Rust + WebAssembly — turunan (derivati
 ### Unduh & Instalasi (Windows)
 
 1. Buka halaman [GitHub Releases](https://github.com/lastWannn/flowrun-rust/releases) dan unduh installer terbaru (`FlowRizn_*_x64-setup.exe` atau `FlowRizn_*_x64_en-US.msi`).
-2. **Catatan upgrade dari FlowRun 0.1.0**: karena identitas aplikasi berubah dari `FlowRun` (`sbs.sltwn.flowrun`) menjadi `FlowRizn` (`sbs.sltwn.flowrizn`), versi `0.2.0` akan terpasang berdampingan. Silakan *uninstall* versi lama **FlowRun 0.1.0** jika sebelumnya sudah terpasang.
-3. **Catatan Windows SmartScreen**: karena installer belum menggunakan sertifikat *code signing*, Windows dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan.
-4. Mode desktop bekerja **100% offline** dan berbasis file `.flowrun` lokal (`Ctrl+N` Baru, `Ctrl+O` Buka, `Ctrl+S` Simpan, `Ctrl+Shift+S` Simpan Sebagai, `Ctrl+E` Ekspor, serta klik ganda / drag-and-drop file `.flowrun`).
+2. **WebView2 otomatis**: installer menyertakan bootstrapper Microsoft Edge WebView2 dan akan memasangnya otomatis bila belum ada di Windows (butuh koneksi internet saat instalasi).
+3. **Catatan upgrade dari FlowRun 0.1.0**: karena identitas aplikasi berubah dari `FlowRun` (`sbs.sltwn.flowrun`) menjadi `FlowRizn` (`sbs.sltwn.flowrizn`), versi FlowRizn akan terpasang berdampingan. Silakan *uninstall* versi lama **FlowRun 0.1.0** jika sebelumnya sudah terpasang.
+4. **Catatan Windows SmartScreen**: karena installer belum menggunakan sertifikat *code signing*, Windows dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan.
+5. Mode desktop bekerja **100% offline** dan berbasis file `.flowrun` lokal (`Ctrl+N` Baru, `Ctrl+O` Buka, `Ctrl+S` Simpan, `Ctrl+Shift+S` Simpan Sebagai, `Ctrl+E` Ekspor, serta klik ganda / drag-and-drop file `.flowrun`).
 
 ### Pembaruan Otomatis (Auto-Update)
 

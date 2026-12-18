@@ -110,12 +110,18 @@ jobs:
       - name: Build Windows installers (NSIS + MSI)
         run: npx --yes @tauri-apps/cli@2 build --config ci-no-updater.json
 
+      - name: Silent install / selftest / uninstall test (NSIS)
+        shell: pwsh
+        run: ./scripts/ci-windows-install-test.ps1
+
       - name: Upload Windows selftest report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: selftest-windows
-          path: rust/desktop/st.json
+          path: |
+            rust/desktop/st.json
+            rust/desktop/st-installed.json
           if-no-files-found: warn
 
       - name: Upload Windows installers

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "FlowRizn",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "identifier": "sbs.sltwn.flowrizn",
   "build": {
     "frontendDist": "dist"
@@ -33,7 +33,7 @@
     "createUpdaterArtifacts": true,
     "windows": {
       "webviewInstallMode": {
-        "type": "downloadBootstrapper"
+        "type": "embedBootstrapper"
       },
       "nsis": {
         "installMode": "currentUser"
@@ -51,7 +51,8 @@
       "../../LICENSE": "licenses/LICENSE.txt",
       "../../NOTICE": "licenses/NOTICE.txt",
       "../../THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md"
-    }
+    },
+    "copyright": "Copyright © 2026 Wann. Based on FlowRun © 2021 SaCode (Apache-2.0)."
   },
   "plugins": {
     "updater": {

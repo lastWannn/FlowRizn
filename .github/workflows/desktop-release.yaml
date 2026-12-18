@@ -57,6 +57,7 @@ jobs:
             - **Sepenuhnya offline & berbasis file `.flowrun`**: Buka, edit, simpan (`Ctrl+S`), ekspor PNG/SVG/PDF/HTML/kode sumber 13 bahasa, dan jalankan seluruh 11 template bawaan tanpa internet.
             - **Asosiasi file `.flowrun`**: klik ganda file `.flowrun` langsung membuka di FlowRizn.
             - **Atribusi**: Berbasis FlowRun karya SaCode (Sakib Hadžiavdić), Apache License 2.0.
+            - **WebView2 otomatis**: installer menyertakan bootstrapper Microsoft Edge WebView2 dan akan memasangnya otomatis bila belum ada di Windows (butuh koneksi internet saat instalasi).
 
             > **Catatan upgrade dari FlowRun 0.1.0**: Karena nama dan identitas aplikasi berubah menjadi `FlowRizn` (`sbs.sltwn.flowrizn`), versi ini terpasang terpisah dari **FlowRun 0.1.0**. Anda dapat meng-*uninstall* FlowRun 0.1.0 secara manual setelah memasang versi ini.
 
