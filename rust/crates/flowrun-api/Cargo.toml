@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 description = "HTTP API server for FlowRun: run .flowrun programs and generate code"
 
+[lib]
+name = "flowrun_api"
+path = "src/lib.rs"
+
 [[bin]]
 name = "flowrun-api"
 path = "src/main.rs"

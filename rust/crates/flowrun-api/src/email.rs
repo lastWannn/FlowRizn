@@ -41,7 +41,7 @@ impl EmailConfig {
     }
 }
 
-pub(crate) trait EmailSender: Send + Sync {
+pub trait EmailSender: Send + Sync {
     fn send_reset_otp(
         &self,
         to_email: &str,
