@@ -39,6 +39,9 @@
                         googleClientId: null,
                         oauthRedirectEnabled: false,
                         redirectUri: '',
+                        localAuthEnabled: false,
+                        emailResetEnabled: false,
+                        inviteCodeRequired: false,
                     }));
                 }
                 if (path === '/api/auth/me' && method === 'GET') {

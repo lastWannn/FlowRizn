@@ -2063,6 +2063,78 @@
             padding-left: 18px;
         }
 
+        .flowrun-auth-dialog { max-width: 440px; width: calc(100% - 24px); }
+        .flowrun-notice-dialog { max-width: 440px; width: calc(100% - 24px); }
+        .auth-form { width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+        .auth-field { display: flex; flex-direction: column; gap: 4px; }
+        .auth-field label { font-size: 12px; font-weight: 600; color: #334155; }
+        .auth-field input {
+            width: 100%; box-sizing: border-box; padding: 9px 11px;
+            border: 1px solid #cbd5e1; border-radius: 8px;
+            font-size: 13.5px; color: #0f172a; background: #fff;
+            outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .auth-field input:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15); }
+        .auth-tabs { display: flex; width: 100%; background: #eef2f6; padding: 3px; border-radius: 9px; gap: 3px; box-sizing: border-box; }
+        .auth-tab {
+            flex: 1; border: none; background: transparent; padding: 7px 10px;
+            border-radius: 7px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer;
+        }
+        .auth-tab.active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+        .auth-submit {
+            width: 100%; padding: 10px 14px; border: none; border-radius: 8px;
+            background: #015692; color: #fff; font-size: 13.5px; font-weight: 600; cursor: pointer;
+        }
+        .auth-submit:hover { background: #014575; }
+        .auth-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+        .auth-link-row { display: flex; justify-content: flex-end; margin-top: -2px; }
+        .auth-text-btn {
+            background: none; border: none; padding: 0; color: #0369a1;
+            font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none;
+        }
+        .auth-text-btn:hover { text-decoration: underline; }
+        .auth-error {
+            width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px;
+            background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+            font-size: 12.5px; line-height: 1.4; text-align: left;
+        }
+        .auth-info {
+            width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px;
+            background: #f0f9ff; border: 1px solid #bae6fd; color: #0c4a6e;
+            font-size: 12.5px; line-height: 1.45; text-align: left;
+        }
+        .auth-divider {
+            display: flex; align-items: center; gap: 10px; width: 100%;
+            font-size: 12px; color: #64748b; margin: 2px 0;
+        }
+        .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: #cbd5e1; }
+        .auth-actions-row { display: flex; gap: 8px; justify-content: flex-end; width: 100%; margin-top: 6px; flex-wrap: wrap; }
+        .auth-device-card {
+            width: 100%; box-sizing: border-box; padding: 11px 13px; border-radius: 9px;
+            background: #f8fafc; border: 1px solid #cbd5e1; text-align: left;
+            display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #0f172a;
+        }
+        .auth-device-card small { color: #64748b; font-size: 12px; }
+        [data-theme="dark"] .auth-tabs { background: #0d1626; }
+        [data-theme="dark"] .auth-tab { color: #94a3b8; }
+        [data-theme="dark"] .auth-tab.active { background: #1e2d45; color: #f8fafc; }
+        [data-theme="dark"] .auth-field label { color: #cbd5e1; }
+        [data-theme="dark"] .auth-field input { background: #0b1322; border-color: #2c4160; color: #f1f5f9; }
+        [data-theme="dark"] .auth-field input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16); }
+        [data-theme="dark"] .auth-modal-desc { color: #cbd5e1; }
+        [data-theme="dark"] .auth-text-btn { color: #7dd3fc; }
+        [data-theme="dark"] .auth-divider { color: #94a3b8; }
+        [data-theme="dark"] .auth-divider::before, [data-theme="dark"] .auth-divider::after { background: #2c4160; }
+        [data-theme="dark"] .auth-error { background: #3b171b; border-color: #7f1d1d; color: #fca5a5; }
+        [data-theme="dark"] .auth-info { background: #0d2538; border-color: #1f4f73; color: #bae6fd; }
+        [data-theme="dark"] .auth-device-card { background: #162236; border-color: #2b405f; color: #e2e8f0; }
+        [data-theme="dark"] .auth-device-card small { color: #94a3b8; }
+        [data-theme="dark"] .flowrun-notice-dialog { background: #111a2c; border-color: #293d5a; color: #e2e8f0; }
+        @media (max-width: 600px) {
+            .flowrun-auth-dialog, .flowrun-notice-dialog { width: calc(100% - 16px); max-width: none; }
+            .auth-actions-row button { flex: 1; justify-content: center; }
+        }
+
         .auth-setup-note li {
             margin-bottom: 5px;
         }
@@ -4301,6 +4373,7 @@
     <dialog class="flowrun-modal wide flowrun-stdlib-dialog"></dialog>
     <dialog class="flowrun-modal wide flowrun-struct-dialog"></dialog>
     <dialog class="flowrun-modal flowrun-auth-dialog"></dialog>
+    <dialog class="flowrun-modal flowrun-notice-dialog"></dialog>
 
     <!-- graphviz -->
     <script src="./vendor/graphviz.umd.js"></script>
@@ -4508,7 +4581,7 @@
         let accountPopover = null;
         let readonlyBanner = null;
         let cachedExamples = null;
-        let authConfig = { googleEnabled: false, googleClientId: null, oauthRedirectEnabled: false, redirectUri: '' };
+        let authConfig = { googleEnabled: false, googleClientId: null, oauthRedirectEnabled: false, redirectUri: '', localAuthEnabled: false, emailResetEnabled: false, inviteCodeRequired: false };
         let authUser = null;
         let pendingAuthAction = null;
         let gsiLoadPromise = null;
@@ -8809,12 +8882,28 @@
             markDirty(isDirty);
         }
 
-        /* ================= Google Login & Account Management ================= */
+        /* ================= Account Auth, Single-Device Session & Guards ================= */
+        let sessionWatchTimer = null;
+        let sessionNoticeShown = false;
+
+        function authEnabled() {
+            return !!(authConfig.localAuthEnabled || authConfig.googleEnabled);
+        }
+
+        function formatRelativeTimeId(unixSecs) {
+            if (!unixSecs) return 'waktu tidak diketahui';
+            const diff = Math.max(0, Math.floor(Date.now() / 1000) - Number(unixSecs));
+            if (diff < 60) return 'baru saja';
+            if (diff < 3600) return `${Math.floor(diff / 60)} menit lalu`;
+            if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
+            return `${Math.floor(diff / 86400)} hari lalu`;
+        }
+
         function renderAuthButton() {
             if (!el.authButton) return;
             if (authUser) {
-                const first = String(authUser.name || authUser.email || 'Akun').trim().split(/\s+/)[0];
-                const initial = (first[0] || 'G').toUpperCase();
+                const first = String(authUser.name || authUser.username || authUser.email || 'Akun').trim().split(/\s+/)[0];
+                const initial = (first[0] || 'U').toUpperCase();
                 el.authButton.innerHTML = '';
                 if (authUser.picture) {
                     const img = document.createElement('img');
@@ -8839,10 +8928,100 @@
                 lbl.className = 'auth-label';
                 lbl.textContent = first;
                 el.authButton.append(lbl);
-                el.authButton.title = `${authUser.name} (${authUser.email})`;
+                const subInfo = authUser.username ? `${authUser.username} · ${authUser.email}` : authUser.email;
+                el.authButton.title = `${authUser.name} (${subInfo})`;
             } else {
-                el.authButton.innerHTML = `${GOOGLE_G_SVG}<span class="auth-label">Masuk</span>`;
-                el.authButton.title = 'Masuk dengan Google';
+                el.authButton.innerHTML = '<span class="material-icons" style="font-size:17px;">account_circle</span><span class="auth-label">Masuk</span>';
+                el.authButton.title = 'Masuk atau daftar akun FlowRizn';
+            }
+        }
+
+        function startSessionWatcher() {
+            if (IS_DESKTOP || sessionWatchTimer) return;
+            const checkSession = async () => {
+                if (!authUser || document.visibilityState !== 'visible') return;
+                try {
+                    const res = await fetch('./api/auth/me', { credentials: 'same-origin' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (!data.authenticated && data.revokedReason) {
+                        handleSessionRevoked(data.revokedReason);
+                    }
+                } catch (_) {}
+            };
+            sessionWatchTimer = setInterval(checkSession, 45000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') checkSession();
+            });
+        }
+
+        function handleSessionRevoked(reason) {
+            if (sessionNoticeShown) return;
+            sessionNoticeShown = true;
+            authUser = null;
+            renderAuthButton();
+            const authDlg = document.querySelector('dialog.flowrun-auth-dialog');
+            if (authDlg && authDlg.open) authDlg.close();
+            let title = 'Sesi Berakhir';
+            let msg = 'Sesi Anda sudah berakhir. Proyek yang sedang terbuka tetap tersimpan di autosave lokal.';
+            if (reason === 'replaced_by_other_device') {
+                title = 'Sesi Dipindahkan';
+                msg = 'Sesi Anda dipindahkan ke perangkat lain. Proyek yang sedang terbuka tetap tersimpan di autosave lokal.';
+            } else if (reason === 'password_reset') {
+                title = 'Password Diperbarui';
+                msg = 'Password akun Anda telah direset sehingga sesi ini dikeluarkan. Proyek yang sedang terbuka tetap tersimpan di autosave lokal.';
+            } else if (reason === 'account_disabled') {
+                title = 'Akun Dinonaktifkan';
+                msg = 'Akun Anda dinonaktifkan oleh admin. Proyek di kanvas tetap aman di autosave lokal.';
+            } else if (reason === 'admin_revoked') {
+                title = 'Sesi Dicabut';
+                msg = 'Sesi ini dikeluarkan oleh admin. Proyek yang sedang terbuka tetap tersimpan di autosave lokal.';
+            }
+            const dlg = document.querySelector('dialog.flowrun-notice-dialog');
+            if (!dlg) return;
+            dlg.innerHTML = `
+                <div class="fm-head">
+                    <h3><span class="material-icons">info</span> <span class="nt-title"></span></h3>
+                    <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                </div>
+                <div class="fm-body">
+                    <div class="auth-modal-box">
+                        <p class="auth-modal-desc nt-msg"></p>
+                        <div class="auth-actions-row">
+                            <button type="button" class="fm-btn nt-dismiss">Tutup</button>
+                            <button type="button" class="fm-btn primary nt-relogin">Masuk Lagi</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            dlg.querySelector('.nt-title').textContent = title;
+            dlg.querySelector('.nt-msg').textContent = msg;
+            const closeNotice = () => { sessionNoticeShown = false; dlg.close(); };
+            dlg.querySelector('.fm-close').onclick = closeNotice;
+            dlg.querySelector('.nt-dismiss').onclick = closeNotice;
+            dlg.querySelector('.nt-relogin').onclick = () => {
+                closeNotice();
+                openAuthDialog({ tab: 'login' });
+            };
+            dlg.oncancel = () => { sessionNoticeShown = false; };
+            if (!dlg.open) dlg.showModal();
+        }
+
+        async function completeAuthSuccess(user) {
+            sessionNoticeShown = false;
+            authUser = user;
+            renderAuthButton();
+            const dlg = document.querySelector('dialog.flowrun-auth-dialog');
+            if (dlg && dlg.open) dlg.close();
+            if (authUser && authUser.mustChangePassword) {
+                openForceChangePasswordDialog();
+                return;
+            }
+            toast(`Halo, ${authUser.name}!`, '#258139');
+            const next = pendingAuthAction;
+            pendingAuthAction = null;
+            if (typeof next === 'function') {
+                await next();
             }
         }
 
@@ -8853,9 +9032,14 @@
                     fetch('./api/auth/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
                 ]);
                 if (cfgRes) authConfig = cfgRes;
-                authUser = meRes && meRes.authenticated ? meRes.user : null;
+                if (meRes && !meRes.authenticated && meRes.revokedReason) {
+                    handleSessionRevoked(meRes.revokedReason);
+                } else {
+                    authUser = meRes && meRes.authenticated ? meRes.user : null;
+                }
             } catch (_) {}
             renderAuthButton();
+            startSessionWatcher();
         }
 
         function loadGsiScript() {
@@ -8885,26 +9069,21 @@
                     body: JSON.stringify({ credential: response.credential }),
                 });
                 const data = await res.json();
+                if (res.status === 409 && data.requiresConfirmation) {
+                    openPendingTakeoverDialog(data.activeSession);
+                    return;
+                }
                 if (!res.ok || !data.authenticated) {
                     toast('Login Google gagal: ' + (data.error || res.status), '#d32f2f');
                     return;
                 }
-                authUser = data.user;
-                renderAuthButton();
-                const dlg = document.querySelector('dialog.flowrun-auth-dialog');
-                if (dlg && dlg.open) dlg.close();
-                toast(`Halo, ${authUser.name}!`, '#258139');
-                const next = pendingAuthAction;
-                pendingAuthAction = null;
-                if (typeof next === 'function') {
-                    await next();
-                }
+                await completeAuthSuccess(data.user);
             } catch (e) {
                 toast('Gagal menghubungi server: ' + e.message, '#d32f2f');
             }
         }
 
-        async function logoutGoogle() {
+        async function logoutAccount() {
             hideAllMenus();
             try {
                 await fetch('./api/auth/logout', { method: 'POST', credentials: 'same-origin' });
@@ -8922,7 +9101,7 @@
             const wasActive = accountPopover.classList.contains('active');
             hideAllMenus();
             if (wasActive) return;
-            const initial = (String(authUser.name || authUser.email || 'G').trim()[0] || 'G').toUpperCase();
+            const initial = (String(authUser.name || authUser.email || 'U').trim()[0] || 'U').toUpperCase();
             accountPopover.innerHTML = '';
 
             const hdr = document.createElement('div');
@@ -8948,10 +9127,10 @@
             const info = document.createElement('div');
             const nm = document.createElement('div');
             nm.className = 'ap-name';
-            nm.textContent = authUser.name || 'Akun Google';
+            nm.textContent = authUser.name || 'Akun FlowRizn';
             const em = document.createElement('div');
             em.className = 'ap-email';
-            em.textContent = authUser.email || '';
+            em.textContent = authUser.username ? `${authUser.username} · ${authUser.email}` : (authUser.email || '');
             info.append(nm, em);
             hdr.append(info);
             accountPopover.append(hdr);
@@ -8966,6 +9145,25 @@
             btnSave.innerHTML = '<span class="material-icons">save</span>Simpan (Ctrl+S)';
             btnSave.onclick = () => { hideAllMenus(); saveToServer(); };
 
+            accountPopover.append(btnProg, btnSave);
+
+            if (authUser.provider === 'local') {
+                const btnPw = document.createElement('button');
+                btnPw.type = 'button';
+                btnPw.innerHTML = '<span class="material-icons">lock_reset</span>Ganti Password';
+                btnPw.onclick = () => { hideAllMenus(); openChangePasswordDialog(); };
+                accountPopover.append(btnPw);
+            }
+
+            if (authUser.isAdmin && typeof openAdminDialog === 'function') {
+                const btnAdmin = document.createElement('button');
+                btnAdmin.type = 'button';
+                btnAdmin.className = 'ap-admin-btn';
+                btnAdmin.innerHTML = '<span class="material-icons">admin_panel_settings</span>Kelola Akun (Admin)';
+                btnAdmin.onclick = () => { hideAllMenus(); openAdminDialog(); };
+                accountPopover.append(btnAdmin);
+            }
+
             const sep = document.createElement('div');
             sep.className = 'em-sep';
 
@@ -8973,9 +9171,9 @@
             btnOut.type = 'button';
             btnOut.className = 'ap-logout';
             btnOut.innerHTML = '<span class="material-icons">logout</span>Keluar';
-            btnOut.onclick = () => logoutGoogle();
+            btnOut.onclick = () => logoutAccount();
 
-            accountPopover.append(btnProg, btnSave, sep, btnOut);
+            accountPopover.append(sep, btnOut);
 
             const r = el.authButton.getBoundingClientRect();
             accountPopover.style.left = Math.max(8, Math.min(r.right - 250, window.innerWidth - 260)) + 'px';
@@ -8983,32 +9181,175 @@
             accountPopover.classList.add('active');
         }
 
-        async function openAuthDialog(opts = {}) {
+        function openPendingTakeoverDialog(activeSession) {
             hideAllMenus();
-            pendingAuthAction = opts.onSuccess || null;
-            const reason = opts.reason || 'Masuk dengan Google untuk menyimpan proyek ke cloud, mengatur akses tautan, dan membukanya di perangkat mana saja.';
             const dlg = document.querySelector('dialog.flowrun-auth-dialog');
+            if (!dlg) return;
+            const devLabel = (activeSession && activeSession.deviceLabel) || 'Perangkat lain';
+            const lastSeen = activeSession && activeSession.lastSeenAt ? formatRelativeTimeId(activeSession.lastSeenAt) : 'baru saja';
+            dlg.oncancel = null;
             dlg.innerHTML = `
                 <div class="fm-head">
-                    <h3>${GOOGLE_G_SVG} Masuk ke FlowRizn</h3>
-                    <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                    <h3><span class="material-icons">devices</span> Pindahkan Sesi ke Perangkat Ini?</h3>
+                    <button type="button" class="fm-close" title="Batal"><span class="material-icons">close</span></button>
                 </div>
                 <div class="fm-body">
                     <div class="auth-modal-box">
-                        <p class="auth-modal-desc"></p>
-                        <div class="auth-gsi-slot"></div>
-                        <div class="auth-extra-slot"></div>
+                        <p class="auth-modal-desc">Akun ini sedang aktif di perangkat lain. Setiap akun hanya dapat aktif di 1 perangkat pada satu waktu.</p>
+                        <div class="auth-device-card">
+                            <strong class="td-device"></strong>
+                            <small class="td-seen"></small>
+                        </div>
+                        <div class="auth-error td-err" style="display:none;"></div>
+                        <div class="auth-actions-row">
+                            <button type="button" class="fm-btn td-cancel">Batal</button>
+                            <button type="button" class="fm-btn primary td-confirm">Ya, Pindahkan ke Sini</button>
+                        </div>
                     </div>
                 </div>
             `;
-            dlg.querySelector('.auth-modal-desc').textContent = reason;
-            dlg.querySelector('.fm-close').onclick = () => { pendingAuthAction = null; dlg.close(); };
-            const gsiSlot = dlg.querySelector('.auth-gsi-slot');
-            const extraSlot = dlg.querySelector('.auth-extra-slot');
+            dlg.querySelector('.td-device').textContent = devLabel;
+            dlg.querySelector('.td-seen').textContent = `Terakhir aktif: ${lastSeen}`;
+            const errEl = dlg.querySelector('.td-err');
+            const doCancel = async () => {
+                try { await fetch('./api/auth/login/cancel', { method: 'POST', credentials: 'same-origin' }); } catch (_) {}
+                pendingAuthAction = null;
+                dlg.close();
+            };
+            dlg.querySelector('.fm-close').onclick = doCancel;
+            dlg.querySelector('.td-cancel').onclick = doCancel;
+            dlg.querySelector('.td-confirm').onclick = async () => {
+                const btn = dlg.querySelector('.td-confirm');
+                btn.disabled = true;
+                errEl.style.display = 'none';
+                try {
+                    const res = await fetch('./api/auth/login/confirm', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: '{}',
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.authenticated) {
+                        errEl.textContent = data.error || 'Konfirmasi gagal atau sudah kedaluwarsa. Silakan masuk ulang.';
+                        errEl.style.display = '';
+                        btn.disabled = false;
+                        return;
+                    }
+                    await completeAuthSuccess(data.user);
+                } catch (e) {
+                    errEl.textContent = 'Gagal menghubungi server: ' + e.message;
+                    errEl.style.display = '';
+                    btn.disabled = false;
+                }
+            };
+            if (!dlg.open) dlg.showModal();
+        }
 
-            if (authConfig.googleEnabled && authConfig.googleClientId) {
-                gsiSlot.textContent = 'Memuat...';
-                dlg.showModal();
+        function openChangePasswordDialog(forced = false) {
+            hideAllMenus();
+            const dlg = document.querySelector('dialog.flowrun-auth-dialog');
+            if (!dlg) return;
+            dlg.innerHTML = `
+                <div class="fm-head">
+                    <h3><span class="material-icons">lock_reset</span> ${forced ? 'Wajib Ganti Password' : 'Ganti Password'}</h3>
+                    ${forced ? '' : '<button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>'}
+                </div>
+                <div class="fm-body">
+                    <div class="auth-modal-box">
+                        <p class="auth-modal-desc">${forced ? 'Anda masuk menggunakan password sementara. Buat password baru (minimal 8 karakter) sebelum menyimpan proyek.' : 'Masukkan password lama dan password baru Anda (minimal 8 karakter).'}</p>
+                        <form class="auth-form cp-form">
+                            <div class="auth-field">
+                                <label>Password saat ini</label>
+                                <input type="password" name="currentPassword" required autocomplete="current-password">
+                            </div>
+                            <div class="auth-field">
+                                <label>Password baru</label>
+                                <input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password">
+                            </div>
+                            <div class="auth-field">
+                                <label>Konfirmasi password baru</label>
+                                <input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password">
+                            </div>
+                            <div class="auth-error cp-err" style="display:none;"></div>
+                            <div class="auth-actions-row">
+                                ${forced ? '<button type="button" class="fm-btn cp-logout">Keluar</button>' : '<button type="button" class="fm-btn cp-cancel">Batal</button>'}
+                                <button type="submit" class="fm-btn primary cp-submit">Simpan Password</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+            dlg.oncancel = forced ? e => e.preventDefault() : null;
+            const closeBtn = dlg.querySelector('.fm-close');
+            if (closeBtn) closeBtn.onclick = () => dlg.close();
+            const cancelBtn = dlg.querySelector('.cp-cancel');
+            if (cancelBtn) cancelBtn.onclick = () => dlg.close();
+            const logoutBtn = dlg.querySelector('.cp-logout');
+            if (logoutBtn) logoutBtn.onclick = async () => { dlg.oncancel = null; dlg.close(); await logoutAccount(); };
+            const form = dlg.querySelector('.cp-form');
+            const errEl = dlg.querySelector('.cp-err');
+            form.onsubmit = async e => {
+                e.preventDefault();
+                errEl.style.display = 'none';
+                const cur = form.currentPassword.value;
+                const next = form.newPassword.value;
+                const conf = form.confirmPassword.value;
+                if (next !== conf) {
+                    errEl.textContent = 'Konfirmasi password baru tidak sama.';
+                    errEl.style.display = '';
+                    return;
+                }
+                const btn = dlg.querySelector('.cp-submit');
+                btn.disabled = true;
+                try {
+                    const res = await fetch('./api/auth/change-password', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ currentPassword: cur, newPassword: next }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        errEl.textContent = data.message || data.error || 'Gagal mengganti password.';
+                        errEl.style.display = '';
+                        btn.disabled = false;
+                        return;
+                    }
+                    if (authUser) authUser.mustChangePassword = false;
+                    dlg.oncancel = null;
+                    dlg.close();
+                    toast('Password berhasil diperbarui', '#258139');
+                    const act = pendingAuthAction;
+                    pendingAuthAction = null;
+                    if (typeof act === 'function') await act();
+                } catch (err) {
+                    errEl.textContent = 'Gagal menghubungi server: ' + err.message;
+                    errEl.style.display = '';
+                    btn.disabled = false;
+                }
+            };
+            if (!dlg.open) dlg.showModal();
+        }
+
+        function openForceChangePasswordDialog() {
+            openChangePasswordDialog(true);
+        }
+
+        async function openAuthDialog(opts = {}) {
+            hideAllMenus();
+            pendingAuthAction = opts.onSuccess || null;
+            const reason = opts.reason || 'Masuk atau daftar akun FlowRizn untuk menyimpan proyek ke cloud dan membukanya di perangkat mana saja.';
+            let mode = opts.tab || 'login';
+            const dlg = document.querySelector('dialog.flowrun-auth-dialog');
+            dlg.oncancel = null;
+            let forgotStep = 1;
+            let forgotIdentifier = '';
+
+            const mountGoogle = async () => {
+                const gsiSlot = dlg.querySelector('.auth-gsi-slot');
+                if (!gsiSlot || !authConfig.googleEnabled || !authConfig.googleClientId) return;
+                gsiSlot.textContent = 'Memuat Google...';
                 try {
                     await loadGsiScript();
                     gsiSlot.innerHTML = '';
@@ -9026,41 +9367,313 @@
                         locale: 'id',
                     });
                 } catch (e) {
-                    gsiSlot.innerHTML = `<span style="color:#c62828;font-size:12.5px;">${e.message}</span>`;
+                    gsiSlot.innerHTML = '';
+                    const sp = document.createElement('span');
+                    sp.style.cssText = 'color:#c62828;font-size:12.5px;';
+                    sp.textContent = e.message;
+                    gsiSlot.append(sp);
                 }
-                if (authConfig.oauthRedirectEnabled) {
-                    extraSlot.innerHTML = `<a class="fm-btn" href="./auth/google" style="text-decoration:none;margin-top:4px;">${GOOGLE_G_SVG} Lanjutkan lewat halaman Google</a>`;
-                }
-            } else {
-                const origin = location.origin;
-                const redir = authConfig.redirectUri || (shareBaseUrl() + '/auth/google/callback');
-                gsiSlot.style.display = 'none';
-                extraSlot.style.width = '100%';
-                extraSlot.innerHTML = `
-                    <div class="auth-setup-note">
-                        <strong>Login Google belum aktif — pasang Google Client ID di server.</strong>
-                        <ol>
-                            <li>Buat OAuth Client ID (<em>Web application</em>) di Google Cloud Console.</li>
-                            <li>Tambahkan Authorized JavaScript origin:<br><code>${origin}</code></li>
-                            <li>(Opsional) Authorized redirect URI:<br><code>${redir}</code></li>
-                            <li>Simpan ke <code>data/oauth.json</code> atau env systemd.</li>
-                        </ol>
+            };
+
+            const renderAuthView = () => {
+                const titleText = mode === 'forgot' ? 'Lupa Password' : 'Akun FlowRizn';
+                dlg.innerHTML = `
+                    <div class="fm-head">
+                        <h3><span class="material-icons">account_circle</span> <span class="at-head-title"></span></h3>
+                        <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                    </div>
+                    <div class="fm-body">
+                        <div class="auth-modal-box">
+                            <p class="auth-modal-desc"></p>
+                            ${mode !== 'forgot' ? `
+                            <div class="auth-tabs">
+                                <button type="button" class="auth-tab ${mode === 'login' ? 'active' : ''}" data-mode="login">Masuk</button>
+                                <button type="button" class="auth-tab ${mode === 'register' ? 'active' : ''}" data-mode="register">Daftar</button>
+                            </div>` : ''}
+                            <div class="auth-view-slot" style="width:100%;"></div>
+                            ${mode !== 'forgot' && authConfig.googleEnabled ? `
+                            <div class="auth-divider">atau</div>
+                            <div class="auth-gsi-slot"></div>
+                            <div class="auth-extra-slot"></div>` : ''}
+                        </div>
                     </div>
                 `;
-                dlg.showModal();
-            }
+                dlg.querySelector('.at-head-title').textContent = titleText;
+                dlg.querySelector('.auth-modal-desc').textContent = mode === 'forgot'
+                    ? 'Pulihkan akses akun lokal Anda.'
+                    : reason;
+                dlg.querySelector('.fm-close').onclick = () => { pendingAuthAction = null; dlg.close(); };
+                dlg.querySelectorAll('.auth-tab').forEach(btn => {
+                    btn.onclick = () => { mode = btn.dataset.mode; renderAuthView(); };
+                });
+
+                const slot = dlg.querySelector('.auth-view-slot');
+                if (mode === 'login') {
+                    slot.innerHTML = `
+                        <form class="auth-form af-login">
+                            <div class="auth-field">
+                                <label>Username/NIM atau Email</label>
+                                <input type="text" name="identifier" required autocomplete="username" placeholder="contoh: 2301001 atau nama@kampus.ac.id">
+                            </div>
+                            <div class="auth-field">
+                                <label>Password</label>
+                                <input type="password" name="password" required autocomplete="current-password">
+                            </div>
+                            <div class="auth-link-row">
+                                <button type="button" class="auth-text-btn af-go-forgot">Lupa password?</button>
+                            </div>
+                            <div class="auth-error af-err" style="display:none;"></div>
+                            <button type="submit" class="auth-submit af-btn">Masuk</button>
+                        </form>
+                    `;
+                    slot.querySelector('.af-go-forgot').onclick = () => { mode = 'forgot'; forgotStep = 1; renderAuthView(); };
+                    const form = slot.querySelector('.af-login');
+                    const errEl = slot.querySelector('.af-err');
+                    form.onsubmit = async e => {
+                        e.preventDefault();
+                        errEl.style.display = 'none';
+                        const btn = slot.querySelector('.af-btn');
+                        btn.disabled = true;
+                        try {
+                            const res = await fetch('./api/auth/login', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    identifier: form.identifier.value.trim(),
+                                    password: form.password.value,
+                                }),
+                            });
+                            const data = await res.json();
+                            if (res.status === 409 && data.requiresConfirmation) {
+                                openPendingTakeoverDialog(data.activeSession);
+                                return;
+                            }
+                            if (!res.ok || !data.authenticated) {
+                                errEl.textContent = data.message || data.error || 'Gagal masuk.';
+                                errEl.style.display = '';
+                                btn.disabled = false;
+                                return;
+                            }
+                            await completeAuthSuccess(data.user);
+                        } catch (err) {
+                            errEl.textContent = 'Gagal menghubungi server: ' + err.message;
+                            errEl.style.display = '';
+                            btn.disabled = false;
+                        }
+                    };
+                } else if (mode === 'register') {
+                    slot.innerHTML = `
+                        <form class="auth-form af-reg">
+                            <div class="auth-field">
+                                <label>Nama Lengkap</label>
+                                <input type="text" name="name" required minlength="2" maxlength="80" autocomplete="name">
+                            </div>
+                            <div class="auth-field">
+                                <label>Username / NIM</label>
+                                <input type="text" name="username" required minlength="3" maxlength="32" autocomplete="username" placeholder="huruf kecil, angka, ., _, -">
+                            </div>
+                            <div class="auth-field">
+                                <label>Email</label>
+                                <input type="email" name="email" required maxlength="254" autocomplete="email">
+                            </div>
+                            <div class="auth-field">
+                                <label>Password</label>
+                                <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password">
+                            </div>
+                            <div class="auth-field">
+                                <label>Konfirmasi Password</label>
+                                <input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password">
+                            </div>
+                            ${authConfig.inviteCodeRequired ? `
+                            <div class="auth-field">
+                                <label>Kode Kelas</label>
+                                <input type="text" name="inviteCode" required placeholder="Masukkan kode kelas dari dosen">
+                            </div>` : ''}
+                            <div class="auth-error af-err" style="display:none;"></div>
+                            <button type="submit" class="auth-submit af-btn">Buat Akun &amp; Masuk</button>
+                        </form>
+                    `;
+                    const form = slot.querySelector('.af-reg');
+                    const errEl = slot.querySelector('.af-err');
+                    form.onsubmit = async e => {
+                        e.preventDefault();
+                        errEl.style.display = 'none';
+                        if (form.password.value !== form.confirmPassword.value) {
+                            errEl.textContent = 'Konfirmasi password tidak sama.';
+                            errEl.style.display = '';
+                            return;
+                        }
+                        const btn = slot.querySelector('.af-btn');
+                        btn.disabled = true;
+                        const payload = {
+                            name: form.name.value.trim(),
+                            username: form.username.value.trim(),
+                            email: form.email.value.trim(),
+                            password: form.password.value,
+                        };
+                        if (form.inviteCode) payload.inviteCode = form.inviteCode.value.trim();
+                        try {
+                            const res = await fetch('./api/auth/register', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload),
+                            });
+                            const data = await res.json();
+                            if (!res.ok || !data.authenticated) {
+                                errEl.textContent = data.message || data.error || 'Gagal mendaftar.';
+                                errEl.style.display = '';
+                                btn.disabled = false;
+                                return;
+                            }
+                            await completeAuthSuccess(data.user);
+                        } catch (err) {
+                            errEl.textContent = 'Gagal menghubungi server: ' + err.message;
+                            errEl.style.display = '';
+                            btn.disabled = false;
+                        }
+                    };
+                } else {
+                    if (!authConfig.emailResetEnabled) {
+                        slot.innerHTML = `
+                            <div class="auth-info">
+                                Pengiriman kode reset lewat email belum diaktifkan di server ini. Silakan hubungi admin atau dosen Anda untuk mendapatkan password sementara.
+                            </div>
+                            <div class="auth-actions-row">
+                                <button type="button" class="fm-btn primary af-back-login">Kembali ke Masuk</button>
+                            </div>
+                        `;
+                        slot.querySelector('.af-back-login').onclick = () => { mode = 'login'; renderAuthView(); };
+                    } else if (forgotStep === 1) {
+                        slot.innerHTML = `
+                            <form class="auth-form af-fg1">
+                                <div class="auth-field">
+                                    <label>Username/NIM atau Email terdaftar</label>
+                                    <input type="text" name="identifier" required placeholder="contoh: 2301001">
+                                </div>
+                                <div class="auth-error af-err" style="display:none;"></div>
+                                <button type="submit" class="auth-submit af-btn">Kirim Kode 6 Digit</button>
+                                <button type="button" class="fm-btn af-back-login" style="justify-content:center;">Kembali ke Masuk</button>
+                            </form>
+                        `;
+                        slot.querySelector('.af-back-login').onclick = () => { mode = 'login'; renderAuthView(); };
+                        const form = slot.querySelector('.af-fg1');
+                        const errEl = slot.querySelector('.af-err');
+                        form.onsubmit = async e => {
+                            e.preventDefault();
+                            errEl.style.display = 'none';
+                            forgotIdentifier = form.identifier.value.trim();
+                            const btn = slot.querySelector('.af-btn');
+                            btn.disabled = true;
+                            try {
+                                const res = await fetch('./api/auth/forgot-password', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ identifier: forgotIdentifier }),
+                                });
+                                const data = await res.json();
+                                if (!res.ok) {
+                                    errEl.textContent = data.message || data.error || 'Gagal meminta kode reset.';
+                                    errEl.style.display = '';
+                                    btn.disabled = false;
+                                    return;
+                                }
+                                forgotStep = 2;
+                                renderAuthView();
+                                toast(data.message || 'Jika akun terdaftar, kode reset telah dikirim.', '#258139');
+                            } catch (err) {
+                                errEl.textContent = 'Gagal menghubungi server: ' + err.message;
+                                errEl.style.display = '';
+                                btn.disabled = false;
+                            }
+                        };
+                    } else {
+                        slot.innerHTML = `
+                            <div class="auth-info" style="margin-bottom:8px;">
+                                Jika akun terdaftar, kode 6 digit telah dikirim ke email Anda (berlaku 15 menit).
+                            </div>
+                            <form class="auth-form af-fg2">
+                                <div class="auth-field">
+                                    <label>Kode 6 digit dari email</label>
+                                    <input type="text" name="code" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="000000">
+                                </div>
+                                <div class="auth-field">
+                                    <label>Password baru</label>
+                                    <input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password">
+                                </div>
+                                <div class="auth-error af-err" style="display:none;"></div>
+                                <button type="submit" class="auth-submit af-btn">Simpan Password Baru</button>
+                                <button type="button" class="fm-btn af-back-login" style="justify-content:center;">Kembali ke Masuk</button>
+                            </form>
+                        `;
+                        slot.querySelector('.af-back-login').onclick = () => { mode = 'login'; renderAuthView(); };
+                        const form = slot.querySelector('.af-fg2');
+                        const errEl = slot.querySelector('.af-err');
+                        form.onsubmit = async e => {
+                            e.preventDefault();
+                            errEl.style.display = 'none';
+                            const btn = slot.querySelector('.af-btn');
+                            btn.disabled = true;
+                            try {
+                                const res = await fetch('./api/auth/reset-password', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        identifier: forgotIdentifier,
+                                        code: form.code.value.trim(),
+                                        newPassword: form.newPassword.value,
+                                    }),
+                                });
+                                const data = await res.json();
+                                if (!res.ok) {
+                                    errEl.textContent = data.message || data.error || 'Kode reset tidak valid.';
+                                    errEl.style.display = '';
+                                    btn.disabled = false;
+                                    return;
+                                }
+                                toast('Password berhasil direset. Silakan masuk.', '#258139');
+                                mode = 'login';
+                                renderAuthView();
+                            } catch (err) {
+                                errEl.textContent = 'Gagal menghubungi server: ' + err.message;
+                                errEl.style.display = '';
+                                btn.disabled = false;
+                            }
+                        };
+                    }
+                }
+
+                if (mode !== 'forgot' && authConfig.googleEnabled) {
+                    const extraSlot = dlg.querySelector('.auth-extra-slot');
+                    if (extraSlot && authConfig.oauthRedirectEnabled) {
+                        extraSlot.innerHTML = `<a class="fm-btn" href="./auth/google" style="text-decoration:none;margin-top:4px;">${GOOGLE_G_SVG} Lanjutkan lewat halaman Google</a>`;
+                    }
+                    mountGoogle();
+                }
+            };
+
+            renderAuthView();
+            if (!dlg.open) dlg.showModal();
         }
 
         async function saveToServer(opts = {}) {
             if (readOnlyMode && !opts.forceNew) {
-                toast('Sedang dalam mode pratinjau — klik Salin & Edit untuk menyimpan versi Anda', '#ffd166');
+                toast('Sedang dalam mode pratinjau: klik Salin & Edit untuk menyimpan versi Anda', '#ffd166');
                 return null;
             }
-            if (authConfig.googleEnabled && !authUser) {
+            if (authEnabled() && !authUser) {
                 openAuthDialog({
-                    reason: 'Masuk dengan Google untuk menyimpan proyek ini ke akun Anda.',
+                    reason: 'Masuk atau daftar akun terlebih dahulu untuk menyimpan proyek ini.',
                     onSuccess: () => saveToServer(opts),
                 });
+                return null;
+            }
+            if (authUser && authUser.mustChangePassword) {
+                pendingAuthAction = () => saveToServer(opts);
+                openForceChangePasswordDialog();
                 return null;
             }
             const targetId = opts.forceNew || !currentCloudIsOwner ? null : currentCloudId;
@@ -9074,17 +9687,27 @@
                     body: JSON.stringify({ program, visibility: currentCloudVisibility || 'public' }),
                 });
                 const data = await res.json();
+                if (res.status === 401 && data.revokedReason) {
+                    handleSessionRevoked(data.revokedReason);
+                    return null;
+                }
                 if (res.status === 401 && data.error === 'login_required') {
                     authUser = null;
                     renderAuthButton();
                     openAuthDialog({
-                        reason: 'Sesi Anda berakhir. Masuk kembali dengan Google untuk menyimpan.',
+                        reason: 'Sesi Anda berakhir. Masuk kembali untuk menyimpan proyek.',
                         onSuccess: () => saveToServer(opts),
                     });
                     return null;
                 }
+                if (res.status === 403 && data.error === 'password_change_required') {
+                    if (authUser) authUser.mustChangePassword = true;
+                    pendingAuthAction = () => saveToServer(opts);
+                    openForceChangePasswordDialog();
+                    return null;
+                }
                 if (res.status === 403 && data.error === 'forbidden') {
-                    toast('Proyek ini milik akun lain — membuat salinan baru...', '#ffd166');
+                    toast('Proyek ini milik akun lain: membuat salinan baru...', '#ffd166');
                     return await saveToServer({ ...opts, forceNew: true });
                 }
                 if (!res.ok) {
@@ -9110,7 +9733,7 @@
         }
 
         async function forkCurrentProgram() {
-            if (authConfig.googleEnabled && !authUser) {
+            if (authEnabled() && !authUser) {
                 openAuthDialog({
                     reason: 'Masuk dengan Google untuk membuat salinan proyek ini ke akun Anda.',
                     onSuccess: () => forkCurrentProgram(),
@@ -9314,7 +9937,10 @@
                             syncVisUi();
                             toast(nextVis === 'private' ? 'Akses diubah ke Privat' : 'Akses diubah ke Publik', '#258139');
                         } else {
-                            toast('Gagal memperbarui akses tautan', '#d32f2f');
+                            const errD = await r.json().catch(() => ({}));
+                            if (r.status === 401 && errD.revokedReason) { dlg.close(); handleSessionRevoked(errD.revokedReason); return; }
+                            if (r.status === 403 && errD.error === 'password_change_required') { dlg.close(); openForceChangePasswordDialog(); return; }
+                            toast(errD.message || 'Gagal memperbarui akses tautan', '#d32f2f');
                         }
                     };
                 });
@@ -9467,8 +10093,8 @@
                         const box = document.createElement('div');
                         box.className = 'fm-empty';
                         box.innerHTML = `
-                            <div style="margin-bottom:10px;">Masuk dengan Google untuk menyimpan dan membuka proyek dari perangkat mana saja.</div>
-                            <button type="button" class="fm-btn primary lib-google-btn">${GOOGLE_G_SVG} Masuk dengan Google</button>
+                            <div style="margin-bottom:10px;">Masuk atau daftar akun untuk menyimpan dan membuka proyek dari perangkat mana saja.</div>
+                            <button type="button" class="fm-btn primary lib-google-btn"><span class="material-icons">account_circle</span> Masuk / Daftar</button>
                         `;
                         box.querySelector('.lib-google-btn').onclick = () => {
                             dlg.close();
@@ -9649,7 +10275,11 @@
             try {
                 const savedLoader = (IS_DESKTOP && window.__flowrunDesktop)
                     ? window.__flowrunDesktop.recentFiles().then(list => ({ programs: list || [], loginRequired: false })).catch(() => ({ programs: [], loginRequired: false }))
-                    : fetch('./api/programs', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { programs: [] });
+                    : fetch('./api/programs', { credentials: 'same-origin' }).then(async r => {
+                        const d = await r.json().catch(() => ({ programs: [] }));
+                        if (r.status === 401 && d.revokedReason) { handleSessionRevoked(d.revokedReason); return { programs: [], loginRequired: true }; }
+                        return r.ok ? d : { programs: [] };
+                    });
                 const [savedRes, exRes] = await Promise.all([
                     savedLoader,
                     cachedExamples ? Promise.resolve({ examples: cachedExamples }) : fetch('./api/examples').then(r => r.ok ? r.json() : { examples: [] }),
@@ -10795,6 +11425,17 @@
                 toast('Gagal masuk: ' + params.get('login_err'), '#d32f2f');
                 params.delete('login_err');
                 history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+            } else if (params.get('pending_login') === '1' && !IS_DESKTOP) {
+                params.delete('pending_login');
+                history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+                try {
+                    const pr = await fetch('./api/auth/login/pending', { credentials: 'same-origin' });
+                    const pd = await pr.json();
+                    if (pd && pd.pending) openPendingTakeoverDialog(pd.activeSession);
+                } catch (_) {}
+            }
+            if (!IS_DESKTOP && authUser && authUser.mustChangePassword) {
+                openForceChangePasswordDialog();
             }
             const sharedId = params.get('p');
             const viewOnly = params.get('view') === '1' || params.get('readonly') === '1';
