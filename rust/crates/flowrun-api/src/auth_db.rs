@@ -753,6 +753,653 @@ impl AuthDb {
     }
 }
 
+pub(crate) const SESSION_TTL_SECS: u64 = 30 * 24 * 3600;
+pub(crate) const PENDING_LOGIN_TTL_SECS: u64 = 120;
+const LAST_SEEN_THROTTLE_SECS: u64 = 60;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ActiveSessionInfo {
+    pub device_label: String,
+    pub last_seen_at: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LoginOutcome {
+    Authenticated {
+        session_token: String,
+        user: UserRecord,
+    },
+    NeedsConfirmation {
+        pending_token: String,
+        active_session: ActiveSessionInfo,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SessionLookup {
+    Active(UserRecord),
+    Revoked { reason: String },
+    None,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct RateLimitConfig {
+    pub trusted_ips: Vec<String>,
+    pub reg_per_ip_hour: u32,
+    pub login_fail_per_ip_15m: u32,
+    pub reset_per_ip_hour: u32,
+}
+
+impl Default for RateLimitConfig {
+    fn default() -> Self {
+        Self {
+            trusted_ips: Vec::new(),
+            reg_per_ip_hour: 60,
+            login_fail_per_ip_15m: 40,
+            reset_per_ip_hour: 30,
+        }
+    }
+}
+
+impl RateLimitConfig {
+    pub(crate) fn from_env() -> Self {
+        let trusted_ips = std::env::var("FLOWRUN_TRUSTED_IPS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let parse_u32 = |name: &str, default: u32| {
+            std::env::var(name)
+                .ok()
+                .and_then(|s| s.trim().parse::<u32>().ok())
+                .filter(|&v| v > 0)
+                .unwrap_or(default)
+        };
+        Self {
+            trusted_ips,
+            reg_per_ip_hour: parse_u32("FLOWRUN_RL_REG_PER_IP_HOUR", 60),
+            login_fail_per_ip_15m: parse_u32("FLOWRUN_RL_LOGIN_FAIL_PER_IP_15M", 40),
+            reset_per_ip_hour: parse_u32("FLOWRUN_RL_RESET_PER_IP_HOUR", 30),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RateLimitBucket {
+    RegisterIp,
+    LoginFailIp,
+    LoginFailAccount,
+    ResetIp,
+    ResetAccount,
+}
+
+impl RateLimitBucket {
+    fn scope_key(self, key: &str) -> String {
+        let prefix = match self {
+            Self::RegisterIp => "reg_ip",
+            Self::LoginFailIp => "login_fail_ip",
+            Self::LoginFailAccount => "login_fail_acct",
+            Self::ResetIp => "reset_ip",
+            Self::ResetAccount => "reset_acct",
+        };
+        format!("{prefix}:{}", key.trim().to_ascii_lowercase())
+    }
+
+    fn policy(self, cfg: &RateLimitConfig) -> (u64, u32, u64, bool) {
+        match self {
+            Self::RegisterIp => (3600, cfg.reg_per_ip_hour, 3600, true),
+            Self::LoginFailIp => (900, cfg.login_fail_per_ip_15m, 900, true),
+            Self::LoginFailAccount => (900, 5, 900, false),
+            Self::ResetIp => (3600, cfg.reset_per_ip_hour, 3600, true),
+            Self::ResetAccount => (900, 3, 900, false),
+        }
+    }
+}
+
+fn is_ip_trusted(key: &str, cfg: &RateLimitConfig) -> bool {
+    let k = key.trim();
+    !k.is_empty() && cfg.trusted_ips.iter().any(|ip| ip == k)
+}
+
+impl AuthDb {
+    pub(crate) fn begin_login_session(
+        &self,
+        user: &UserRecord,
+        current_cookie_token: Option<&str>,
+        device_label: &str,
+        ip_hint: &str,
+        now: u64,
+    ) -> Result<LoginOutcome, AuthError> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(map_sql_err)?;
+
+        tx.execute(
+            "UPDATE sessions SET revoked_at = ?1, revoked_reason = 'expired'
+             WHERE user_sub = ?2 AND revoked_at IS NULL AND expires_at <= ?1",
+            params![now as i64, user.sub],
+        )
+        .map_err(map_sql_err)?;
+
+        let active: Option<(String, String, i64)> = tx
+            .query_row(
+                "SELECT token_hash, device_label, last_seen_at FROM sessions
+                 WHERE user_sub = ?1 AND revoked_at IS NULL
+                 LIMIT 1",
+                params![user.sub],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(map_sql_err)?;
+
+        if let Some((active_hash, active_device, active_last_seen)) = active {
+            let same_device = current_cookie_token
+                .filter(|t| is_valid_token(t))
+                .map(sha256_hex)
+                .as_deref()
+                == Some(active_hash.as_str());
+            if same_device {
+                tx.execute(
+                    "UPDATE sessions SET revoked_at = ?1, revoked_reason = 'rotated'
+                     WHERE token_hash = ?2 AND revoked_at IS NULL",
+                    params![now as i64, active_hash],
+                )
+                .map_err(map_sql_err)?;
+            } else {
+                tx.execute(
+                    "DELETE FROM pending_logins WHERE expires_at <= ?1",
+                    params![now as i64],
+                )
+                .map_err(map_sql_err)?;
+                let pending_token = random_hex_strict(32)?;
+                let pending_hash = sha256_hex(&pending_token);
+                tx.execute(
+                    "INSERT INTO pending_logins
+                     (token_hash, user_sub, device_label, ip_hint, created_at, expires_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        pending_hash,
+                        user.sub,
+                        device_label,
+                        ip_hint,
+                        now as i64,
+                        (now + PENDING_LOGIN_TTL_SECS) as i64
+                    ],
+                )
+                .map_err(map_sql_err)?;
+                tx.commit().map_err(map_sql_err)?;
+                return Ok(LoginOutcome::NeedsConfirmation {
+                    pending_token,
+                    active_session: ActiveSessionInfo {
+                        device_label: active_device,
+                        last_seen_at: active_last_seen.max(0) as u64,
+                    },
+                });
+            }
+        }
+
+        let session_token = random_hex_strict(32)?;
+        let token_hash = sha256_hex(&session_token);
+        tx.execute(
+            "INSERT INTO sessions
+             (token_hash, user_sub, device_label, ip_hint, created_at, last_seen_at, expires_at, revoked_at, revoked_reason)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, NULL, NULL)",
+            params![
+                token_hash,
+                user.sub,
+                device_label,
+                ip_hint,
+                now as i64,
+                (now + SESSION_TTL_SECS) as i64
+            ],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "UPDATE users SET last_login_at = ?1 WHERE sub = ?2",
+            params![now as i64, user.sub],
+        )
+        .map_err(map_sql_err)?;
+        tx.commit().map_err(map_sql_err)?;
+
+        let mut updated = user.clone();
+        updated.last_login_at = now;
+        Ok(LoginOutcome::Authenticated {
+            session_token,
+            user: updated,
+        })
+    }
+
+    pub(crate) fn inspect_pending_login(
+        &self,
+        pending_token: &str,
+        now: u64,
+    ) -> Result<Option<ActiveSessionInfo>, AuthError> {
+        if !is_valid_token(pending_token) {
+            return Ok(None);
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let pending_hash = sha256_hex(pending_token);
+        let pending: Option<(String, i64)> = conn
+            .query_row(
+                "SELECT user_sub, expires_at FROM pending_logins WHERE token_hash = ?1",
+                params![pending_hash],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(map_sql_err)?;
+        let Some((user_sub, expires_at)) = pending else {
+            return Ok(None);
+        };
+        if expires_at.max(0) as u64 <= now {
+            let _ = conn.execute(
+                "DELETE FROM pending_logins WHERE token_hash = ?1",
+                params![pending_hash],
+            );
+            return Ok(None);
+        }
+        let active: Option<ActiveSessionInfo> = conn
+            .query_row(
+                "SELECT device_label, last_seen_at FROM sessions
+                 WHERE user_sub = ?1 AND revoked_at IS NULL AND expires_at > ?2
+                 LIMIT 1",
+                params![user_sub, now as i64],
+                |r| {
+                    Ok(ActiveSessionInfo {
+                        device_label: r.get(0)?,
+                        last_seen_at: r.get::<_, i64>(1)?.max(0) as u64,
+                    })
+                },
+            )
+            .optional()
+            .map_err(map_sql_err)?;
+        Ok(active)
+    }
+
+    pub(crate) fn confirm_pending_login(
+        &self,
+        pending_token: &str,
+        now: u64,
+    ) -> Result<(String, UserRecord), AuthError> {
+        if !is_valid_token(pending_token) {
+            return Err(AuthError::Unauthorized(
+                "Konfirmasi login tidak valid.".into(),
+            ));
+        }
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(map_sql_err)?;
+
+        let pending_hash = sha256_hex(pending_token);
+        let row: Option<(String, String, String, i64)> = tx
+            .query_row(
+                "SELECT user_sub, device_label, ip_hint, expires_at FROM pending_logins WHERE token_hash = ?1",
+                params![pending_hash],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()
+            .map_err(map_sql_err)?;
+        let Some((user_sub, device_label, ip_hint, expires_at)) = row else {
+            return Err(AuthError::Unauthorized(
+                "Konfirmasi login tidak ditemukan atau sudah dipakai.".into(),
+            ));
+        };
+        tx.execute(
+            "DELETE FROM pending_logins WHERE token_hash = ?1",
+            params![pending_hash],
+        )
+        .map_err(map_sql_err)?;
+        if expires_at.max(0) as u64 <= now {
+            tx.commit().map_err(map_sql_err)?;
+            return Err(AuthError::Unauthorized(
+                "Konfirmasi login sudah kedaluwarsa. Silakan masuk ulang.".into(),
+            ));
+        }
+
+        let sql = format!("SELECT {USER_SELECT_COLS} FROM users WHERE sub = ?1");
+        let Some(mut user) = tx
+            .query_row(&sql, params![user_sub], row_to_user)
+            .optional()
+            .map_err(map_sql_err)?
+        else {
+            tx.commit().map_err(map_sql_err)?;
+            return Err(AuthError::Unauthorized("Akun tidak ditemukan.".into()));
+        };
+        if user.disabled {
+            tx.commit().map_err(map_sql_err)?;
+            return Err(AuthError::Forbidden(
+                "Akun Anda sedang dinonaktifkan. Hubungi admin atau dosen.".into(),
+            ));
+        }
+
+        tx.execute(
+            "UPDATE sessions SET revoked_at = ?1, revoked_reason = 'replaced_by_other_device'
+             WHERE user_sub = ?2 AND revoked_at IS NULL",
+            params![now as i64, user_sub],
+        )
+        .map_err(map_sql_err)?;
+
+        let session_token = random_hex_strict(32)?;
+        let token_hash = sha256_hex(&session_token);
+        tx.execute(
+            "INSERT INTO sessions
+             (token_hash, user_sub, device_label, ip_hint, created_at, last_seen_at, expires_at, revoked_at, revoked_reason)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, NULL, NULL)",
+            params![
+                token_hash,
+                user_sub,
+                device_label,
+                ip_hint,
+                now as i64,
+                (now + SESSION_TTL_SECS) as i64
+            ],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "UPDATE users SET last_login_at = ?1 WHERE sub = ?2",
+            params![now as i64, user_sub],
+        )
+        .map_err(map_sql_err)?;
+        tx.commit().map_err(map_sql_err)?;
+
+        user.last_login_at = now;
+        Ok((session_token, user))
+    }
+
+    pub(crate) fn cancel_pending_login(&self, pending_token: &str) -> Result<(), AuthError> {
+        if !is_valid_token(pending_token) {
+            return Ok(());
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        conn.execute(
+            "DELETE FROM pending_logins WHERE token_hash = ?1",
+            params![sha256_hex(pending_token)],
+        )
+        .map_err(map_sql_err)?;
+        Ok(())
+    }
+
+    pub(crate) fn load_session(
+        &self,
+        raw_token: &str,
+        now: u64,
+    ) -> Result<SessionLookup, AuthError> {
+        if !is_valid_token(raw_token) {
+            return Ok(SessionLookup::None);
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let token_hash = sha256_hex(raw_token);
+        let sql = "SELECT u.sub, u.provider, u.username, u.email, u.name, u.picture,
+                          u.must_change_password, u.is_admin, u.disabled, u.created_at, u.last_login_at,
+                          s.last_seen_at, s.expires_at, s.revoked_at, s.revoked_reason
+                   FROM sessions s
+                   JOIN users u ON u.sub = s.user_sub
+                   WHERE s.token_hash = ?1
+                   LIMIT 1";
+        struct LoadedSessionRow {
+            user: UserRecord,
+            last_seen_i: i64,
+            expires_i: i64,
+            revoked_at: Option<i64>,
+            revoked_reason: Option<String>,
+        }
+        let row: Option<LoadedSessionRow> = conn
+            .query_row(sql, params![token_hash], |r| {
+                Ok(LoadedSessionRow {
+                    user: row_to_user(r)?,
+                    last_seen_i: r.get(11)?,
+                    expires_i: r.get(12)?,
+                    revoked_at: r.get(13)?,
+                    revoked_reason: r.get(14)?,
+                })
+            })
+            .optional()
+            .map_err(map_sql_err)?;
+        let Some(LoadedSessionRow {
+            user,
+            last_seen_i,
+            expires_i,
+            revoked_at,
+            revoked_reason,
+        }) = row
+        else {
+            return Ok(SessionLookup::None);
+        };
+        if revoked_at.is_some() {
+            return Ok(SessionLookup::Revoked {
+                reason: revoked_reason.unwrap_or_else(|| "revoked".into()),
+            });
+        }
+        if user.disabled {
+            return Ok(SessionLookup::Revoked {
+                reason: "account_disabled".into(),
+            });
+        }
+        if expires_i.max(0) as u64 <= now {
+            return Ok(SessionLookup::None);
+        }
+        let last_seen = last_seen_i.max(0) as u64;
+        if now >= last_seen.saturating_add(LAST_SEEN_THROTTLE_SECS) {
+            let _ = conn.execute(
+                "UPDATE sessions SET last_seen_at = ?1 WHERE token_hash = ?2",
+                params![now as i64, token_hash],
+            );
+        }
+        Ok(SessionLookup::Active(user))
+    }
+
+    pub(crate) fn revoke_session_by_token(
+        &self,
+        raw_token: &str,
+        reason: &str,
+        now: u64,
+    ) -> Result<(), AuthError> {
+        if !is_valid_token(raw_token) {
+            return Ok(());
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        conn.execute(
+            "UPDATE sessions SET revoked_at = ?1, revoked_reason = ?2
+             WHERE token_hash = ?3 AND revoked_at IS NULL",
+            params![now as i64, reason, sha256_hex(raw_token)],
+        )
+        .map_err(map_sql_err)?;
+        Ok(())
+    }
+
+    pub(crate) fn revoke_all_user_sessions(
+        &self,
+        user_sub: &str,
+        reason: &str,
+        now: u64,
+    ) -> Result<(), AuthError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        conn.execute(
+            "UPDATE sessions SET revoked_at = ?1, revoked_reason = ?2
+             WHERE user_sub = ?3 AND revoked_at IS NULL",
+            params![now as i64, reason, user_sub],
+        )
+        .map_err(map_sql_err)?;
+        Ok(())
+    }
+
+    pub(crate) fn check_rate_limit(
+        &self,
+        bucket: RateLimitBucket,
+        key: &str,
+        cfg: &RateLimitConfig,
+        now: u64,
+    ) -> Result<(), AuthError> {
+        let (window, max_count, _lock_secs, ip_scoped) = bucket.policy(cfg);
+        if ip_scoped && is_ip_trusted(key, cfg) {
+            return Ok(());
+        }
+        let scope_key = bucket.scope_key(key);
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let row: Option<(i64, i64, i64)> = conn
+            .query_row(
+                "SELECT window_start, count, locked_until FROM rate_limits WHERE scope_key = ?1",
+                params![scope_key],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(map_sql_err)?;
+        let Some((window_start_i, count_i, locked_until_i)) = row else {
+            return Ok(());
+        };
+        let locked_until = locked_until_i.max(0) as u64;
+        if locked_until > now {
+            return Err(AuthError::RateLimited(locked_until - now));
+        }
+        let window_start = window_start_i.max(0) as u64;
+        if now < window_start.saturating_add(window) && count_i.max(0) as u32 >= max_count {
+            return Err(AuthError::RateLimited(
+                window_start.saturating_add(window).saturating_sub(now),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn record_rate_limit_hit(
+        &self,
+        bucket: RateLimitBucket,
+        key: &str,
+        cfg: &RateLimitConfig,
+        now: u64,
+    ) -> Result<(), AuthError> {
+        let (window, max_count, lock_secs, ip_scoped) = bucket.policy(cfg);
+        if ip_scoped && is_ip_trusted(key, cfg) {
+            return Ok(());
+        }
+        let scope_key = bucket.scope_key(key);
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(map_sql_err)?;
+        let row: Option<(i64, i64, i64)> = tx
+            .query_row(
+                "SELECT window_start, count, locked_until FROM rate_limits WHERE scope_key = ?1",
+                params![scope_key],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(map_sql_err)?;
+        let (new_ws, new_count, new_lock) = match row {
+            Some((ws_i, cnt_i, lock_i)) => {
+                let ws = ws_i.max(0) as u64;
+                let prev_lock = lock_i.max(0) as u64;
+                if now >= ws.saturating_add(window) && prev_lock <= now {
+                    let lock = if max_count <= 1 { now + lock_secs } else { 0 };
+                    (now, 1u32, lock)
+                } else {
+                    let c = (cnt_i.max(0) as u32).saturating_add(1);
+                    let lock = if c >= max_count {
+                        (now + lock_secs).max(prev_lock)
+                    } else {
+                        prev_lock
+                    };
+                    (ws, c, lock)
+                }
+            }
+            None => {
+                let lock = if max_count <= 1 { now + lock_secs } else { 0 };
+                (now, 1u32, lock)
+            }
+        };
+        tx.execute(
+            "INSERT INTO rate_limits (scope_key, window_start, count, locked_until)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(scope_key) DO UPDATE SET
+                 window_start = excluded.window_start,
+                 count = excluded.count,
+                 locked_until = excluded.locked_until",
+            params![
+                scope_key,
+                new_ws as i64,
+                i64::from(new_count),
+                new_lock as i64
+            ],
+        )
+        .map_err(map_sql_err)?;
+        tx.commit().map_err(map_sql_err)?;
+        Ok(())
+    }
+
+    pub(crate) fn clear_rate_limit(
+        &self,
+        bucket: RateLimitBucket,
+        key: &str,
+    ) -> Result<(), AuthError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        conn.execute(
+            "DELETE FROM rate_limits WHERE scope_key = ?1",
+            params![bucket.scope_key(key)],
+        )
+        .map_err(map_sql_err)?;
+        Ok(())
+    }
+
+    pub(crate) fn cleanup_expired(&self, now: u64) -> Result<(), AuthError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        conn.execute(
+            "DELETE FROM pending_logins WHERE expires_at <= ?1",
+            params![now as i64],
+        )
+        .map_err(map_sql_err)?;
+        conn.execute(
+            "DELETE FROM password_reset_codes WHERE created_at < ?1",
+            params![now.saturating_sub(86_400) as i64],
+        )
+        .map_err(map_sql_err)?;
+        conn.execute(
+            "DELETE FROM sessions WHERE revoked_at IS NOT NULL AND revoked_at < ?1",
+            params![now.saturating_sub(7 * 86_400) as i64],
+        )
+        .map_err(map_sql_err)?;
+        conn.execute(
+            "DELETE FROM rate_limits WHERE locked_until <= ?1 AND window_start < ?2",
+            params![now as i64, now.saturating_sub(2 * 3600) as i64],
+        )
+        .map_err(map_sql_err)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -940,6 +1587,228 @@ mod tests {
 
         let second = db.migrate_legacy_json(&dir).expect("migrate second");
         assert_eq!(second, 0);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn single_device_takeover_confirm_and_revoked_reason() {
+        let dir = temp_dir("takeover");
+        let db = AuthDb::open(&dir).expect("open db");
+        let user = db
+            .register_local_user(
+                "Ani",
+                "2301010",
+                "ani@kampus.ac.id",
+                "password123",
+                1_700_000_000,
+            )
+            .expect("register");
+
+        let tok_a = match db
+            .begin_login_session(&user, None, "Chrome di Windows", "10.0.0.x", 1_700_000_010)
+            .expect("login a")
+        {
+            LoginOutcome::Authenticated { session_token, .. } => session_token,
+            other => panic!("expected Authenticated, got {other:?}"),
+        };
+
+        let tok_a2 = match db
+            .begin_login_session(
+                &user,
+                Some(&tok_a),
+                "Chrome di Windows",
+                "10.0.0.x",
+                1_700_000_020,
+            )
+            .expect("relogin same device")
+        {
+            LoginOutcome::Authenticated { session_token, .. } => session_token,
+            other => panic!("expected Authenticated on same device, got {other:?}"),
+        };
+
+        let pending_tok = match db
+            .begin_login_session(&user, None, "Safari di iPhone", "10.0.1.x", 1_700_000_030)
+            .expect("login b")
+        {
+            LoginOutcome::NeedsConfirmation {
+                pending_token,
+                active_session,
+            } => {
+                assert_eq!(active_session.device_label, "Chrome di Windows");
+                pending_token
+            }
+            other => panic!("expected NeedsConfirmation, got {other:?}"),
+        };
+
+        assert!(db
+            .inspect_pending_login(&pending_tok, 1_700_000_040)
+            .expect("inspect")
+            .is_some());
+        let expired_tok = match db
+            .begin_login_session(&user, None, "Firefox di Linux", "10.0.2.x", 1_700_000_035)
+            .expect("login c")
+        {
+            LoginOutcome::NeedsConfirmation { pending_token, .. } => pending_token,
+            other => panic!("expected NeedsConfirmation, got {other:?}"),
+        };
+        assert!(db
+            .inspect_pending_login(&expired_tok, 1_700_000_200)
+            .expect("inspect expired")
+            .is_none());
+
+        let (tok_b, _) = db
+            .confirm_pending_login(&pending_tok, 1_700_000_050)
+            .expect("confirm b");
+        assert!(db
+            .confirm_pending_login(&pending_tok, 1_700_000_051)
+            .is_err());
+
+        assert_eq!(
+            db.load_session(&tok_a2, 1_700_000_060).expect("load a2"),
+            SessionLookup::Revoked {
+                reason: "replaced_by_other_device".into()
+            }
+        );
+        assert!(matches!(
+            db.load_session(&tok_b, 1_700_000_060).expect("load b"),
+            SessionLookup::Active(_)
+        ));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn concurrent_takeover_leaves_exactly_one_active_session() {
+        let dir = temp_dir("concurrent");
+        let db1 = AuthDb::open(&dir).expect("open db1");
+        let user = db1
+            .register_local_user(
+                "Raka",
+                "2301011",
+                "raka@kampus.ac.id",
+                "password123",
+                1_700_000_000,
+            )
+            .expect("register");
+        let _ = db1
+            .begin_login_session(&user, None, "Device 0", "10.0.0.x", 1_700_000_001)
+            .expect("init");
+        let p1 = match db1
+            .begin_login_session(&user, None, "Device 1", "10.0.0.x", 1_700_000_002)
+            .expect("p1")
+        {
+            LoginOutcome::NeedsConfirmation { pending_token, .. } => pending_token,
+            _ => panic!("expected pending"),
+        };
+        let p2 = match db1
+            .begin_login_session(&user, None, "Device 2", "10.0.0.x", 1_700_000_003)
+            .expect("p2")
+        {
+            LoginOutcome::NeedsConfirmation { pending_token, .. } => pending_token,
+            _ => panic!("expected pending"),
+        };
+
+        let db2 = AuthDb::open(&dir).expect("open db2");
+        let h1 = std::thread::spawn(move || db1.confirm_pending_login(&p1, 1_700_000_010));
+        let h2 = std::thread::spawn(move || db2.confirm_pending_login(&p2, 1_700_000_010));
+        let r1 = h1.join().expect("join1");
+        let r2 = h2.join().expect("join2");
+        assert!(r1.is_ok() && r2.is_ok());
+
+        let db_check = AuthDb::open(&dir).expect("reopen");
+        let active: i64 = db_check
+            .conn
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT COUNT(*) FROM sessions WHERE user_sub = ?1 AND revoked_at IS NULL",
+                params![user.sub],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(active, 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lab_nat_rate_limit_allows_40_successes_but_locks_account_after_5_failures() {
+        let dir = temp_dir("ratelimit");
+        let db = AuthDb::open(&dir).expect("open db");
+        let mut cfg = RateLimitConfig::default();
+        for i in 0..40 {
+            db.check_rate_limit(
+                RateLimitBucket::LoginFailIp,
+                "203.0.113.10",
+                &cfg,
+                1_700_000_000 + i,
+            )
+            .expect("successful login must never trip IP limit");
+        }
+        for _ in 0..5 {
+            db.record_rate_limit_hit(
+                RateLimitBucket::LoginFailAccount,
+                "local_1",
+                &cfg,
+                1_700_000_050,
+            )
+            .expect("record fail");
+        }
+        assert!(matches!(
+            db.check_rate_limit(
+                RateLimitBucket::LoginFailAccount,
+                "local_1",
+                &cfg,
+                1_700_000_055
+            ),
+            Err(AuthError::RateLimited(_))
+        ));
+        db.clear_rate_limit(RateLimitBucket::LoginFailAccount, "local_1")
+            .expect("clear");
+        db.check_rate_limit(
+            RateLimitBucket::LoginFailAccount,
+            "local_1",
+            &cfg,
+            1_700_000_060,
+        )
+        .expect("unlocked");
+
+        cfg.trusted_ips.push("203.0.113.10".into());
+        for _ in 0..50 {
+            db.record_rate_limit_hit(
+                RateLimitBucket::LoginFailIp,
+                "203.0.113.10",
+                &cfg,
+                1_700_000_070,
+            )
+            .expect("record trusted");
+        }
+        db.check_rate_limit(
+            RateLimitBucket::LoginFailIp,
+            "203.0.113.10",
+            &cfg,
+            1_700_000_075,
+        )
+        .expect("trusted ip bypasses ip limit");
+        for _ in 0..5 {
+            db.record_rate_limit_hit(
+                RateLimitBucket::LoginFailAccount,
+                "local_2",
+                &cfg,
+                1_700_000_080,
+            )
+            .expect("record acct");
+        }
+        assert!(matches!(
+            db.check_rate_limit(
+                RateLimitBucket::LoginFailAccount,
+                "local_2",
+                &cfg,
+                1_700_000_085
+            ),
+            Err(AuthError::RateLimited(_))
+        ));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
