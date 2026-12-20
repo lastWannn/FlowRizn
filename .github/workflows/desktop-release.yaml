@@ -52,7 +52,7 @@ jobs:
           releaseBody: |
             ## FlowRizn Desktop v__VERSION__
 
-            Aplikasi desktop offline **FlowRizn** (berbasis Rust + WebAssembly + Tauri 2) untuk Windows.
+            Aplikasi desktop offline **FlowRizn** (berbasis Rust + WebAssembly + Tauri 2) untuk Windows dan Linux.
 
             - **Sepenuhnya offline & berbasis file `.flowrun`**: Buka, edit, simpan (`Ctrl+S`), ekspor PNG/SVG/PDF/HTML/kode sumber 13 bahasa, dan jalankan seluruh 11 template bawaan tanpa internet.
             - **Asosiasi file `.flowrun`**: klik ganda file `.flowrun` langsung membuka di FlowRizn.
@@ -66,3 +66,62 @@ jobs:
           prerelease: false
           includeUpdaterJson: ${{ env.HAS_KEY == 'true' }}
           args: ${{ env.HAS_KEY == 'true' && '--config tauri.windows.conf.json' || '--config ci-no-updater.json' }}
+
+  release-linux:
+    name: Release Linux (DEB + AppImage)
+    runs-on: ubuntu-24.04
+    needs: release-windows
+    env:
+      HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches tauri.conf.json version
+        run: |
+          tagVer="${GITHUB_REF_NAME#desktop-v}"
+          confVer="$(python3 -c 'import json; print(json.load(open("rust/desktop/tauri.conf.json"))["version"])')"
+          echo "Tag version: $tagVer | tauri.conf.json version: $confVer"
+          if [ "$tagVer" != "$confVer" ]; then
+            echo "Tag version ($tagVer) does not match rust/desktop/tauri.conf.json ($confVer)" >&2
+            exit 1
+          fi
+
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/desktop
+
+      - name: Build and upload Linux bundles to GitHub Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: rust/desktop
+          tauriScript: npx --yes @tauri-apps/cli@2
+          tagName: ${{ github.ref_name }}
+          releaseName: "FlowRizn Desktop v__VERSION__"
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: false
+          args: ${{ env.HAS_KEY == 'true' && '--config tauri.linux.conf.json' || '--config tauri.linux.conf.json --config ci-no-updater.json' }}

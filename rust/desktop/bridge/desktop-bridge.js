@@ -225,6 +225,7 @@
         if (id === 'save') return ed.save(false);
         if (id === 'save_as') return ed.save(true);
         if (id === 'export') return ed.openExport();
+        if (id === 'recent_dialog' && ed.openRecent) return ed.openRecent();
         const sel = MENU_CLICK_SELECTORS[id];
         if (sel) {
             const btn = document.querySelector(sel);

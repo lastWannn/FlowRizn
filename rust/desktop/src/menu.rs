@@ -3,6 +3,8 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::recent;
+
 pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     // Berkas
     let m_new = MenuItemBuilder::with_id("new", "Baru")
@@ -22,9 +24,34 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build(app)?;
     let m_quit = MenuItemBuilder::with_id("quit", "Keluar").build(app)?;
 
+    let mut recent_builder = SubmenuBuilder::new(app, "Berkas Terakhir");
+    let recents = recent::recent_files(app);
+    if recents.is_empty() {
+        let empty = MenuItemBuilder::with_id("recent_empty", "(Belum ada berkas terakhir)")
+            .enabled(false)
+            .build(app)?;
+        recent_builder = recent_builder.item(&empty);
+    } else {
+        for (idx, item) in recents.iter().take(10).enumerate() {
+            let label = if item.exists {
+                format!("{} — {}", item.name, item.path)
+            } else {
+                format!("{} (hilang) — {}", item.name, item.path)
+            };
+            let entry = MenuItemBuilder::with_id(format!("recent_open:{idx}"), label)
+                .enabled(item.exists)
+                .build(app)?;
+            recent_builder = recent_builder.item(&entry);
+        }
+    }
+    let m_recent_manage =
+        MenuItemBuilder::with_id("recent_dialog", "Kelola Berkas Terakhir…").build(app)?;
+    let recent_menu = recent_builder.separator().item(&m_recent_manage).build()?;
+
     let berkas = SubmenuBuilder::new(app, "Berkas")
         .item(&m_new)
         .item(&m_open)
+        .item(&recent_menu)
         .separator()
         .item(&m_save)
         .item(&m_save_as)
@@ -75,11 +102,15 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()?;
 
     // Bantuan
+    let m_check_update =
+        MenuItemBuilder::with_id("check_update", "Periksa Pembaruan…").build(app)?;
     let m_site = MenuItemBuilder::with_id("site", "Situs FlowRizn").build(app)?;
     let m_repo = MenuItemBuilder::with_id("repo", "Repositori GitHub").build(app)?;
     let m_about = MenuItemBuilder::with_id("about", "Tentang FlowRizn").build(app)?;
 
     let bantuan = SubmenuBuilder::new(app, "Bantuan")
+        .item(&m_check_update)
+        .separator()
         .item(&m_site)
         .item(&m_repo)
         .separator()
@@ -95,8 +126,23 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()
 }
 
+pub fn refresh_menu(app: &AppHandle) {
+    if let Ok(menu) = build_menu(app) {
+        let _ = app.set_menu(menu);
+    }
+}
+
 pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
     let id = event.id().as_ref();
+    if let Some(idx_str) = id.strip_prefix("recent_open:") {
+        if let Ok(idx) = idx_str.parse::<usize>() {
+            let recents = recent::recent_files(app);
+            if let Some(entry) = recents.get(idx) {
+                let _ = app.emit("flowrun://open-path", entry.path.clone());
+            }
+        }
+        return;
+    }
     match id {
         "quit" => {
             if let Some(win) = app.get_webview_window("main") {
@@ -104,6 +150,9 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
             } else {
                 app.exit(0);
             }
+        }
+        "check_update" => {
+            crate::spawn_manual_updater_check(app.clone());
         }
         "site" => {
             let _ = app

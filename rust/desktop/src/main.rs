@@ -98,6 +98,74 @@ fn spawn_updater_check(handle: tauri::AppHandle) {
     });
 }
 
+pub fn spawn_manual_updater_check(handle: tauri::AppHandle) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    use tauri_plugin_updater::UpdaterExt;
+
+    tauri::async_runtime::spawn(async move {
+        let Ok(updater) = handle.updater() else {
+            let h = handle.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || {
+                h.dialog()
+                    .message("Layanan pembaruan belum tersedia pada build ini.")
+                    .title("Pembaruan FlowRizn")
+                    .kind(MessageDialogKind::Info)
+                    .blocking_show();
+            })
+            .await;
+            return;
+        };
+        match updater.check().await {
+            Ok(Some(update)) => {
+                let version = update.version.clone();
+                let prompt_handle = handle.clone();
+                let confirmed = tauri::async_runtime::spawn_blocking(move || {
+                    prompt_handle
+                        .dialog()
+                        .message(format!("Versi {version} tersedia. Perbarui sekarang?"))
+                        .title("Pembaruan FlowRizn")
+                        .kind(MessageDialogKind::Info)
+                        .buttons(MessageDialogButtons::OkCancelCustom(
+                            "Perbarui".to_string(),
+                            "Nanti".to_string(),
+                        ))
+                        .blocking_show()
+                })
+                .await
+                .unwrap_or(false);
+
+                if confirmed && update.download_and_install(|_, _| {}, || {}).await.is_ok() {
+                    handle.restart();
+                }
+            }
+            Ok(None) => {
+                let ver = handle.package_info().version.to_string();
+                let h = handle.clone();
+                let _ = tauri::async_runtime::spawn_blocking(move || {
+                    h.dialog()
+                        .message(format!("Anda sudah menggunakan versi terbaru (v{ver})."))
+                        .title("Pembaruan FlowRizn")
+                        .kind(MessageDialogKind::Info)
+                        .blocking_show();
+                })
+                .await;
+            }
+            Err(e) => {
+                let h = handle.clone();
+                let msg = format!("Gagal memeriksa pembaruan: {e}");
+                let _ = tauri::async_runtime::spawn_blocking(move || {
+                    h.dialog()
+                        .message(msg)
+                        .title("Pembaruan FlowRizn")
+                        .kind(MessageDialogKind::Error)
+                        .blocking_show();
+                })
+                .await;
+            }
+        }
+    });
+}
+
 fn main() {
     let (pending_open, selftest_out) = parse_cli_args();
     let is_selftest = selftest_out.is_some();

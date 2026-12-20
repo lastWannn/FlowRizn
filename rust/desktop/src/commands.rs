@@ -76,6 +76,7 @@ pub async fn recent_files(app: AppHandle) -> Result<Vec<RecentFileItem>, String>
 #[tauri::command]
 pub async fn remove_recent(app: AppHandle, path: String) -> Result<(), String> {
     recent::remove_recent(&app, &path);
+    crate::menu::refresh_menu(&app);
     Ok(())
 }
 
@@ -188,6 +189,7 @@ pub async fn save_program(
     *state.dirty.lock().unwrap_or_else(|e| e.into_inner()) = false;
     *state.program_name.lock().unwrap_or_else(|e| e.into_inner()) = prog_name.clone();
     recent::add_recent(&app, &path, &prog_name);
+    crate::menu::refresh_menu(&app);
     update_window_title(&app, &state);
 
     let file_name = path
@@ -261,6 +263,7 @@ pub async fn document_replaced(
     let pb = path.filter(|s| !s.trim().is_empty()).map(PathBuf::from);
     if let Some(ref p) = pb {
         recent::add_recent(&app, p, &name);
+        crate::menu::refresh_menu(&app);
     }
     *state.current_path.lock().unwrap_or_else(|e| e.into_inner()) = pb;
     *state.dirty.lock().unwrap_or_else(|e| e.into_inner()) = false;
