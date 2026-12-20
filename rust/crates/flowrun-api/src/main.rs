@@ -15,6 +15,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod auth_db;
+
 const SESSION_COOKIE_NAME: &str = "flowrun_session";
 const SESSION_TTL_SECS: u64 = 30 * 24 * 3600;
 
