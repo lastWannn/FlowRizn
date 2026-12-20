@@ -1015,3 +1015,273 @@ fn handle_oauth_google_callback(
         Err(_) => crate::redirect(stream, "../../?login_err=session_error"),
     }
 }
+
+pub(crate) fn handle_admin_route(
+    stream: &mut TcpStream,
+    req: &Request,
+    ctx: &AuthContext,
+) -> Option<std::io::Result<()>> {
+    if !req.path.starts_with("/api/admin/") {
+        return None;
+    }
+    let actor = match resolve_request_session(req, ctx) {
+        SessionLookup::Active(u) => u,
+        SessionLookup::Revoked { reason } => {
+            return Some(respond_revoked(stream, &reason, req.is_https));
+        }
+        SessionLookup::None => {
+            return Some(respond(
+                stream,
+                "401 Unauthorized",
+                "application/json",
+                &json_error("Silakan masuk terlebih dahulu."),
+            ));
+        }
+    };
+    if actor.must_change_password {
+        return Some(respond(
+            stream,
+            "403 Forbidden",
+            "application/json",
+            "{\"error\":\"password_change_required\",\"message\":\"Ganti password sementara Anda terlebih dahulu.\"}",
+        ));
+    }
+    if !is_effective_admin(&actor, &ctx.admin_google_emails) {
+        return Some(respond(
+            stream,
+            "403 Forbidden",
+            "application/json",
+            &json_error("Akses khusus admin."),
+        ));
+    }
+
+    let method = if req.method == "HEAD" {
+        "GET"
+    } else {
+        req.method.as_str()
+    };
+    let rest = req.path.strip_prefix("/api/admin/").unwrap_or("");
+    let now = now_secs();
+
+    if method == "GET" && rest.trim_end_matches('/') == "users" {
+        let q = query_param(&req.query, "q").unwrap_or_default();
+        let page = query_param(&req.query, "page")
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(1)
+            .max(1);
+        let per_page = 50u32;
+        return Some(match ctx.db.admin_list_users(&q, page, per_page, now) {
+            Ok((items, total)) => {
+                let users_json: Vec<serde_json::Value> = items
+                    .into_iter()
+                    .map(|it| {
+                        let u = it.user;
+                        let active = it.active_session.map(|s| {
+                            serde_json::json!({
+                                "deviceLabel": s.device_label,
+                                "lastSeenAt": s.last_seen_at,
+                            })
+                        });
+                        serde_json::json!({
+                            "sub": u.sub,
+                            "provider": u.provider,
+                            "username": u.username,
+                            "email": u.email,
+                            "name": u.name,
+                            "mustChangePassword": u.must_change_password,
+                            "isAdmin": is_effective_admin(&u, &ctx.admin_google_emails),
+                            "disabled": u.disabled,
+                            "createdAt": u.created_at,
+                            "lastLoginAt": u.last_login_at,
+                            "activeSession": active,
+                        })
+                    })
+                    .collect();
+                let body = serde_json::json!({
+                    "users": users_json,
+                    "total": total,
+                    "page": page,
+                    "perPage": per_page,
+                })
+                .to_string();
+                respond(stream, "200 OK", "application/json", &body)
+            }
+            Err(e) => respond_auth_error(stream, e),
+        });
+    }
+
+    if let Some(sub_rest) = rest.strip_prefix("users/") {
+        let sub_rest = sub_rest.trim_end_matches('/');
+        if let Some(target_sub) = sub_rest.strip_suffix("/reset-password") {
+            if method != "POST" {
+                return Some(respond(
+                    stream,
+                    "405 Method Not Allowed",
+                    "application/json",
+                    &json_error("method not allowed"),
+                ));
+            }
+            if !crate::auth_db::is_valid_sub(target_sub) {
+                return Some(respond(
+                    stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("ID akun tidak valid."),
+                ));
+            }
+            let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&req.body) else {
+                return Some(respond(
+                    stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("Format JSON tidak valid."),
+                ));
+            };
+            let mode = parsed
+                .get("mode")
+                .and_then(|v| v.as_str())
+                .unwrap_or("temp_password");
+            return Some(match mode {
+                "temp_password" => {
+                    let custom = parsed.get("tempPassword").and_then(|v| v.as_str());
+                    match ctx
+                        .db
+                        .admin_reset_temp_password(&actor.sub, target_sub, custom, now)
+                    {
+                        Ok(temp_pw) => {
+                            let body = serde_json::json!({
+                                "ok": true,
+                                "tempPassword": temp_pw,
+                            })
+                            .to_string();
+                            respond(stream, "200 OK", "application/json", &body)
+                        }
+                        Err(e) => respond_auth_error(stream, e),
+                    }
+                }
+                "send_email" => {
+                    let Some(ref sender) = ctx.email_sender else {
+                        return Some(respond(
+                            stream,
+                            "503 Service Unavailable",
+                            "application/json",
+                            &json_error("Layanan email belum dikonfigurasi di server."),
+                        ));
+                    };
+                    match ctx.db.create_password_reset_code_for_sub(target_sub, now) {
+                        Ok((target_user, code)) => {
+                            if let Err(e) =
+                                sender.send_reset_otp(&target_user.email, &target_user.name, &code)
+                            {
+                                eprintln!("[admin send_email] gagal kirim OTP: {e}");
+                                return Some(respond(
+                                    stream,
+                                    "502 Bad Gateway",
+                                    "application/json",
+                                    &json_error("Gagal mengirim email kode reset."),
+                                ));
+                            }
+                            let _ = ctx.db.record_audit(
+                                &actor.sub,
+                                target_sub,
+                                "send_reset_email",
+                                &target_user.email,
+                                now,
+                            );
+                            respond(stream, "200 OK", "application/json", "{\"ok\":true}")
+                        }
+                        Err(e) => respond_auth_error(stream, e),
+                    }
+                }
+                _ => respond(
+                    stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("Mode reset tidak dikenal."),
+                ),
+            });
+        }
+
+        if let Some(target_sub) = sub_rest.strip_suffix("/revoke-session") {
+            if method != "POST" {
+                return Some(respond(
+                    stream,
+                    "405 Method Not Allowed",
+                    "application/json",
+                    &json_error("method not allowed"),
+                ));
+            }
+            if !crate::auth_db::is_valid_sub(target_sub) {
+                return Some(respond(
+                    stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("ID akun tidak valid."),
+                ));
+            }
+            return Some(
+                match ctx
+                    .db
+                    .admin_revoke_user_session(&actor.sub, target_sub, now)
+                {
+                    Ok(()) => respond(stream, "200 OK", "application/json", "{\"ok\":true}"),
+                    Err(e) => respond_auth_error(stream, e),
+                },
+            );
+        }
+
+        if method == "PATCH" && !sub_rest.contains('/') {
+            let target_sub = sub_rest;
+            if !crate::auth_db::is_valid_sub(target_sub) {
+                return Some(respond(
+                    stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("ID akun tidak valid."),
+                ));
+            }
+            let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&req.body) else {
+                return Some(respond(
+                    stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("Format JSON tidak valid."),
+                ));
+            };
+            let new_email = parsed.get("email").and_then(|v| v.as_str());
+            let disabled = parsed.get("disabled").and_then(|v| v.as_bool());
+            return Some(
+                match ctx
+                    .db
+                    .admin_update_user(&actor.sub, target_sub, new_email, disabled, now)
+                {
+                    Ok(u) => {
+                        let body = serde_json::json!({
+                            "ok": true,
+                            "user": {
+                                "sub": u.sub,
+                                "provider": u.provider,
+                                "username": u.username,
+                                "email": u.email,
+                                "name": u.name,
+                                "disabled": u.disabled,
+                                "mustChangePassword": u.must_change_password,
+                                "isAdmin": is_effective_admin(&u, &ctx.admin_google_emails),
+                            }
+                        })
+                        .to_string();
+                        respond(stream, "200 OK", "application/json", &body)
+                    }
+                    Err(e) => respond_auth_error(stream, e),
+                },
+            );
+        }
+    }
+
+    Some(respond(
+        stream,
+        "404 Not Found",
+        "application/json",
+        &json_error("not found"),
+    ))
+}

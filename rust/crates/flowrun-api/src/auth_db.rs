@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
@@ -1227,6 +1226,7 @@ impl AuthDb {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub(crate) fn revoke_all_user_sessions(
         &self,
         user_sub: &str,

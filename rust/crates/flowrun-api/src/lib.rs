@@ -424,6 +424,9 @@ fn handle(mut stream: TcpStream, ctx: &AuthContext) -> std::io::Result<()> {
     if let Some(res) = auth_http::handle_auth_route(&mut stream, &req, ctx) {
         return res;
     }
+    if let Some(res) = auth_http::handle_admin_route(&mut stream, &req, ctx) {
+        return res;
+    }
     match (method, req.path.as_str()) {
         // The Rust/WASM editor is served directly at the base URL (no /wasm/ prefix needed).
         ("GET", "/") | ("GET", "/index.html") => {

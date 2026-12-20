@@ -391,3 +391,162 @@ fn invite_code_gates_local_registration() {
         201
     );
 }
+
+#[test]
+fn admin_endpoints_enforce_rbac_and_manage_students() {
+    let srv = TestServer::start(true, vec!["dosen@kampus.ac.id".into()], None);
+
+    // 1. Unauthenticated -> 401
+    let (st, _, _) = srv.req("GET", "/api/admin/users", None, None, "Chrome/130");
+    assert_eq!(st, 401);
+
+    // 2. Local student registering with admin Google email -> NOT admin -> 403
+    let fake_admin = r#"{"name":"Penyusup","username":"mhsfake","email":"dosen@kampus.ac.id","password":"password123"}"#;
+    let (st, h_fake, b_fake) = srv.req(
+        "POST",
+        "/api/auth/register",
+        Some(fake_admin),
+        None,
+        "Chrome/130",
+    );
+    assert_eq!(st, 201, "{b_fake}");
+    let v_fake: serde_json::Value = serde_json::from_str(&b_fake).unwrap();
+    assert_eq!(v_fake["user"]["isAdmin"], false);
+    let c_fake = find_cookie(&h_fake, "flowrun_session").unwrap();
+    assert_eq!(
+        srv.req("GET", "/api/admin/users", None, Some(&c_fake), "Chrome/130")
+            .0,
+        403
+    );
+
+    // 3. Normal student
+    let stu = r#"{"name":"Budi Mahasiswa","username":"2301200","email":"budi.m@kampus.ac.id","password":"password123"}"#;
+    let (st, h_stu, b_stu) = srv.req(
+        "POST",
+        "/api/auth/register",
+        Some(stu),
+        None,
+        "Chrome/130 (Windows)",
+    );
+    assert_eq!(st, 201, "{b_stu}");
+    let v_stu: serde_json::Value = serde_json::from_str(&b_stu).unwrap();
+    let stu_sub = v_stu["user"]["sub"].as_str().unwrap().to_string();
+    let c_stu = find_cookie(&h_stu, "flowrun_session").unwrap();
+    assert_eq!(
+        srv.req("GET", "/api/admin/users", None, Some(&c_stu), "Chrome/130")
+            .0,
+        403
+    );
+
+    // 4. Grant admin via real CLI to a dedicated local admin account
+    let adm = r#"{"name":"Admin Kampus","username":"adminkampus","email":"admink@kampus.ac.id","password":"password123"}"#;
+    let (st, h_adm, b_adm) = srv.req("POST", "/api/auth/register", Some(adm), None, "Chrome/130");
+    assert_eq!(st, 201, "{b_adm}");
+    let v_adm: serde_json::Value = serde_json::from_str(&b_adm).unwrap();
+    let adm_sub = v_adm["user"]["sub"].as_str().unwrap().to_string();
+    let c_adm = find_cookie(&h_adm, "flowrun_session").unwrap();
+
+    let args: Vec<String> = ["flowrun-api", "admin", "grant", "adminkampus"]
+        .iter()
+        .map(|x| x.to_string())
+        .collect();
+    flowrun_api::run_admin_cli(&args, &srv.data_root)
+        .expect("handled")
+        .expect("grant ok");
+
+    // 5. Search student
+    let (st, _, list_body) = srv.req(
+        "GET",
+        "/api/admin/users?q=budi",
+        None,
+        Some(&c_adm),
+        "Chrome/130",
+    );
+    assert_eq!(st, 200, "{list_body}");
+    let lv: serde_json::Value = serde_json::from_str(&list_body).unwrap();
+    assert_eq!(lv["total"], 1);
+    assert_eq!(lv["users"][0]["username"], "2301200");
+    assert_eq!(
+        lv["users"][0]["activeSession"]["deviceLabel"],
+        "Chrome di Windows"
+    );
+
+    // 6. Reset password (temp_password) -> revokes student session & forces change on next login
+    let (st, _, rp_body) = srv.req(
+        "POST",
+        &format!("/api/admin/users/{stu_sub}/reset-password"),
+        Some(r#"{"mode":"temp_password"}"#),
+        Some(&c_adm),
+        "Chrome/130",
+    );
+    assert_eq!(st, 200, "{rp_body}");
+    let rpv: serde_json::Value = serde_json::from_str(&rp_body).unwrap();
+    let temp_pw = rpv["tempPassword"].as_str().unwrap().to_string();
+    assert_eq!(temp_pw.len(), 10);
+
+    let (_, _, me_stu) = srv.req("GET", "/api/auth/me", None, Some(&c_stu), "Chrome/130");
+    let msv: serde_json::Value = serde_json::from_str(&me_stu).unwrap();
+    assert_eq!(msv["revokedReason"], "password_reset");
+
+    let login_temp =
+        serde_json::json!({ "identifier": "2301200", "password": temp_pw }).to_string();
+    let (st, h_stu2, b_stu2) = srv.req(
+        "POST",
+        "/api/auth/login",
+        Some(&login_temp),
+        None,
+        "Chrome/130",
+    );
+    assert_eq!(st, 200, "{b_stu2}");
+    let v_stu2: serde_json::Value = serde_json::from_str(&b_stu2).unwrap();
+    assert_eq!(v_stu2["user"]["mustChangePassword"], true);
+    let c_stu2 = find_cookie(&h_stu2, "flowrun_session").unwrap();
+
+    // 7. Send reset OTP via admin
+    let (st, _, se_body) = srv.req(
+        "POST",
+        &format!("/api/admin/users/{stu_sub}/reset-password"),
+        Some(r#"{"mode":"send_email"}"#),
+        Some(&c_adm),
+        "Chrome/130",
+    );
+    assert_eq!(st, 200, "{se_body}");
+    assert_eq!(srv.email.sent.lock().unwrap().len(), 1);
+
+    // 8. Admin revoke-session -> admin_revoked
+    let (st, _, _) = srv.req(
+        "POST",
+        &format!("/api/admin/users/{stu_sub}/revoke-session"),
+        Some("{}"),
+        Some(&c_adm),
+        "Chrome/130",
+    );
+    assert_eq!(st, 200);
+    let (_, _, me_stu2) = srv.req("GET", "/api/auth/me", None, Some(&c_stu2), "Chrome/130");
+    let msv2: serde_json::Value = serde_json::from_str(&me_stu2).unwrap();
+    assert_eq!(msv2["revokedReason"], "admin_revoked");
+
+    // 9. Admin PATCH email + disabled, self-disable rejected 400
+    assert_eq!(
+        srv.req(
+            "PATCH",
+            &format!("/api/admin/users/{adm_sub}"),
+            Some(r#"{"disabled":true}"#),
+            Some(&c_adm),
+            "Chrome/130",
+        )
+        .0,
+        400
+    );
+    let (st, _, patch_b) = srv.req(
+        "PATCH",
+        &format!("/api/admin/users/{stu_sub}"),
+        Some(r#"{"email":"budi.fix@kampus.ac.id","disabled":true}"#),
+        Some(&c_adm),
+        "Chrome/130",
+    );
+    assert_eq!(st, 200, "{patch_b}");
+    let pv: serde_json::Value = serde_json::from_str(&patch_b).unwrap();
+    assert_eq!(pv["user"]["email"], "budi.fix@kampus.ac.id");
+    assert_eq!(pv["user"]["disabled"], true);
+}
