@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod admin_cli;
 mod auth_db;
 mod email;
 
@@ -120,6 +121,19 @@ fn try_acquire_conn() -> Option<ConnGuard> {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(res) = admin_cli::try_run(&args, &data_root()) {
+        match res {
+            Ok(msg) => {
+                println!("{msg}");
+                return;
+            }
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+    }
     let addr = std::env::var("FLOWRUN_API_ADDR").unwrap_or_else(|_| "0.0.0.0:8088".into());
     let listener = TcpListener::bind(&addr).expect("bind");
     eprintln!("flowrun-api listening on {addr}");
