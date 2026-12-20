@@ -30,6 +30,7 @@ pub(crate) struct UserRecord {
     pub picture: String,
     pub must_change_password: bool,
     pub is_admin_flag: bool,
+    pub is_super_admin_flag: bool,
     pub disabled: bool,
     pub created_at: u64,
     pub last_login_at: u64,
@@ -57,6 +58,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT,
     must_change_password INTEGER NOT NULL DEFAULT 0,
     is_admin INTEGER NOT NULL DEFAULT 0,
+    is_super_admin INTEGER NOT NULL DEFAULT 0,
     disabled INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     last_login_at INTEGER NOT NULL
@@ -291,8 +293,24 @@ pub(crate) fn dummy_verify_secret(secret: &str) {
     let _ = verify_secret(secret, phc);
 }
 
-pub(crate) fn is_effective_admin(user: &UserRecord, admin_google_emails: &[String]) -> bool {
+pub(crate) fn is_effective_super_admin(
+    user: &UserRecord,
+    super_admin_google_emails: &[String],
+) -> bool {
+    user.is_super_admin_flag
+        || (user.provider == "google"
+            && super_admin_google_emails
+                .iter()
+                .any(|e| e.eq_ignore_ascii_case(&user.email)))
+}
+
+pub(crate) fn is_effective_admin(
+    user: &UserRecord,
+    admin_google_emails: &[String],
+    super_admin_google_emails: &[String],
+) -> bool {
     user.is_admin_flag
+        || is_effective_super_admin(user, super_admin_google_emails)
         || (user.provider == "google"
             && admin_google_emails
                 .iter()
@@ -320,6 +338,7 @@ fn row_to_user(row: &rusqlite::Row<'_>) -> rusqlite::Result<UserRecord> {
         picture: row.get(5)?,
         must_change_password: row.get::<_, i64>(6)? != 0,
         is_admin_flag: row.get::<_, i64>(7)? != 0,
+        is_super_admin_flag: row.get::<_, i64>(11)? != 0,
         disabled: row.get::<_, i64>(8)? != 0,
         created_at: created_i.max(0) as u64,
         last_login_at: last_login_i.max(0) as u64,
@@ -327,7 +346,7 @@ fn row_to_user(row: &rusqlite::Row<'_>) -> rusqlite::Result<UserRecord> {
 }
 
 const USER_SELECT_COLS: &str =
-    "sub, provider, username, email, name, picture, must_change_password, is_admin, disabled, created_at, last_login_at";
+    "sub, provider, username, email, name, picture, must_change_password, is_admin, disabled, created_at, last_login_at, is_super_admin";
 
 impl AuthDb {
     pub(crate) fn open(data_root: &Path) -> Result<Self, String> {
@@ -345,8 +364,25 @@ impl AuthDb {
         .map_err(|e| format!("gagal set PRAGMA auth.db: {e}"))?;
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| format!("gagal inisialisasi skema auth.db: {e}"))?;
+        let has_super_col: bool = {
+            let mut stmt = conn
+                .prepare("PRAGMA table_info(users)")
+                .map_err(|e| format!("gagal cek kolom users: {e}"))?;
+            let cols = stmt
+                .query_map([], |r| r.get::<_, String>(1))
+                .map_err(|e| format!("gagal baca kolom users: {e}"))?;
+            let found = cols.flatten().any(|name| name == "is_super_admin");
+            drop(stmt);
+            found
+        };
+        if !has_super_col {
+            conn.execute_batch(
+                "ALTER TABLE users ADD COLUMN is_super_admin INTEGER NOT NULL DEFAULT 0;",
+            )
+            .map_err(|e| format!("gagal migrasi kolom is_super_admin: {e}"))?;
+        }
         conn.execute(
-            "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', '1')",
+            "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', '2')",
             [],
         )
         .map_err(|e| format!("gagal menulis meta schema_version: {e}"))?;
@@ -602,6 +638,7 @@ impl AuthDb {
             picture: String::new(),
             must_change_password: false,
             is_admin_flag: false,
+            is_super_admin_flag: false,
             disabled: false,
             created_at: now,
             last_login_at: now,
@@ -633,7 +670,7 @@ impl AuthDb {
             );
             conn.query_row(&sql, params![id_norm], |row| {
                 let u = row_to_user(row)?;
-                let ph: Option<String> = row.get(11)?;
+                let ph: Option<String> = row.get(12)?;
                 Ok((u, ph))
             })
             .optional()
@@ -1199,7 +1236,7 @@ impl AuthDb {
             .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
         let token_hash = sha256_hex(raw_token);
         let sql = "SELECT u.sub, u.provider, u.username, u.email, u.name, u.picture,
-                          u.must_change_password, u.is_admin, u.disabled, u.created_at, u.last_login_at,
+                          u.must_change_password, u.is_admin, u.disabled, u.created_at, u.last_login_at, u.is_super_admin,
                           s.last_seen_at, s.expires_at, s.revoked_at, s.revoked_reason
                    FROM sessions s
                    JOIN users u ON u.sub = s.user_sub
@@ -1216,10 +1253,10 @@ impl AuthDb {
             .query_row(sql, params![token_hash], |r| {
                 Ok(LoadedSessionRow {
                     user: row_to_user(r)?,
-                    last_seen_i: r.get(11)?,
-                    expires_i: r.get(12)?,
-                    revoked_at: r.get(13)?,
-                    revoked_reason: r.get(14)?,
+                    last_seen_i: r.get(12)?,
+                    expires_i: r.get(13)?,
+                    revoked_at: r.get(14)?,
+                    revoked_reason: r.get(15)?,
                 })
             })
             .optional()
@@ -1804,7 +1841,7 @@ impl AuthDb {
 
         let sql = if q_trim.is_empty() {
             "SELECT u.sub, u.provider, u.username, u.email, u.name, u.picture,
-                    u.must_change_password, u.is_admin, u.disabled, u.created_at, u.last_login_at,
+                    u.must_change_password, u.is_admin, u.disabled, u.created_at, u.last_login_at, u.is_super_admin,
                     s.device_label, s.last_seen_at
              FROM users u
              LEFT JOIN sessions s ON s.user_sub = u.sub AND s.revoked_at IS NULL AND s.expires_at > ?1
@@ -1812,7 +1849,7 @@ impl AuthDb {
              LIMIT ?2 OFFSET ?3"
         } else {
             "SELECT u.sub, u.provider, u.username, u.email, u.name, u.picture,
-                    u.must_change_password, u.is_admin, u.disabled, u.created_at, u.last_login_at,
+                    u.must_change_password, u.is_admin, u.disabled, u.created_at, u.last_login_at, u.is_super_admin,
                     s.device_label, s.last_seen_at
              FROM users u
              LEFT JOIN sessions s ON s.user_sub = u.sub AND s.revoked_at IS NULL AND s.expires_at > ?1
@@ -1824,8 +1861,8 @@ impl AuthDb {
         let mut stmt = conn.prepare(sql).map_err(map_sql_err)?;
         let mapper = |r: &rusqlite::Row<'_>| {
             let user = row_to_user(r)?;
-            let dev: Option<String> = r.get(11)?;
-            let seen: Option<i64> = r.get(12)?;
+            let dev: Option<String> = r.get(12)?;
+            let seen: Option<i64> = r.get(13)?;
             let active_session = match (dev, seen) {
                 (Some(device_label), Some(ls)) => Some(ActiveSessionInfo {
                     device_label,
@@ -2077,6 +2114,198 @@ impl AuthDb {
         Ok(updated)
     }
 
+    pub(crate) fn admin_set_super_admin_flag(
+        &self,
+        actor_sub: &str,
+        identifier: &str,
+        is_super_admin: bool,
+        now: u64,
+    ) -> Result<UserRecord, AuthError> {
+        let user = self.resolve_unique_user(identifier)?;
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(map_sql_err)?;
+        if is_super_admin {
+            tx.execute(
+                "UPDATE users SET is_super_admin = 1, is_admin = 1 WHERE sub = ?1",
+                params![user.sub],
+            )
+            .map_err(map_sql_err)?;
+        } else {
+            tx.execute(
+                "UPDATE users SET is_super_admin = 0 WHERE sub = ?1",
+                params![user.sub],
+            )
+            .map_err(map_sql_err)?;
+        }
+        tx.execute(
+            "INSERT INTO admin_audit_log (actor_sub, target_sub, action, detail, created_at)
+             VALUES (?1, ?2, 'set_super_admin', ?3, ?4)",
+            params![
+                actor_sub,
+                user.sub,
+                if is_super_admin { "grant" } else { "revoke" },
+                now as i64
+            ],
+        )
+        .map_err(map_sql_err)?;
+        let sql = format!("SELECT {USER_SELECT_COLS} FROM users WHERE sub = ?1");
+        let updated = tx
+            .query_row(&sql, params![user.sub], row_to_user)
+            .map_err(map_sql_err)?;
+        tx.commit().map_err(map_sql_err)?;
+        Ok(updated)
+    }
+
+    pub(crate) fn super_admin_set_admin_by_sub(
+        &self,
+        actor_sub: &str,
+        target_sub: &str,
+        is_admin: bool,
+        now: u64,
+    ) -> Result<UserRecord, AuthError> {
+        if actor_sub == target_sub && !is_admin {
+            return Err(AuthError::InvalidInput(
+                "Tidak dapat mencabut hak admin sendiri.".into(),
+            ));
+        }
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(map_sql_err)?;
+        let sql = format!("SELECT {USER_SELECT_COLS} FROM users WHERE sub = ?1");
+        let Some(existing) = tx
+            .query_row(&sql, params![target_sub], row_to_user)
+            .optional()
+            .map_err(map_sql_err)?
+        else {
+            return Err(AuthError::NotFound("Akun tidak ditemukan.".into()));
+        };
+        if existing.is_super_admin_flag {
+            return Err(AuthError::Forbidden(
+                "Status super admin hanya dapat diubah lewat CLI VPS.".into(),
+            ));
+        }
+        tx.execute(
+            "UPDATE users SET is_admin = ?1 WHERE sub = ?2",
+            params![i64::from(is_admin), target_sub],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "INSERT INTO admin_audit_log (actor_sub, target_sub, action, detail, created_at)
+             VALUES (?1, ?2, 'set_admin', ?3, ?4)",
+            params![
+                actor_sub,
+                target_sub,
+                if is_admin { "grant" } else { "revoke" },
+                now as i64
+            ],
+        )
+        .map_err(map_sql_err)?;
+        let updated = tx
+            .query_row(&sql, params![target_sub], row_to_user)
+            .map_err(map_sql_err)?;
+        tx.commit().map_err(map_sql_err)?;
+        Ok(updated)
+    }
+
+    pub(crate) fn super_admin_create_local_admin(
+        &self,
+        actor_sub: &str,
+        name: &str,
+        username: &str,
+        email: &str,
+        custom_password: Option<&str>,
+        now: u64,
+    ) -> Result<(UserRecord, Option<String>), AuthError> {
+        let name = validate_name(name)?;
+        let username = normalize_username(username)?;
+        let email = normalize_email(email)?;
+        let (password, generated_temp) =
+            match custom_password.map(str::trim).filter(|s| !s.is_empty()) {
+                Some(pw) => {
+                    validate_password(pw)?;
+                    (pw.to_string(), None)
+                }
+                None => {
+                    let pw = random_temp_password_strict(10)?;
+                    (pw.clone(), Some(pw))
+                }
+            };
+        let sub = format!("local_{}", random_hex_strict(8)?);
+        let password_hash = hash_secret(&password)?;
+
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(map_sql_err)?;
+        let exists_username: bool = tx
+            .query_row(
+                "SELECT 1 FROM users WHERE username = ?1",
+                params![username],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(map_sql_err)?
+            .is_some();
+        if exists_username {
+            return Err(AuthError::Conflict("Username/NIM sudah terdaftar.".into()));
+        }
+        let exists_email: bool = tx
+            .query_row(
+                "SELECT 1 FROM users WHERE provider = 'local' AND email = ?1",
+                params![email],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(map_sql_err)?
+            .is_some();
+        if exists_email {
+            return Err(AuthError::Conflict("Email sudah terdaftar.".into()));
+        }
+        tx.execute(
+            "INSERT INTO users
+             (sub, provider, username, email, name, picture, password_hash, must_change_password, is_admin, is_super_admin, disabled, created_at, last_login_at)
+             VALUES (?1, 'local', ?2, ?3, ?4, '', ?5, 1, 1, 0, 0, ?6, ?6)",
+            params![sub, username, email, name, password_hash, now as i64],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "INSERT INTO admin_audit_log (actor_sub, target_sub, action, detail, created_at)
+             VALUES (?1, ?2, 'create_admin', ?3, ?4)",
+            params![actor_sub, sub, username, now as i64],
+        )
+        .map_err(map_sql_err)?;
+        tx.commit().map_err(map_sql_err)?;
+        Ok((
+            UserRecord {
+                sub,
+                provider: "local".into(),
+                username: Some(username),
+                email,
+                name,
+                picture: String::new(),
+                must_change_password: true,
+                is_admin_flag: true,
+                is_super_admin_flag: false,
+                disabled: false,
+                created_at: now,
+                last_login_at: now,
+            },
+            generated_temp,
+        ))
+    }
+
     pub(crate) fn admin_revoke_user_session(
         &self,
         actor_sub: &str,
@@ -2249,7 +2478,7 @@ mod tests {
             )
             .expect("register local");
         let admins = vec!["dosen@kampus.ac.id".to_string()];
-        assert!(!is_effective_admin(&local, &admins));
+        assert!(!is_effective_admin(&local, &admins, &[]));
 
         let google = db
             .upsert_google_user(
@@ -2260,7 +2489,10 @@ mod tests {
                 1_700_000_001,
             )
             .expect("upsert google");
-        assert!(is_effective_admin(&google, &admins));
+        assert!(is_effective_admin(&google, &admins, &[]));
+        assert!(!is_effective_super_admin(&local, &admins));
+        assert!(is_effective_super_admin(&google, &admins));
+        assert!(is_effective_admin(&google, &[], &admins));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2886,6 +3118,46 @@ mod tests {
             .expect("exact sub must succeed");
         assert_eq!(ok.sub, google.sub);
         assert!(ok.is_admin_flag);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_db_without_is_super_admin_migrates_cleanly() {
+        let dir = temp_dir("super_col_mig");
+        let db_path = dir.join("auth.db");
+        {
+            let conn = Connection::open(&db_path).expect("create old db");
+            conn.execute_batch(
+                "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                 CREATE TABLE users (
+                     sub TEXT PRIMARY KEY,
+                     provider TEXT NOT NULL CHECK (provider IN ('local', 'google')),
+                     username TEXT,
+                     email TEXT NOT NULL,
+                     name TEXT NOT NULL,
+                     picture TEXT NOT NULL DEFAULT '',
+                     password_hash TEXT,
+                     must_change_password INTEGER NOT NULL DEFAULT 0,
+                     is_admin INTEGER NOT NULL DEFAULT 0,
+                     disabled INTEGER NOT NULL DEFAULT 0,
+                     created_at INTEGER NOT NULL,
+                     last_login_at INTEGER NOT NULL
+                 );
+                 INSERT INTO users VALUES ('102294', 'google', NULL, 'owner@gmail.com', 'Owner', '', NULL, 0, 1, 0, 1700000000, 1700000000);",
+            )
+            .expect("init legacy schema");
+        }
+        let db = AuthDb::open(&dir).expect("reopen with migration");
+        let u = db.find_user_by_sub("102294").unwrap().unwrap();
+        assert!(u.is_admin_flag);
+        assert!(!u.is_super_admin_flag);
+
+        let sa = db
+            .admin_set_super_admin_flag("cli", "102294", true, 1_700_000_010)
+            .expect("grant super");
+        assert!(sa.is_super_admin_flag);
+        assert!(sa.is_admin_flag);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

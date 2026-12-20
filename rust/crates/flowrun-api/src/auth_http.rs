@@ -2,8 +2,8 @@ use std::net::TcpStream;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::auth_db::{
-    is_effective_admin, is_valid_token, AuthError, LoginOutcome, RateLimitBucket, SessionLookup,
-    UserRecord, PENDING_LOGIN_TTL_SECS, SESSION_TTL_SECS,
+    is_effective_admin, is_effective_super_admin, is_valid_token, AuthError, LoginOutcome,
+    RateLimitBucket, SessionLookup, UserRecord, PENDING_LOGIN_TTL_SECS, SESSION_TTL_SECS,
 };
 use crate::{
     clear_cookie_header, extract_cookie, json_error, load_oauth_config, query_param,
@@ -136,7 +136,8 @@ pub(crate) fn user_to_json(u: &UserRecord, ctx: &AuthContext) -> serde_json::Val
         "name": u.name,
         "picture": u.picture,
         "provider": u.provider,
-        "isAdmin": is_effective_admin(u, &ctx.admin_google_emails),
+        "isAdmin": is_effective_admin(u, &ctx.admin_google_emails, &ctx.super_admin_google_emails),
+        "isSuperAdmin": is_effective_super_admin(u, &ctx.super_admin_google_emails),
         "mustChangePassword": u.must_change_password,
     })
 }
@@ -1116,7 +1117,12 @@ pub(crate) fn handle_admin_route(
             "{\"error\":\"password_change_required\",\"message\":\"Ganti password sementara Anda terlebih dahulu.\"}",
         ));
     }
-    if !is_effective_admin(&actor, &ctx.admin_google_emails) {
+    let actor_is_super = is_effective_super_admin(&actor, &ctx.super_admin_google_emails);
+    if !is_effective_admin(
+        &actor,
+        &ctx.admin_google_emails,
+        &ctx.super_admin_google_emails,
+    ) {
         return Some(respond(
             stream,
             "403 Forbidden",
@@ -1159,7 +1165,8 @@ pub(crate) fn handle_admin_route(
                             "email": u.email,
                             "name": u.name,
                             "mustChangePassword": u.must_change_password,
-                            "isAdmin": is_effective_admin(&u, &ctx.admin_google_emails),
+                            "isAdmin": is_effective_admin(&u, &ctx.admin_google_emails, &ctx.super_admin_google_emails),
+                            "isSuperAdmin": is_effective_super_admin(&u, &ctx.super_admin_google_emails),
                             "disabled": u.disabled,
                             "createdAt": u.created_at,
                             "lastLoginAt": u.last_login_at,
@@ -1180,6 +1187,59 @@ pub(crate) fn handle_admin_route(
         });
     }
 
+    if method == "POST" && rest.trim_end_matches('/') == "admins" {
+        if !actor_is_super {
+            return Some(respond(
+                stream,
+                "403 Forbidden",
+                "application/json",
+                &json_error("Hanya super admin yang dapat membuat akun admin."),
+            ));
+        }
+        let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&req.body) else {
+            return Some(respond(
+                stream,
+                "400 Bad Request",
+                "application/json",
+                &json_error("Format JSON tidak valid."),
+            ));
+        };
+        let name = parsed.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let username = parsed
+            .get("username")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let email = parsed.get("email").and_then(|v| v.as_str()).unwrap_or("");
+        let password = parsed.get("password").and_then(|v| v.as_str());
+        return Some(
+            match ctx
+                .db
+                .super_admin_create_local_admin(&actor.sub, name, username, email, password, now)
+            {
+                Ok((u, temp_pw)) => {
+                    let body = serde_json::json!({
+                        "ok": true,
+                        "user": {
+                            "sub": u.sub,
+                            "provider": u.provider,
+                            "username": u.username,
+                            "email": u.email,
+                            "name": u.name,
+                            "disabled": u.disabled,
+                            "mustChangePassword": u.must_change_password,
+                            "isAdmin": true,
+                            "isSuperAdmin": false,
+                        },
+                        "tempPassword": temp_pw,
+                    })
+                    .to_string();
+                    respond(stream, "201 Created", "application/json", &body)
+                }
+                Err(e) => respond_auth_error(stream, e),
+            },
+        );
+    }
+
     if let Some(sub_rest) = rest.strip_prefix("users/") {
         let sub_rest = sub_rest.trim_end_matches('/');
         if let Some(target_sub) = sub_rest.strip_suffix("/reset-password") {
@@ -1198,6 +1258,18 @@ pub(crate) fn handle_admin_route(
                     "application/json",
                     &json_error("ID akun tidak valid."),
                 ));
+            }
+            if !actor_is_super {
+                if let Ok(Some(target_u)) = ctx.db.find_user_by_sub(target_sub) {
+                    if is_effective_super_admin(&target_u, &ctx.super_admin_google_emails) {
+                        return Some(respond(
+                            stream,
+                            "403 Forbidden",
+                            "application/json",
+                            &json_error("Akun super admin hanya dapat dikelola oleh super admin."),
+                        ));
+                    }
+                }
             }
             let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&req.body) else {
                 return Some(respond(
@@ -1289,6 +1361,18 @@ pub(crate) fn handle_admin_route(
                     &json_error("ID akun tidak valid."),
                 ));
             }
+            if !actor_is_super {
+                if let Ok(Some(target_u)) = ctx.db.find_user_by_sub(target_sub) {
+                    if is_effective_super_admin(&target_u, &ctx.super_admin_google_emails) {
+                        return Some(respond(
+                            stream,
+                            "403 Forbidden",
+                            "application/json",
+                            &json_error("Akun super admin hanya dapat dikelola oleh super admin."),
+                        ));
+                    }
+                }
+            }
             return Some(
                 match ctx
                     .db
@@ -1320,31 +1404,83 @@ pub(crate) fn handle_admin_route(
             };
             let new_email = parsed.get("email").and_then(|v| v.as_str());
             let disabled = parsed.get("disabled").and_then(|v| v.as_bool());
-            return Some(
-                match ctx
+            let set_admin = parsed.get("isAdmin").and_then(|v| v.as_bool());
+            let target_opt = match ctx.db.find_user_by_sub(target_sub) {
+                Ok(t) => t,
+                Err(e) => return Some(respond_auth_error(stream, e)),
+            };
+            let Some(target_u) = target_opt else {
+                return Some(respond(
+                    stream,
+                    "404 Not Found",
+                    "application/json",
+                    &json_error("Akun tidak ditemukan."),
+                ));
+            };
+            let target_is_super =
+                is_effective_super_admin(&target_u, &ctx.super_admin_google_emails);
+            if target_is_super && !actor_is_super {
+                return Some(respond(
+                    stream,
+                    "403 Forbidden",
+                    "application/json",
+                    &json_error("Akun super admin hanya dapat dikelola oleh super admin."),
+                ));
+            }
+            if set_admin.is_some() {
+                if !actor_is_super {
+                    return Some(respond(
+                        stream,
+                        "403 Forbidden",
+                        "application/json",
+                        &json_error("Hanya super admin yang dapat mengubah peran admin."),
+                    ));
+                }
+                if target_is_super {
+                    return Some(respond(
+                        stream,
+                        "403 Forbidden",
+                        "application/json",
+                        &json_error("Status super admin hanya dapat diubah lewat CLI VPS."),
+                    ));
+                }
+            }
+            let mut latest = target_u;
+            if new_email.is_some() || disabled.is_some() {
+                latest = match ctx
                     .db
                     .admin_update_user(&actor.sub, target_sub, new_email, disabled, now)
                 {
-                    Ok(u) => {
-                        let body = serde_json::json!({
-                            "ok": true,
-                            "user": {
-                                "sub": u.sub,
-                                "provider": u.provider,
-                                "username": u.username,
-                                "email": u.email,
-                                "name": u.name,
-                                "disabled": u.disabled,
-                                "mustChangePassword": u.must_change_password,
-                                "isAdmin": is_effective_admin(&u, &ctx.admin_google_emails),
-                            }
-                        })
-                        .to_string();
-                        respond(stream, "200 OK", "application/json", &body)
-                    }
-                    Err(e) => respond_auth_error(stream, e),
-                },
-            );
+                    Ok(u) => u,
+                    Err(e) => return Some(respond_auth_error(stream, e)),
+                };
+            }
+            if let Some(is_adm) = set_admin {
+                latest = match ctx
+                    .db
+                    .super_admin_set_admin_by_sub(&actor.sub, target_sub, is_adm, now)
+                {
+                    Ok(u) => u,
+                    Err(e) => return Some(respond_auth_error(stream, e)),
+                };
+            }
+            let u = latest;
+            let body = serde_json::json!({
+                "ok": true,
+                "user": {
+                    "sub": u.sub,
+                    "provider": u.provider,
+                    "username": u.username,
+                    "email": u.email,
+                    "name": u.name,
+                    "disabled": u.disabled,
+                    "mustChangePassword": u.must_change_password,
+                    "isAdmin": is_effective_admin(&u, &ctx.admin_google_emails, &ctx.super_admin_google_emails),
+                    "isSuperAdmin": is_effective_super_admin(&u, &ctx.super_admin_google_emails),
+                }
+            })
+            .to_string();
+            return Some(respond(stream, "200 OK", "application/json", &body));
         }
     }
 

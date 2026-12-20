@@ -123,6 +123,7 @@ pub struct AuthContext {
     pub(crate) data_root: PathBuf,
     pub(crate) email_sender: Option<Arc<dyn email::EmailSender>>,
     pub(crate) admin_google_emails: Vec<String>,
+    pub(crate) super_admin_google_emails: Vec<String>,
     pub(crate) invite_code: Option<String>,
     pub(crate) rate_limits: auth_db::RateLimitConfig,
     pub(crate) last_cleanup: AtomicU64,
@@ -142,13 +143,26 @@ impl AuthContext {
             .ok()
             .map(|x| x.trim().to_string())
             .filter(|x| !x.is_empty());
-        Self::new_custom(data_root, email_sender, admin_google_emails, invite_code)
+        let super_admin_google_emails = std::env::var("FLOWRUN_SUPER_ADMIN_EMAILS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|x| x.trim().to_ascii_lowercase())
+            .filter(|x| !x.is_empty())
+            .collect();
+        Self::new_custom(
+            data_root,
+            email_sender,
+            admin_google_emails,
+            super_admin_google_emails,
+            invite_code,
+        )
     }
 
     pub fn new_custom(
         data_root: PathBuf,
         email_sender: Option<Arc<dyn email::EmailSender>>,
         admin_google_emails: Vec<String>,
+        super_admin_google_emails: Vec<String>,
         invite_code: Option<String>,
     ) -> Result<Self, String> {
         let db = auth_db::AuthDb::open(&data_root)?;
@@ -159,6 +173,7 @@ impl AuthContext {
             data_root,
             email_sender,
             admin_google_emails,
+            super_admin_google_emails,
             invite_code: invite_code
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),

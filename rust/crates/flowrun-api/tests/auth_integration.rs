@@ -34,8 +34,14 @@ impl TestServer {
             None
         };
         let ctx = Arc::new(
-            AuthContext::new_custom(data_root.clone(), sender, admin_google_emails, invite_code)
-                .expect("build AuthContext"),
+            AuthContext::new_custom(
+                data_root.clone(),
+                sender,
+                admin_google_emails,
+                vec![],
+                invite_code,
+            )
+            .expect("build AuthContext"),
         );
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral");
         let addr = listener.local_addr().expect("local_addr");
@@ -557,4 +563,168 @@ fn admin_endpoints_enforce_rbac_and_manage_students() {
     let pv: serde_json::Value = serde_json::from_str(&patch_b).unwrap();
     assert_eq!(pv["user"]["email"], "budi.fix@kampus.ac.id");
     assert_eq!(pv["user"]["disabled"], true);
+}
+
+#[test]
+fn super_admin_manages_admins_and_is_protected_from_regular_admins() {
+    let srv = TestServer::start(true, vec![], None);
+
+    // 1. Register future Super Admin, Regular Admin (via promotion), and Student
+    let sa_reg = r#"{"name":"Super Owner","username":"owner","email":"owner@kampus.ac.id","password":"password123"}"#;
+    let (st, h_sa, b_sa) = srv.req(
+        "POST",
+        "/api/auth/register",
+        Some(sa_reg),
+        None,
+        "Chrome/130",
+    );
+    assert_eq!(st, 201, "{b_sa}");
+    let sa_sub = serde_json::from_str::<serde_json::Value>(&b_sa).unwrap()["user"]["sub"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let c_sa = find_cookie(&h_sa, "flowrun_session").unwrap();
+
+    let stu_reg = r#"{"name":"Student One","username":"2302001","email":"s1@kampus.ac.id","password":"password123"}"#;
+    let (st, h_stu, b_stu) = srv.req(
+        "POST",
+        "/api/auth/register",
+        Some(stu_reg),
+        None,
+        "Chrome/130",
+    );
+    assert_eq!(st, 201, "{b_stu}");
+    let stu_sub = serde_json::from_str::<serde_json::Value>(&b_stu).unwrap()["user"]["sub"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let c_stu = find_cookie(&h_stu, "flowrun_session").unwrap();
+
+    // 2. Grant super admin via real CLI
+    let args: Vec<String> = ["flowrun-api", "admin", "grant-super", "owner"]
+        .iter()
+        .map(|x| x.to_string())
+        .collect();
+    flowrun_api::run_admin_cli(&args, &srv.data_root)
+        .expect("handled")
+        .expect("grant-super ok");
+
+    let (_, _, me_sa) = srv.req("GET", "/api/auth/me", None, Some(&c_sa), "Chrome/130");
+    let me_v: serde_json::Value = serde_json::from_str(&me_sa).unwrap();
+    assert_eq!(me_v["user"]["isSuperAdmin"], true);
+    assert_eq!(me_v["user"]["isAdmin"], true);
+
+    // 3. Super admin creates a brand-new local admin with auto temp password
+    let create_body =
+        r#"{"name":"Admin Baru","username":"adminbaru","email":"adminbaru@kampus.ac.id"}"#;
+    let (st, _, cb) = srv.req(
+        "POST",
+        "/api/admin/admins",
+        Some(create_body),
+        Some(&c_sa),
+        "Chrome/130",
+    );
+    assert_eq!(st, 201, "create admin failed: {cb}");
+    let cv: serde_json::Value = serde_json::from_str(&cb).unwrap();
+    assert_eq!(cv["user"]["isAdmin"], true);
+    assert_eq!(cv["user"]["isSuperAdmin"], false);
+    assert_eq!(cv["user"]["mustChangePassword"], true);
+    assert_eq!(cv["tempPassword"].as_str().unwrap().len(), 10);
+
+    // 4. Super admin promotes student to regular admin
+    let (st, _, pb) = srv.req(
+        "PATCH",
+        &format!("/api/admin/users/{stu_sub}"),
+        Some(r#"{"isAdmin":true}"#),
+        Some(&c_sa),
+        "Chrome/130",
+    );
+    assert_eq!(st, 200, "promote failed: {pb}");
+    let pv: serde_json::Value = serde_json::from_str(&pb).unwrap();
+    assert_eq!(pv["user"]["isAdmin"], true);
+    assert_eq!(pv["user"]["isSuperAdmin"], false);
+
+    // 5. Regular admin CANNOT create admin, promote/demote, or touch super admin
+    assert_eq!(
+        srv.req(
+            "POST",
+            "/api/admin/admins",
+            Some(r#"{"name":"X","username":"xadm","email":"x@kampus.ac.id"}"#),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        srv.req(
+            "PATCH",
+            &format!("/api/admin/users/{stu_sub}"),
+            Some(r#"{"isAdmin":false}"#),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        srv.req(
+            "PATCH",
+            &format!("/api/admin/users/{sa_sub}"),
+            Some(r#"{"disabled":true}"#),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        srv.req(
+            "POST",
+            &format!("/api/admin/users/{sa_sub}/revoke-session"),
+            Some("{}"),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        srv.req(
+            "POST",
+            &format!("/api/admin/users/{sa_sub}/reset-password"),
+            Some(r#"{"mode":"temp_password"}"#),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+
+    // 6. Super admin cannot demote own super-admin role via web API
+    let st_self = srv
+        .req(
+            "PATCH",
+            &format!("/api/admin/users/{sa_sub}"),
+            Some(r#"{"isAdmin":false}"#),
+            Some(&c_sa),
+            "Chrome/130",
+        )
+        .0;
+    assert!(st_self == 400 || st_self == 403, "got {st_self}");
+
+    // 7. Super admin demotes student back to normal user -> student loses admin access
+    let (st, _, db_body) = srv.req(
+        "PATCH",
+        &format!("/api/admin/users/{stu_sub}"),
+        Some(r#"{"isAdmin":false}"#),
+        Some(&c_sa),
+        "Chrome/130",
+    );
+    assert_eq!(st, 200, "demote failed: {db_body}");
+    assert_eq!(
+        srv.req("GET", "/api/admin/users", None, Some(&c_stu), "Chrome/130")
+            .0,
+        403
+    );
 }

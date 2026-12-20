@@ -6,6 +6,8 @@ use crate::auth_db::{AuthDb, AuthError};
 const USAGE: &str = "Penggunaan:\n  \
   flowrun-api admin grant <username_or_email>\n  \
   flowrun-api admin revoke <username_or_email>\n  \
+  flowrun-api admin grant-super <username_or_email_or_sub>\n  \
+  flowrun-api admin revoke-super <username_or_email_or_sub>\n  \
   flowrun-api admin reset-password <username_or_email> [--password <pw>]\n  \
   flowrun-api admin set-email <username_or_email> <new_email>\n  \
   flowrun-api admin list [--query <q>]";
@@ -48,6 +50,21 @@ fn run_admin(args: &[String], data_root: &Path) -> Result<String, String> {
     let now = now_unix();
 
     match sub {
+        "grant-super" | "revoke-super" => {
+            let Some(identifier) = args.get(1) else {
+                return Err(USAGE.to_string());
+            };
+            let is_super = sub == "grant-super";
+            let user = db
+                .admin_set_super_admin_flag("cli", identifier, is_super, now)
+                .map_err(fmt_err)?;
+            let label = user.username.as_deref().unwrap_or(&user.email);
+            let status = if is_super { "diberikan" } else { "dicabut" };
+            Ok(format!(
+                "Hak super admin {status} untuk {label} ({}).",
+                user.sub
+            ))
+        }
         "grant" | "revoke" => {
             let Some(identifier) = args.get(1) else {
                 return Err(USAGE.to_string());
@@ -131,7 +148,9 @@ fn run_admin(args: &[String], data_root: &Path) -> Result<String, String> {
                     .map(|s| s.device_label)
                     .unwrap_or_else(|| "tidak aktif".into());
                 let mut flags = Vec::new();
-                if u.is_admin_flag {
+                if u.is_super_admin_flag {
+                    flags.push("super-admin");
+                } else if u.is_admin_flag {
                     flags.push("admin");
                 }
                 if u.disabled {

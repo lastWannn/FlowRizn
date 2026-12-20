@@ -2154,6 +2154,7 @@
         .adm-badge.local { background: #e0f2fe; color: #0369a1; }
         .adm-badge.google { background: #fef3c7; color: #92400e; }
         .adm-badge.admin { background: #ede9fe; color: #5b21b6; }
+        .adm-badge.super { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
         .adm-badge.warn { background: #ffedd5; color: #9a3412; }
         .adm-badge.off { background: #fee2e2; color: #991b1b; }
         .adm-device { font-size: 12px; color: #0f766e; }
@@ -2177,6 +2178,7 @@
         [data-theme="dark"] .adm-badge.local { background: #0c3550; color: #7dd3fc; }
         [data-theme="dark"] .adm-badge.google { background: #3f2b0d; color: #fcd34d; }
         [data-theme="dark"] .adm-badge.admin { background: #2e1a5a; color: #c4b5fd; }
+        [data-theme="dark"] .adm-badge.super { background: #452c09; color: #fcd34d; border: 1px solid #b45309; }
         [data-theme="dark"] .adm-badge.warn { background: #43200c; color: #fdba74; }
         [data-theme="dark"] .adm-badge.off { background: #45161b; color: #fca5a5; }
         [data-theme="dark"] .adm-device { color: #5eead4; }
@@ -9287,7 +9289,7 @@
                 const btnAdmin = document.createElement('button');
                 btnAdmin.type = 'button';
                 btnAdmin.className = 'ap-admin-btn';
-                btnAdmin.innerHTML = '<span class="material-icons">admin_panel_settings</span>Kelola Akun (Admin)';
+                btnAdmin.innerHTML = `<span class="material-icons">admin_panel_settings</span>${authUser.isSuperAdmin ? 'Kelola Akun (Super Admin)' : 'Kelola Akun (Admin)'}`;
                 btnAdmin.onclick = () => { hideAllMenus(); openAdminDialog(); };
                 accountPopover.append(btnAdmin);
             }
@@ -9801,7 +9803,9 @@
                     <div class="adm-toolbar">
                         <input type="search" class="fm-search adm-search" placeholder="Cari nama, username/NIM, atau email...">
                         <span class="adm-meta-count"></span>
+                        ${authUser.isSuperAdmin ? '<button type="button" class="fm-btn primary adm-new-admin-btn"><span class="material-icons">person_add</span>Buat Admin</button>' : ''}
                     </div>
+                    <div class="adm-create-box" style="display:none;margin-bottom:10px;"></div>
                     <div class="auth-error adm-global-err" style="display:none;margin-bottom:8px;"></div>
                     <div class="adm-list"></div>
                     <div class="adm-pager">
@@ -9816,6 +9820,95 @@
             const listEl = dlg.querySelector('.adm-list');
             const countEl = dlg.querySelector('.adm-meta-count');
             const errEl = dlg.querySelector('.adm-global-err');
+            const createBox = dlg.querySelector('.adm-create-box');
+            const newAdminBtn = dlg.querySelector('.adm-new-admin-btn');
+            if (newAdminBtn && createBox) {
+                newAdminBtn.onclick = () => {
+                    if (createBox.style.display !== 'none') {
+                        createBox.style.display = 'none';
+                        createBox.innerHTML = '';
+                        return;
+                    }
+                    createBox.style.display = 'block';
+                    createBox.innerHTML = `
+                        <div class="adm-row">
+                            <div class="adm-user-name">Buat Akun Admin Biasa</div>
+                            <form class="auth-form adm-create-form">
+                                <div class="auth-field"><label>Nama Lengkap</label><input type="text" name="name" required minlength="2" maxlength="80"></div>
+                                <div class="auth-field"><label>Username / NIM</label><input type="text" name="username" required minlength="3" maxlength="32" placeholder="huruf kecil, angka, ., _, -"></div>
+                                <div class="auth-field"><label>Email</label><input type="email" name="email" required maxlength="254"></div>
+                                <div class="auth-field"><label>Password awal (opsional, kosong = dibuat otomatis)</label><input type="text" name="password" minlength="8" maxlength="128" placeholder="Minimal 8 karakter atau biarkan kosong"></div>
+                                <div class="adm-actions">
+                                    <button type="submit" class="fm-btn primary adm-create-submit">Buat Admin</button>
+                                    <button type="button" class="fm-btn adm-create-cancel">Batal</button>
+                                </div>
+                            </form>
+                            <div class="adm-create-result"></div>
+                        </div>
+                    `;
+                    createBox.querySelector('.adm-create-cancel').onclick = () => {
+                        createBox.style.display = 'none';
+                        createBox.innerHTML = '';
+                    };
+                    const cform = createBox.querySelector('.adm-create-form');
+                    const cres = createBox.querySelector('.adm-create-result');
+                    cform.onsubmit = async e => {
+                        e.preventDefault();
+                        clearErr();
+                        const submitBtn = createBox.querySelector('.adm-create-submit');
+                        submitBtn.disabled = true;
+                        const payload = {
+                            name: cform.name.value.trim(),
+                            username: cform.username.value.trim(),
+                            email: cform.email.value.trim(),
+                        };
+                        if (cform.password.value.trim()) payload.password = cform.password.value;
+                        try {
+                            const r = await fetch('./api/admin/admins', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload),
+                            });
+                            const d = await r.json().catch(() => ({}));
+                            if (!r.ok) {
+                                showErr(d.message || d.error || 'Gagal membuat admin.');
+                                submitBtn.disabled = false;
+                                return;
+                            }
+                            cform.reset();
+                            submitBtn.disabled = false;
+                            cres.innerHTML = '';
+                            if (d.tempPassword) {
+                                const box = document.createElement('div');
+                                box.className = 'adm-temp-box';
+                                const lbl = document.createElement('span');
+                                lbl.textContent = 'Akun admin dibuat. Password sementara (tampil sekali):';
+                                const codeEl = document.createElement('span');
+                                codeEl.className = 'adm-temp-code';
+                                codeEl.textContent = d.tempPassword;
+                                const copyBtn = document.createElement('button');
+                                copyBtn.type = 'button';
+                                copyBtn.className = 'fm-btn';
+                                copyBtn.textContent = 'Salin';
+                                copyBtn.onclick = () => copyToClipboard(d.tempPassword, 'Password sementara disalin');
+                                box.append(lbl, codeEl, copyBtn);
+                                cres.append(box);
+                            } else {
+                                const infoBox = document.createElement('div');
+                                infoBox.className = 'auth-info';
+                                infoBox.textContent = 'Akun admin berhasil dibuat. Admin wajib mengganti password saat login pertama.';
+                                cres.append(infoBox);
+                            }
+                            toast('Akun admin dibuat', '#258139');
+                            await loadUsers();
+                        } catch (err) {
+                            showErr('Gagal menghubungi server: ' + err.message);
+                            submitBtn.disabled = false;
+                        }
+                    };
+                };
+            }
             const prevBtn = dlg.querySelector('.adm-prev');
             const nextBtn = dlg.querySelector('.adm-next');
             const pageLbl = dlg.querySelector('.adm-page-lbl');
@@ -9890,7 +9983,12 @@
                     provBadge.textContent = u.provider === 'local' ? 'Lokal' : 'Google';
                     nameLine.append(provBadge);
 
-                    if (u.isAdmin) {
+                    if (u.isSuperAdmin) {
+                        const sb = document.createElement('span');
+                        sb.className = 'adm-badge super';
+                        sb.textContent = 'Super Admin';
+                        nameLine.append(sb);
+                    } else if (u.isAdmin) {
                         const ab = document.createElement('span');
                         ab.className = 'adm-badge admin';
                         ab.textContent = 'Admin';
@@ -9915,7 +10013,7 @@
                     info.append(nameLine, subLine);
 
                     const devEl = document.createElement('div');
-                    if (u.activeSession) {
+                    if (u.activeSession && !(u.isSuperAdmin && !authUser.isSuperAdmin)) {
                         devEl.className = 'adm-device';
                         devEl.textContent = `Aktif: ${u.activeSession.deviceLabel} (${formatRelativeTimeId(u.activeSession.lastSeenAt)})`;
                     } else {
@@ -9935,7 +10033,7 @@
                         subpanel.style.display = 'none';
                     };
 
-                    if (u.provider === 'local') {
+                    if (u.provider === 'local' && !(u.isSuperAdmin && !authUser.isSuperAdmin)) {
                         const btnReset = document.createElement('button');
                         btnReset.type = 'button';
                         btnReset.className = 'fm-btn adm-btn-reset';
@@ -10094,6 +10192,46 @@
                     }
 
                     const isSelf = authUser && u.sub === authUser.sub;
+                    const targetProtected = !!u.isSuperAdmin && !authUser.isSuperAdmin;
+                    if (targetProtected) {
+                        acts.innerHTML = '<span class="adm-device idle">Dilindungi (Super Admin)</span>';
+                    }
+                    if (!targetProtected && authUser.isSuperAdmin && !isSelf && !u.isSuperAdmin) {
+                        const btnRole = document.createElement('button');
+                        btnRole.type = 'button';
+                        btnRole.className = 'fm-btn adm-btn-role';
+                        btnRole.innerHTML = u.isAdmin
+                            ? '<span class="material-icons">remove_moderator</span>Cabut Admin'
+                            : '<span class="material-icons">shield</span>Jadikan Admin';
+                        btnRole.onclick = () => {
+                            subpanel.style.display = 'flex';
+                            subpanel.innerHTML = `
+                                <div class="adm-actions" style="align-items:center;">
+                                    <span style="font-size:12.5px;">${u.isAdmin ? 'Cabut hak admin biasa dari akun ini?' : 'Jadikan akun ini admin biasa?'}</span>
+                                    <button type="button" class="fm-btn ${u.isAdmin ? 'danger' : 'primary'} adm-confirm-role">${u.isAdmin ? 'Ya, Cabut' : 'Ya, Jadikan Admin'}</button>
+                                    <button type="button" class="fm-btn adm-sub-close">Batal</button>
+                                </div>
+                            `;
+                            subpanel.querySelector('.adm-sub-close').onclick = closeSub;
+                            subpanel.querySelector('.adm-confirm-role').onclick = async () => {
+                                clearErr();
+                                const r = await fetch(`./api/admin/users/${encodeURIComponent(u.sub)}`, {
+                                    method: 'PATCH',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ isAdmin: !u.isAdmin }),
+                                });
+                                const d = await r.json().catch(() => ({}));
+                                if (!r.ok) {
+                                    showErr(d.message || d.error || 'Gagal mengubah peran admin.');
+                                    return;
+                                }
+                                toast(u.isAdmin ? 'Hak admin dicabut' : 'Akun dijadikan admin', '#258139');
+                                await loadUsers();
+                            };
+                        };
+                        acts.append(btnRole);
+                    }
                     const btnToggle = document.createElement('button');
                     btnToggle.type = 'button';
                     btnToggle.className = 'fm-btn ' + (u.disabled ? 'primary' : 'danger');
@@ -10128,7 +10266,7 @@
                             };
                         };
                     }
-                    acts.append(btnToggle);
+                    if (!targetProtected) acts.append(btnToggle);
 
                     row.append(top, acts, subpanel);
                     listEl.append(row);
