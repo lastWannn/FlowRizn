@@ -750,6 +750,59 @@ impl AuthDb {
             .optional()
             .map_err(map_sql_err)
     }
+
+    pub(crate) fn find_users_by_identifier_exact(
+        &self,
+        identifier: &str,
+    ) -> Result<Vec<UserRecord>, AuthError> {
+        let id_raw = identifier.trim();
+        let id_norm = id_raw.to_ascii_lowercase();
+        if id_norm.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+        let sql = format!(
+            "SELECT {USER_SELECT_COLS} FROM users
+             WHERE sub = ?1 OR username = ?2 OR email = ?2
+             ORDER BY created_at ASC"
+        );
+        let mut stmt = conn.prepare(&sql).map_err(map_sql_err)?;
+        let rows = stmt
+            .query_map(params![id_raw, id_norm], row_to_user)
+            .map_err(map_sql_err)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(map_sql_err)?);
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn resolve_unique_user(&self, identifier: &str) -> Result<UserRecord, AuthError> {
+        let matches = self.find_users_by_identifier_exact(identifier)?;
+        match matches.len() {
+            0 => Err(AuthError::NotFound("Akun tidak ditemukan.".into())),
+            1 => Ok(matches.into_iter().next().unwrap()),
+            _ => {
+                let list: Vec<String> = matches
+                    .iter()
+                    .map(|u| {
+                        let ulabel = u.username.as_deref().unwrap_or("-");
+                        format!(
+                            "{} (provider={}, username={ulabel}, email={})",
+                            u.sub, u.provider, u.email
+                        )
+                    })
+                    .collect();
+                Err(AuthError::Conflict(format!(
+                    "Identifier cocok dengan lebih dari satu akun. Gunakan sub secara tepat:\n{}",
+                    list.join("\n")
+                )))
+            }
+        }
+    }
 }
 
 pub(crate) const SESSION_TTL_SECS: u64 = 30 * 24 * 3600;
@@ -1455,6 +1508,14 @@ impl AuthDb {
         )
         .map_err(map_sql_err)?;
         let _ = conn.execute(
+            "DELETE FROM pending_logins WHERE user_sub = ?1",
+            params![user_sub],
+        );
+        let _ = conn.execute(
+            "UPDATE password_reset_codes SET used_at = ?1 WHERE user_sub = ?2 AND used_at IS NULL",
+            params![now as i64, user_sub],
+        );
+        let _ = conn.execute(
             "DELETE FROM rate_limits WHERE scope_key = ?1",
             params![RateLimitBucket::LoginFailAccount.scope_key(user_sub)],
         );
@@ -1462,6 +1523,7 @@ impl AuthDb {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub(crate) fn create_password_reset_code(
         &self,
         identifier: &str,
@@ -1557,11 +1619,99 @@ impl AuthDb {
         validate_password(new_password)?;
         let code_trim = code.trim();
         if code_trim.len() != 6 || !code_trim.bytes().all(|b| b.is_ascii_digit()) {
+            dummy_verify_secret(code_trim);
             return Err(AuthError::Unauthorized(
                 "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
             ));
         }
         let id_norm = identifier.trim().to_ascii_lowercase();
+
+        // TX1: locate active OTP & atomically reserve one attempt slot before releasing DB lock.
+        let candidate: Option<(String, i64, String)> = 'tx: {
+            let mut conn = self
+                .conn
+                .lock()
+                .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+            let tx = conn
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                .map_err(map_sql_err)?;
+            let user_sub: Option<String> = tx
+                .query_row(
+                    "SELECT sub FROM users
+                     WHERE provider = 'local' AND disabled = 0 AND (username = ?1 OR email = ?1)
+                     LIMIT 1",
+                    params![id_norm],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(map_sql_err)?;
+            let Some(user_sub) = user_sub else {
+                tx.commit().map_err(map_sql_err)?;
+                break 'tx None;
+            };
+            let row: Option<(i64, String, i64, i64, i64)> = tx
+                .query_row(
+                    "SELECT id, code_hash, attempts, max_attempts, expires_at
+                     FROM password_reset_codes
+                     WHERE user_sub = ?1 AND used_at IS NULL
+                     ORDER BY id DESC LIMIT 1",
+                    params![user_sub],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
+                .optional()
+                .map_err(map_sql_err)?;
+            let Some((code_id, code_hash, attempts, max_attempts, expires_i)) = row else {
+                tx.commit().map_err(map_sql_err)?;
+                return Err(AuthError::Unauthorized(
+                    "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
+                ));
+            };
+            if expires_i.max(0) as u64 <= now || attempts >= max_attempts {
+                tx.execute(
+                    "UPDATE password_reset_codes SET used_at = ?1 WHERE id = ?2",
+                    params![now as i64, code_id],
+                )
+                .map_err(map_sql_err)?;
+                tx.commit().map_err(map_sql_err)?;
+                return Err(AuthError::Unauthorized(
+                    "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
+                ));
+            }
+            let next_attempts = attempts.saturating_add(1);
+            tx.execute(
+                "UPDATE password_reset_codes SET attempts = ?1 WHERE id = ?2",
+                params![next_attempts, code_id],
+            )
+            .map_err(map_sql_err)?;
+            tx.commit().map_err(map_sql_err)?;
+            Some((user_sub, code_id, code_hash))
+        };
+
+        let Some((user_sub, code_id, code_hash)) = candidate else {
+            dummy_verify_secret(code_trim);
+            return Err(AuthError::Unauthorized(
+                "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
+            ));
+        };
+
+        // Run expensive Argon2id verification & hashing WITHOUT holding AuthDb mutex.
+        if !verify_secret(code_trim, &code_hash) {
+            let conn = self
+                .conn
+                .lock()
+                .map_err(|_| AuthError::Internal("lock auth.db rusak".into()))?;
+            let _ = conn.execute(
+                "UPDATE password_reset_codes SET used_at = ?1
+                 WHERE id = ?2 AND attempts >= max_attempts AND used_at IS NULL",
+                params![now as i64, code_id],
+            );
+            return Err(AuthError::Unauthorized(
+                "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
+            ));
+        }
+        let new_hash = hash_secret(new_password)?;
+
+        // TX2: commit reset only if code is still unused & unexpired.
         let mut conn = self
             .conn
             .lock()
@@ -1569,40 +1719,20 @@ impl AuthDb {
         let tx = conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
             .map_err(map_sql_err)?;
-
-        let user_sub: Option<String> = tx
+        let still_valid: Option<(i64, i64)> = tx
             .query_row(
-                "SELECT sub FROM users
-                 WHERE provider = 'local' AND disabled = 0 AND (username = ?1 OR email = ?1)
-                 LIMIT 1",
-                params![id_norm],
-                |r| r.get(0),
+                "SELECT attempts, expires_at FROM password_reset_codes WHERE id = ?1 AND used_at IS NULL",
+                params![code_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()
             .map_err(map_sql_err)?;
-        let Some(user_sub) = user_sub else {
+        let Some((_att, exp_i)) = still_valid else {
             return Err(AuthError::Unauthorized(
                 "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
             ));
         };
-
-        let row: Option<(i64, String, i64, i64, i64)> = tx
-            .query_row(
-                "SELECT id, code_hash, attempts, max_attempts, expires_at
-                 FROM password_reset_codes
-                 WHERE user_sub = ?1 AND used_at IS NULL
-                 ORDER BY id DESC LIMIT 1",
-                params![user_sub],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-            )
-            .optional()
-            .map_err(map_sql_err)?;
-        let Some((code_id, code_hash, attempts, max_attempts, expires_i)) = row else {
-            return Err(AuthError::Unauthorized(
-                "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
-            ));
-        };
-        if expires_i.max(0) as u64 <= now || attempts >= max_attempts {
+        if exp_i.max(0) as u64 <= now {
             tx.execute(
                 "UPDATE password_reset_codes SET used_at = ?1 WHERE id = ?2",
                 params![now as i64, code_id],
@@ -1613,25 +1743,6 @@ impl AuthDb {
                 "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
             ));
         }
-        if !verify_secret(code_trim, &code_hash) {
-            let next_attempts = attempts.saturating_add(1);
-            let exhaust = if next_attempts >= max_attempts {
-                Some(now as i64)
-            } else {
-                None
-            };
-            tx.execute(
-                "UPDATE password_reset_codes SET attempts = ?1, used_at = COALESCE(?2, used_at) WHERE id = ?3",
-                params![next_attempts, exhaust, code_id],
-            )
-            .map_err(map_sql_err)?;
-            tx.commit().map_err(map_sql_err)?;
-            return Err(AuthError::Unauthorized(
-                "Kode reset tidak valid atau sudah kedaluwarsa.".into(),
-            ));
-        }
-
-        let new_hash = hash_secret(new_password)?;
         tx.execute(
             "UPDATE password_reset_codes SET used_at = ?1 WHERE user_sub = ?2 AND used_at IS NULL",
             params![now as i64, user_sub],
@@ -1646,6 +1757,11 @@ impl AuthDb {
             "UPDATE sessions SET revoked_at = ?1, revoked_reason = 'password_reset'
              WHERE user_sub = ?2 AND revoked_at IS NULL",
             params![now as i64, user_sub],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "DELETE FROM pending_logins WHERE user_sub = ?1",
+            params![user_sub],
         )
         .map_err(map_sql_err)?;
         let _ = tx.execute(
@@ -1788,6 +1904,16 @@ impl AuthDb {
             params![now as i64, target_sub],
         )
         .map_err(map_sql_err)?;
+        tx.execute(
+            "DELETE FROM pending_logins WHERE user_sub = ?1",
+            params![target_sub],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "UPDATE password_reset_codes SET used_at = ?1 WHERE user_sub = ?2 AND used_at IS NULL",
+            params![now as i64, target_sub],
+        )
+        .map_err(map_sql_err)?;
         let _ = tx.execute(
             "DELETE FROM rate_limits WHERE scope_key = ?1",
             params![RateLimitBucket::LoginFailAccount.scope_key(target_sub)],
@@ -1861,6 +1987,11 @@ impl AuthDb {
             )
             .map_err(map_sql_err)?;
             tx.execute(
+                "UPDATE password_reset_codes SET used_at = ?1 WHERE user_sub = ?2 AND used_at IS NULL",
+                params![now as i64, target_sub],
+            )
+            .map_err(map_sql_err)?;
+            tx.execute(
                 "INSERT INTO admin_audit_log (actor_sub, target_sub, action, detail, created_at)
                  VALUES (?1, ?2, 'update_email', ?3, ?4)",
                 params![actor_sub, target_sub, email, now as i64],
@@ -1879,6 +2010,11 @@ impl AuthDb {
                     "UPDATE sessions SET revoked_at = ?1, revoked_reason = 'account_disabled'
                      WHERE user_sub = ?2 AND revoked_at IS NULL",
                     params![now as i64, target_sub],
+                )
+                .map_err(map_sql_err)?;
+                tx.execute(
+                    "DELETE FROM pending_logins WHERE user_sub = ?1",
+                    params![target_sub],
                 )
                 .map_err(map_sql_err)?;
             }
@@ -1909,9 +2045,7 @@ impl AuthDb {
         is_admin: bool,
         now: u64,
     ) -> Result<UserRecord, AuthError> {
-        let user = self
-            .find_user_by_identifier(identifier)?
-            .ok_or_else(|| AuthError::NotFound("Akun tidak ditemukan.".into()))?;
+        let user = self.resolve_unique_user(identifier)?;
         let mut conn = self
             .conn
             .lock()
@@ -1972,6 +2106,11 @@ impl AuthDb {
             "UPDATE sessions SET revoked_at = ?1, revoked_reason = 'admin_revoked'
              WHERE user_sub = ?2 AND revoked_at IS NULL",
             params![now as i64, target_sub],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "DELETE FROM pending_logins WHERE user_sub = ?1",
+            params![target_sub],
         )
         .map_err(map_sql_err)?;
         tx.execute(
@@ -2592,6 +2731,161 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM admin_audit_log", [], |r| r.get(0))
             .unwrap();
         assert!(audit_count >= 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn security_state_changes_revoke_pending_logins_and_unused_otps() {
+        let dir = temp_dir("stale_pending_otp");
+        let db = AuthDb::open(&dir).expect("open db");
+        let admin = db
+            .register_local_user(
+                "Admin",
+                "adm9",
+                "adm9@kampus.ac.id",
+                "adminPass123",
+                1_700_000_000,
+            )
+            .expect("reg admin");
+        let user = db
+            .register_local_user(
+                "Dewi",
+                "2301900",
+                "dewi@kampus.ac.id",
+                "passAwal123",
+                1_700_000_001,
+            )
+            .expect("reg user");
+        let _ = db
+            .begin_login_session(&user, None, "Chrome di Windows", "10.0.0.x", 1_700_000_002)
+            .expect("login A");
+
+        let p1 = match db
+            .begin_login_session(&user, None, "Safari di iPhone", "10.0.1.x", 1_700_000_003)
+            .expect("pending 1")
+        {
+            LoginOutcome::NeedsConfirmation { pending_token, .. } => pending_token,
+            _ => panic!("expected pending"),
+        };
+        let (_, otp1) = db
+            .create_password_reset_code("2301900", 1_700_000_004)
+            .expect("otp1")
+            .unwrap();
+        db.change_password(&user.sub, "passAwal123", "passBaru123", 1_700_000_005)
+            .expect("change pw");
+        assert!(
+            db.inspect_pending_login(&p1, 1_700_000_006)
+                .unwrap()
+                .is_none(),
+            "pending login survived change_password"
+        );
+        assert!(
+            db.consume_password_reset_code("2301900", &otp1, "passLain123", 1_700_000_006)
+                .is_err(),
+            "OTP survived change_password"
+        );
+
+        let p2 = match db
+            .begin_login_session(&user, None, "Edge di Windows", "10.0.2.x", 1_700_000_010)
+            .expect("pending 2")
+        {
+            LoginOutcome::NeedsConfirmation { pending_token, .. } => pending_token,
+            _ => panic!("expected pending"),
+        };
+        let (_, otp2) = db
+            .create_password_reset_code("2301900", 1_700_000_011)
+            .expect("otp2")
+            .unwrap();
+        let _ = db
+            .admin_reset_temp_password(&admin.sub, &user.sub, None, 1_700_000_012)
+            .expect("admin reset");
+        assert!(
+            db.inspect_pending_login(&p2, 1_700_000_013)
+                .unwrap()
+                .is_none(),
+            "pending login survived admin_reset_temp_password"
+        );
+        assert!(
+            db.consume_password_reset_code("2301900", &otp2, "passLain456", 1_700_000_013)
+                .is_err(),
+            "OTP survived admin_reset_temp_password"
+        );
+
+        let (_, otp3) = db
+            .create_password_reset_code("2301900", 1_700_000_020)
+            .expect("otp3")
+            .unwrap();
+        db.admin_update_user(
+            &admin.sub,
+            &user.sub,
+            Some("dewi.baru@kampus.ac.id"),
+            None,
+            1_700_000_021,
+        )
+        .expect("update email");
+        assert!(
+            db.consume_password_reset_code("2301900", &otp3, "passLain789", 1_700_000_022)
+                .is_err(),
+            "OTP survived email change"
+        );
+
+        let _ = db
+            .begin_login_session(&user, None, "Chrome di Windows", "10.0.0.x", 1_700_000_030)
+            .expect("relogin");
+        let p3 = match db
+            .begin_login_session(&user, None, "Firefox di Linux", "10.0.3.x", 1_700_000_031)
+            .expect("pending 3")
+        {
+            LoginOutcome::NeedsConfirmation { pending_token, .. } => pending_token,
+            _ => panic!("expected pending"),
+        };
+        db.admin_revoke_user_session(&admin.sub, &user.sub, 1_700_000_032)
+            .expect("revoke");
+        assert!(
+            db.inspect_pending_login(&p3, 1_700_000_033)
+                .unwrap()
+                .is_none(),
+            "pending login survived admin_revoke_user_session"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ambiguous_email_across_local_and_google_fails_cli_grant() {
+        let dir = temp_dir("ambig_grant");
+        let db = AuthDb::open(&dir).expect("open db");
+        let _local = db
+            .register_local_user(
+                "Penyusup",
+                "squatter",
+                "dosen@kampus.ac.id",
+                "password123",
+                1_700_000_000,
+            )
+            .expect("reg local");
+        let google = db
+            .upsert_google_user(
+                "888777666",
+                "dosen@kampus.ac.id",
+                "Dosen Asli",
+                "",
+                1_700_000_001,
+            )
+            .expect("upsert google");
+
+        let res = db.admin_set_admin_flag("cli", "dosen@kampus.ac.id", true, 1_700_000_002);
+        assert!(
+            matches!(res, Err(AuthError::Conflict(_))),
+            "ambiguous email must fail, got {res:?}"
+        );
+
+        let ok = db
+            .admin_set_admin_flag("cli", &google.sub, true, 1_700_000_003)
+            .expect("exact sub must succeed");
+        assert_eq!(ok.sub, google.sub);
+        assert!(ok.is_admin_flag);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

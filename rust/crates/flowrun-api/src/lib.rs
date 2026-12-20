@@ -227,6 +227,28 @@ struct Request {
     client_ip: String,
 }
 
+fn trusted_proxy_ip(peer_ip: &str) -> bool {
+    let Ok(addr) = peer_ip.parse::<std::net::IpAddr>() else {
+        return false;
+    };
+    if addr.is_loopback() {
+        return true;
+    }
+    std::env::var("FLOWRUN_TRUSTED_PROXIES")
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .any(|p| p == peer_ip)
+}
+
+fn validate_ip_str(raw: &str) -> Option<String> {
+    raw.trim()
+        .parse::<std::net::IpAddr>()
+        .ok()
+        .map(|ip| ip.to_string())
+}
+
 fn read_request(mut stream: &TcpStream) -> Option<Request> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
@@ -257,7 +279,7 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
     };
     let mut content_length = 0usize;
     let mut accept_gzip = false;
-    let mut is_https = false;
+    let mut forwarded_https = false;
     let mut cookie = String::new();
     let mut user_agent = String::new();
     let mut cf_ip = String::new();
@@ -279,10 +301,19 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
                 .next()
                 .is_some_and(|p| p.trim().eq_ignore_ascii_case("https"))
         {
-            is_https = true;
+            forwarded_https = true;
         }
-        if n.eq_ignore_ascii_case("cf-visitor") && v.contains("\"https\"") {
-            is_https = true;
+        if n.eq_ignore_ascii_case("cf-visitor")
+            && serde_json::from_str::<serde_json::Value>(v)
+                .ok()
+                .and_then(|j| {
+                    j.get("scheme")
+                        .and_then(|s| s.as_str())
+                        .map(|s| s.eq_ignore_ascii_case("https"))
+                })
+                .unwrap_or(false)
+        {
+            forwarded_https = true;
         }
         if n.eq_ignore_ascii_case("cookie") {
             if !cookie.is_empty() {
@@ -318,10 +349,12 @@ fn read_request(mut stream: &TcpStream) -> Option<Request> {
         .peer_addr()
         .map(|a| a.ip().to_string())
         .unwrap_or_default();
-    let client_ip = if !cf_ip.is_empty() {
-        cf_ip
-    } else if !xff_ip.is_empty() {
-        xff_ip
+    let from_proxy = trusted_proxy_ip(&peer_ip);
+    let is_https = from_proxy && forwarded_https;
+    let client_ip = if from_proxy {
+        validate_ip_str(&cf_ip)
+            .or_else(|| validate_ip_str(&xff_ip))
+            .unwrap_or(peer_ip)
     } else {
         peer_ip
     };
@@ -353,19 +386,33 @@ fn respond(
 
 std::thread_local! {
     static CURRENT_REQ_HTTPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static CURRENT_REQ_EMBED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-const EDITOR_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'";
+const EDITOR_CSP_BASE: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 fn security_headers(content_type: &str, is_https: bool) -> String {
-    let mut h = String::from(
-        "X-Content-Type-Options: nosniff\r\n         Referrer-Policy: strict-origin-when-cross-origin\r\n         Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n",
-    );
+    let is_embed = CURRENT_REQ_EMBED.with(|c| c.get());
+    security_headers_for(content_type, is_https, is_embed)
+}
+
+fn security_headers_for(content_type: &str, is_https: bool, is_embed: bool) -> String {
+    let mut h = String::new();
+    h.push_str("X-Content-Type-Options: nosniff\r\n");
+    h.push_str("Referrer-Policy: strict-origin-when-cross-origin\r\n");
+    h.push_str("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n");
     if is_https {
         h.push_str("Strict-Transport-Security: max-age=31536000; includeSubDomains\r\n");
     }
     if content_type.starts_with("text/html") {
-        h.push_str(&format!("Content-Security-Policy: {EDITOR_CSP}\r\n"));
+        if is_embed {
+            h.push_str(&format!("Content-Security-Policy: {EDITOR_CSP_BASE}\r\n"));
+        } else {
+            h.push_str(&format!(
+                "Content-Security-Policy: {EDITOR_CSP_BASE}; frame-ancestors 'self'\r\n"
+            ));
+            h.push_str("X-Frame-Options: SAMEORIGIN\r\n");
+        }
     } else if content_type.starts_with("application/json") {
         h.push_str("X-Frame-Options: DENY\r\n");
     }
@@ -454,8 +501,10 @@ fn respond_head_only(
 }
 
 fn redirect_head_only(stream: &mut TcpStream, location: &str) -> std::io::Result<()> {
+    let is_https = CURRENT_REQ_HTTPS.with(|c| c.get());
+    let sec = security_headers("text/plain; charset=utf-8", is_https);
     let head = format!(
-        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nCache-Control: no-store\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nCache-Control: no-store\r\n{sec}Content-Type: text/plain; charset=utf-8\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     );
     stream.write_all(head.as_bytes())
 }
@@ -467,6 +516,12 @@ fn handle(mut stream: TcpStream, ctx: &AuthContext) -> std::io::Result<()> {
         return Ok(());
     };
     CURRENT_REQ_HTTPS.with(|c| c.set(req.is_https));
+    let is_embed = req
+        .query
+        .split('&')
+        .any(|kv| kv == "view=1" || kv == "readonly=1")
+        && (req.path == "/" || req.path == "/index.html");
+    CURRENT_REQ_EMBED.with(|c| c.set(is_embed));
     let is_head = req.method == "HEAD";
     let method = if is_head { "GET" } else { req.method.as_str() };
     if let Some(res) = auth_http::handle_auth_route(&mut stream, &req, ctx) {
@@ -1966,36 +2021,53 @@ mod tests {
         h.join().unwrap();
 
         let h1 = r1.split_once("\r\n\r\n").unwrap().0;
+        let l1: Vec<&str> = h1.split("\r\n").collect();
         assert!(
-            h1.contains("X-Content-Type-Options: nosniff"),
-            "missing nosniff: {h1}"
+            l1.contains(&"X-Content-Type-Options: nosniff"),
+            "obs-fold/missing nosniff: {h1:?}"
         );
         assert!(
-            h1.contains("X-Frame-Options: DENY"),
-            "missing xfo on api: {h1}"
+            l1.contains(&"X-Frame-Options: DENY"),
+            "obs-fold/missing xfo on api: {h1:?}"
         );
         assert!(
-            h1.contains("Referrer-Policy: strict-origin-when-cross-origin"),
-            "missing rp: {h1}"
+            l1.contains(&"Referrer-Policy: strict-origin-when-cross-origin"),
+            "obs-fold/missing rp: {h1:?}"
         );
         assert!(
-            h1.contains("Strict-Transport-Security:"),
-            "missing hsts on https: {h1}"
+            l1.contains(&"Permissions-Policy: camera=(), microphone=(), geolocation=()"),
+            "obs-fold/missing pp: {h1:?}"
+        );
+        assert!(
+            l1.contains(&"Strict-Transport-Security: max-age=31536000; includeSubDomains"),
+            "missing hsts: {h1:?}"
         );
 
         let h2 = r2.split_once("\r\n\r\n").unwrap().0;
+        let l2: Vec<&str> = h2.split("\r\n").collect();
         assert!(
-            h2.contains("X-Content-Type-Options: nosniff"),
-            "missing nosniff html: {h2}"
+            l2.contains(&"X-Content-Type-Options: nosniff"),
+            "obs-fold/missing nosniff html: {h2:?}"
         );
         assert!(
-            h2.contains("Content-Security-Policy:"),
-            "missing csp html: {h2}"
+            l2.contains(&"X-Frame-Options: SAMEORIGIN"),
+            "normal editor html must set SAMEORIGIN: {h2:?}"
         );
-        assert!(h2.contains("wasm-unsafe-eval"), "csp must allow wasm: {h2}");
+        let csp = l2
+            .iter()
+            .find(|l| l.starts_with("Content-Security-Policy: "))
+            .expect("csp header");
         assert!(
-            !h2.contains("X-Frame-Options: DENY"),
-            "html must stay embeddable for share iframe: {h2}"
+            csp.contains("wasm-unsafe-eval"),
+            "csp must allow wasm: {csp}"
+        );
+        assert!(
+            csp.contains("frame-ancestors 'self'"),
+            "normal editor html must guard framing: {csp}"
+        );
+        assert!(
+            csp.contains("form-action 'self'"),
+            "csp must restrict form-action: {csp}"
         );
     }
 }

@@ -364,8 +364,16 @@ fn forgot_password_generic_message_and_503_when_unset() {
     assert_eq!(st1, 200);
     assert_eq!(st2, 200);
     assert_eq!(b1, b2);
+    let mut sent_len = 0;
+    for _ in 0..40 {
+        sent_len = srv.email.sent.lock().unwrap().len();
+        if sent_len >= 1 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
     let sent = srv.email.sent.lock().unwrap();
-    assert_eq!(sent.len(), 1);
+    assert_eq!(sent_len, 1);
     assert_eq!(sent[0].0, "tono@kampus.ac.id");
     assert_eq!(sent[0].2.len(), 6);
 }

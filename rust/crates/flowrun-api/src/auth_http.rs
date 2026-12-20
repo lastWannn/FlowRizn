@@ -13,6 +13,9 @@ use crate::{
 
 pub(crate) const SESSION_COOKIE_NAME: &str = "flowrun_session";
 pub(crate) const PENDING_COOKIE_NAME: &str = "flowrun_pending_login";
+const OAUTH_STATE_COOKIE_NAME: &str = "flowrun_oauth_state";
+static EMAIL_INFLIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+const MAX_EMAIL_INFLIGHT: usize = 8;
 const CLEANUP_INTERVAL_SECS: u64 = 600;
 
 fn now_secs() -> u64 {
@@ -36,6 +39,23 @@ fn maybe_cleanup(ctx: &AuthContext, now: u64) {
             .is_ok()
     {
         let _ = ctx.db.cleanup_expired(now);
+        let states_dir = ctx.data_root.join("oauth_states");
+        if let Ok(entries) = std::fs::read_dir(states_dir) {
+            for e in entries.flatten() {
+                let p = e.path();
+                if p.extension().and_then(|s| s.to_str()) != Some("json") {
+                    continue;
+                }
+                let expired = std::fs::read_to_string(&p)
+                    .ok()
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                    .and_then(|v| v.get("expiresAt").and_then(|x| x.as_u64()))
+                    .is_none_or(|exp| exp <= now);
+                if expired {
+                    let _ = std::fs::remove_file(&p);
+                }
+            }
+        }
     }
 }
 
@@ -227,7 +247,7 @@ pub(crate) fn handle_auth_route(
         ("POST", "/api/auth/reset-password") => Some(handle_reset_password(stream, req, ctx)),
         ("POST", "/api/auth/logout") => Some(handle_logout(stream, req, ctx)),
         ("POST", "/api/auth/google") => Some(handle_auth_google_token(stream, req, ctx)),
-        ("GET", "/auth/google") => Some(handle_oauth_google_start(stream, ctx)),
+        ("GET", "/auth/google") => Some(handle_oauth_google_start(stream, req, ctx)),
         ("GET", "/auth/google/callback") => Some(handle_oauth_google_callback(stream, req, ctx)),
         _ => None,
     }
@@ -726,10 +746,20 @@ fn handle_forgot_password(
                     &ctx.rate_limits,
                     now,
                 );
-                if let Ok(Some((user, code))) = ctx.db.create_password_reset_code(&identifier, now)
-                {
-                    if let Err(e) = sender.send_reset_otp(&user.email, &user.name, &code) {
-                        eprintln!("[email reset] gagal kirim OTP: {e}");
+                if let Ok((user, code)) = ctx.db.create_password_reset_code_for_sub(&u.sub, now) {
+                    if EMAIL_INFLIGHT.fetch_add(1, std::sync::atomic::Ordering::AcqRel)
+                        < MAX_EMAIL_INFLIGHT
+                    {
+                        let sender_c = std::sync::Arc::clone(sender);
+                        std::thread::spawn(move || {
+                            if let Err(e) = sender_c.send_reset_otp(&user.email, &user.name, &code)
+                            {
+                                eprintln!("[email reset] gagal kirim OTP: {e}");
+                            }
+                            EMAIL_INFLIGHT.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+                        });
+                    } else {
+                        EMAIL_INFLIGHT.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
                     }
                 }
             }
@@ -749,6 +779,15 @@ fn handle_reset_password(
     req: &Request,
     ctx: &AuthContext,
 ) -> std::io::Result<()> {
+    let now = now_secs();
+    if let Err(e) = ctx.db.check_rate_limit(
+        RateLimitBucket::LoginFailIp,
+        &req.client_ip,
+        &ctx.rate_limits,
+        now,
+    ) {
+        return respond_auth_error(stream, e);
+    }
     let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&req.body) else {
         return respond(
             stream,
@@ -771,7 +810,17 @@ fn handle_reset_password(
         .consume_password_reset_code(identifier, code, new_pw, now_secs())
     {
         Ok(()) => respond(stream, "200 OK", "application/json", "{\"ok\":true}"),
-        Err(e) => respond_auth_error(stream, e),
+        Err(e) => {
+            if matches!(e, AuthError::Unauthorized(_)) {
+                let _ = ctx.db.record_rate_limit_hit(
+                    RateLimitBucket::LoginFailIp,
+                    &req.client_ip,
+                    &ctx.rate_limits,
+                    now,
+                );
+            }
+            respond_auth_error(stream, e)
+        }
     }
 }
 
@@ -860,7 +909,11 @@ fn handle_auth_google_token(
     finish_login_for_user(stream, req, ctx, &user, now)
 }
 
-fn handle_oauth_google_start(stream: &mut TcpStream, ctx: &AuthContext) -> std::io::Result<()> {
+fn handle_oauth_google_start(
+    stream: &mut TcpStream,
+    req: &Request,
+    ctx: &AuthContext,
+) -> std::io::Result<()> {
     let cfg = load_oauth_config(&ctx.data_root);
     let Some(client_id) = cfg.google_client_id.as_deref() else {
         return crate::redirect(stream, "../?login_err=not_configured");
@@ -888,7 +941,11 @@ fn handle_oauth_google_start(stream: &mut TcpStream, ctx: &AuthContext) -> std::
         url_encode(&redirect_uri),
         url_encode(&state),
     );
-    crate::redirect(stream, &url)
+    redirect_extra(
+        stream,
+        &url,
+        &set_cookie_header(OAUTH_STATE_COOKIE_NAME, &state, 600, req.is_https),
+    )
 }
 
 fn handle_oauth_google_callback(
@@ -912,8 +969,13 @@ fn handle_oauth_google_callback(
     let Some(state) = query_param(&req.query, "state") else {
         return crate::redirect(stream, "../../?login_err=bad_state");
     };
-    if state.len() != 48 || !state.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return crate::redirect(stream, "../../?login_err=bad_state");
+    let state_cookie = extract_cookie(&req.cookie, OAUTH_STATE_COOKIE_NAME).unwrap_or("");
+    let clear_state = clear_cookie_header(OAUTH_STATE_COOKIE_NAME, req.is_https);
+    if state.len() != 48
+        || !state.bytes().all(|b| b.is_ascii_hexdigit())
+        || !ct_eq(state_cookie, &state)
+    {
+        return redirect_extra(stream, "../../?login_err=bad_state", &clear_state);
     }
     let state_path = ctx
         .data_root
@@ -995,21 +1057,29 @@ fn handle_oauth_google_callback(
         Ok(LoginOutcome::Authenticated { session_token, .. }) => redirect_extra(
             stream,
             "../../?login=ok",
-            &set_cookie_header(
-                SESSION_COOKIE_NAME,
-                &session_token,
-                SESSION_TTL_SECS,
-                req.is_https,
+            &format!(
+                "{}{}",
+                clear_state,
+                set_cookie_header(
+                    SESSION_COOKIE_NAME,
+                    &session_token,
+                    SESSION_TTL_SECS,
+                    req.is_https,
+                )
             ),
         ),
         Ok(LoginOutcome::NeedsConfirmation { pending_token, .. }) => redirect_extra(
             stream,
             "../../?pending_login=1",
-            &set_cookie_header(
-                PENDING_COOKIE_NAME,
-                &pending_token,
-                PENDING_LOGIN_TTL_SECS,
-                req.is_https,
+            &format!(
+                "{}{}",
+                clear_state,
+                set_cookie_header(
+                    PENDING_COOKIE_NAME,
+                    &pending_token,
+                    PENDING_LOGIN_TTL_SECS,
+                    req.is_https,
+                )
             ),
         ),
         Err(_) => crate::redirect(stream, "../../?login_err=session_error"),

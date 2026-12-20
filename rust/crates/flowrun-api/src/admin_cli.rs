@@ -78,10 +78,7 @@ fn run_admin(args: &[String], data_root: &Path) -> Result<String, String> {
                     _ => return Err(USAGE.to_string()),
                 }
             }
-            let user = db
-                .find_user_by_identifier(identifier)
-                .map_err(fmt_err)?
-                .ok_or_else(|| "Akun tidak ditemukan.".to_string())?;
+            let user = db.resolve_unique_user(identifier).map_err(fmt_err)?;
             let temp_pw = db
                 .admin_reset_temp_password("cli", &user.sub, custom_pw, now)
                 .map_err(fmt_err)?;
@@ -95,10 +92,7 @@ fn run_admin(args: &[String], data_root: &Path) -> Result<String, String> {
             let (Some(identifier), Some(new_email)) = (args.get(1), args.get(2)) else {
                 return Err(USAGE.to_string());
             };
-            let user = db
-                .find_user_by_identifier(identifier)
-                .map_err(fmt_err)?
-                .ok_or_else(|| "Akun tidak ditemukan.".to_string())?;
+            let user = db.resolve_unique_user(identifier).map_err(fmt_err)?;
             let updated = db
                 .admin_update_user("cli", &user.sub, Some(new_email), None, now)
                 .map_err(fmt_err)?;
