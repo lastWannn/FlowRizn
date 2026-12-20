@@ -351,6 +351,46 @@ fn respond(
     respond_extra(stream, status, content_type, "", body)
 }
 
+std::thread_local! {
+    static CURRENT_REQ_HTTPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+const EDITOR_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'";
+
+fn security_headers(content_type: &str, is_https: bool) -> String {
+    let mut h = String::from(
+        "X-Content-Type-Options: nosniff\r\n         Referrer-Policy: strict-origin-when-cross-origin\r\n         Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n",
+    );
+    if is_https {
+        h.push_str("Strict-Transport-Security: max-age=31536000; includeSubDomains\r\n");
+    }
+    if content_type.starts_with("text/html") {
+        h.push_str(&format!("Content-Security-Policy: {EDITOR_CSP}\r\n"));
+    } else if content_type.starts_with("application/json") {
+        h.push_str("X-Frame-Options: DENY\r\n");
+    }
+    h
+}
+
+fn respond_extra_opts(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    extra_headers: &str,
+    body: &str,
+    is_https: bool,
+    _is_html: bool,
+) -> std::io::Result<()> {
+    let sec = security_headers(content_type, is_https);
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-store, private\r\n{sec}{extra_headers}Content-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body.as_bytes())?;
+    Ok(())
+}
+
 fn respond_extra(
     stream: &mut TcpStream,
     status: &str,
@@ -358,13 +398,16 @@ fn respond_extra(
     extra_headers: &str,
     body: &str,
 ) -> std::io::Result<()> {
-    let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-store, private\r\n{extra_headers}Content-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    stream.write_all(head.as_bytes())?;
-    stream.write_all(body.as_bytes())?;
-    Ok(())
+    let is_https = CURRENT_REQ_HTTPS.with(|c| c.get());
+    respond_extra_opts(
+        stream,
+        status,
+        content_type,
+        extra_headers,
+        body,
+        is_https,
+        content_type.starts_with("text/html"),
+    )
 }
 
 /// 302 with a RELATIVE Location: works both behind the nginx `/flowrun/`
@@ -379,8 +422,10 @@ fn redirect_extra(
     extra_headers: &str,
 ) -> std::io::Result<()> {
     let body = format!("moved to {location}");
+    let is_https = CURRENT_REQ_HTTPS.with(|c| c.get());
+    let sec = security_headers("text/plain; charset=utf-8", is_https);
     let head = format!(
-        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nCache-Control: no-store\r\n{extra_headers}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nCache-Control: no-store\r\n{sec}{extra_headers}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes())?;
@@ -400,8 +445,10 @@ fn respond_head_only(
     content_type: &str,
     content_len: usize,
 ) -> std::io::Result<()> {
+    let is_https = CURRENT_REQ_HTTPS.with(|c| c.get());
+    let sec = security_headers(content_type, is_https);
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-store, private\r\nContent-Length: {content_len}\r\nConnection: close\r\n\r\n"
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: no-store, private\r\n{sec}Content-Length: {content_len}\r\nConnection: close\r\n\r\n"
     );
     stream.write_all(head.as_bytes())
 }
@@ -419,6 +466,7 @@ fn handle(mut stream: TcpStream, ctx: &AuthContext) -> std::io::Result<()> {
     let Some(req) = read_request(&stream) else {
         return Ok(());
     };
+    CURRENT_REQ_HTTPS.with(|c| c.set(req.is_https));
     let is_head = req.method == "HEAD";
     let method = if is_head { "GET" } else { req.method.as_str() };
     if let Some(res) = auth_http::handle_auth_route(&mut stream, &req, ctx) {
@@ -857,8 +905,10 @@ fn respond_bytes(
     } else {
         "no-cache, no-store, must-revalidate"
     };
+    let is_https = CURRENT_REQ_HTTPS.with(|c| c.get());
+    let sec = security_headers(content_type, is_https);
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: {cache}\r\nVary: Accept-Encoding\r\n{encoding}Content-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nCache-Control: {cache}\r\nVary: Accept-Encoding\r\n{sec}{encoding}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes())?;
@@ -1880,5 +1930,72 @@ mod tests {
         assert!(head.contains("immutable"));
         assert!(head.contains("Content-Length: 10"));
         assert!(body.is_empty());
+    }
+
+    #[test]
+    fn http_responses_include_security_headers() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let h = std::thread::spawn(move || {
+            let (mut s1, _) = listener.accept().expect("a1");
+            respond_extra_opts(&mut s1, "200 OK", "application/json", "", "{}", true, false)
+                .expect("w1");
+            drop(s1);
+            let (mut s2, _) = listener.accept().expect("a2");
+            respond_extra_opts(
+                &mut s2,
+                "200 OK",
+                "text/html; charset=utf-8",
+                "",
+                "<!doctype html>",
+                true,
+                true,
+            )
+            .expect("w2");
+        });
+        let mut r1 = String::new();
+        TcpStream::connect(addr)
+            .unwrap()
+            .read_to_string(&mut r1)
+            .unwrap();
+        let mut r2 = String::new();
+        TcpStream::connect(addr)
+            .unwrap()
+            .read_to_string(&mut r2)
+            .unwrap();
+        h.join().unwrap();
+
+        let h1 = r1.split_once("\r\n\r\n").unwrap().0;
+        assert!(
+            h1.contains("X-Content-Type-Options: nosniff"),
+            "missing nosniff: {h1}"
+        );
+        assert!(
+            h1.contains("X-Frame-Options: DENY"),
+            "missing xfo on api: {h1}"
+        );
+        assert!(
+            h1.contains("Referrer-Policy: strict-origin-when-cross-origin"),
+            "missing rp: {h1}"
+        );
+        assert!(
+            h1.contains("Strict-Transport-Security:"),
+            "missing hsts on https: {h1}"
+        );
+
+        let h2 = r2.split_once("\r\n\r\n").unwrap().0;
+        assert!(
+            h2.contains("X-Content-Type-Options: nosniff"),
+            "missing nosniff html: {h2}"
+        );
+        assert!(
+            h2.contains("Content-Security-Policy:"),
+            "missing csp html: {h2}"
+        );
+        assert!(h2.contains("wasm-unsafe-eval"), "csp must allow wasm: {h2}");
+        assert!(
+            !h2.contains("X-Frame-Options: DENY"),
+            "html must stay embeddable for share iframe: {h2}"
+        );
     }
 }
