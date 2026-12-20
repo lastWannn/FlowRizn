@@ -630,6 +630,7 @@ fn super_admin_manages_admins_and_is_protected_from_regular_admins() {
     assert_eq!(cv["user"]["isSuperAdmin"], false);
     assert_eq!(cv["user"]["mustChangePassword"], true);
     assert_eq!(cv["tempPassword"].as_str().unwrap().len(), 10);
+    let peer_adm_sub = cv["user"]["sub"].as_str().unwrap().to_string();
 
     // 4. Super admin promotes student to regular admin
     let (st, _, pb) = srv.req(
@@ -699,6 +700,66 @@ fn super_admin_manages_admins_and_is_protected_from_regular_admins() {
         )
         .0,
         403
+    );
+
+    // 5b. Regular admin CANNOT manage peer regular admin (PATCH, revoke, reset)
+    assert_eq!(
+        srv.req(
+            "PATCH",
+            &format!("/api/admin/users/{peer_adm_sub}"),
+            Some(r#"{"disabled":true}"#),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        srv.req(
+            "PATCH",
+            &format!("/api/admin/users/{peer_adm_sub}"),
+            Some(r#"{"email":"hijack@kampus.ac.id"}"#),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        srv.req(
+            "POST",
+            &format!("/api/admin/users/{peer_adm_sub}/revoke-session"),
+            Some("{}"),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        srv.req(
+            "POST",
+            &format!("/api/admin/users/{peer_adm_sub}/reset-password"),
+            Some(r#"{"mode":"temp_password"}"#),
+            Some(&c_stu),
+            "Chrome/130"
+        )
+        .0,
+        403
+    );
+    let (st_list, _, list_body) =
+        srv.req("GET", "/api/admin/users", None, Some(&c_stu), "Chrome/130");
+    assert_eq!(st_list, 200);
+    let lv: serde_json::Value = serde_json::from_str(&list_body).unwrap();
+    let sa_item = lv["users"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["sub"] == sa_sub)
+        .unwrap();
+    assert!(
+        sa_item["activeSession"].is_null(),
+        "super admin session must be hidden from regular admin"
     );
 
     // 6. Super admin cannot demote own super-admin role via web API

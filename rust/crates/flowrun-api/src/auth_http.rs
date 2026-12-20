@@ -1087,6 +1087,30 @@ fn handle_oauth_google_callback(
     }
 }
 
+fn protected_admin_target_reason(
+    actor_sub: &str,
+    actor_is_super: bool,
+    target_u: &UserRecord,
+    ctx: &AuthContext,
+) -> Option<&'static str> {
+    if actor_is_super {
+        return None;
+    }
+    if is_effective_super_admin(target_u, &ctx.super_admin_google_emails) {
+        return Some("Akun super admin hanya dapat dikelola oleh super admin.");
+    }
+    if target_u.sub != actor_sub
+        && is_effective_admin(
+            target_u,
+            &ctx.admin_google_emails,
+            &ctx.super_admin_google_emails,
+        )
+    {
+        return Some("Akun admin lain hanya dapat dikelola oleh super admin.");
+    }
+    None
+}
+
 pub(crate) fn handle_admin_route(
     stream: &mut TcpStream,
     req: &Request,
@@ -1152,12 +1176,19 @@ pub(crate) fn handle_admin_route(
                     .into_iter()
                     .map(|it| {
                         let u = it.user;
-                        let active = it.active_session.map(|s| {
-                            serde_json::json!({
-                                "deviceLabel": s.device_label,
-                                "lastSeenAt": s.last_seen_at,
+                        let is_protected =
+                            protected_admin_target_reason(&actor.sub, actor_is_super, &u, ctx)
+                                .is_some();
+                        let active = if is_protected {
+                            None
+                        } else {
+                            it.active_session.map(|s| {
+                                serde_json::json!({
+                                    "deviceLabel": s.device_label,
+                                    "lastSeenAt": s.last_seen_at,
+                                })
                             })
-                        });
+                        };
                         serde_json::json!({
                             "sub": u.sub,
                             "provider": u.provider,
@@ -1259,17 +1290,27 @@ pub(crate) fn handle_admin_route(
                     &json_error("ID akun tidak valid."),
                 ));
             }
-            if !actor_is_super {
-                if let Ok(Some(target_u)) = ctx.db.find_user_by_sub(target_sub) {
-                    if is_effective_super_admin(&target_u, &ctx.super_admin_google_emails) {
-                        return Some(respond(
-                            stream,
-                            "403 Forbidden",
-                            "application/json",
-                            &json_error("Akun super admin hanya dapat dikelola oleh super admin."),
-                        ));
-                    }
-                }
+            let target_opt = match ctx.db.find_user_by_sub(target_sub) {
+                Ok(t) => t,
+                Err(e) => return Some(respond_auth_error(stream, e)),
+            };
+            let Some(target_u) = target_opt else {
+                return Some(respond(
+                    stream,
+                    "404 Not Found",
+                    "application/json",
+                    &json_error("Akun tidak ditemukan."),
+                ));
+            };
+            if let Some(msg) =
+                protected_admin_target_reason(&actor.sub, actor_is_super, &target_u, ctx)
+            {
+                return Some(respond(
+                    stream,
+                    "403 Forbidden",
+                    "application/json",
+                    &json_error(msg),
+                ));
             }
             let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&req.body) else {
                 return Some(respond(
@@ -1361,17 +1402,27 @@ pub(crate) fn handle_admin_route(
                     &json_error("ID akun tidak valid."),
                 ));
             }
-            if !actor_is_super {
-                if let Ok(Some(target_u)) = ctx.db.find_user_by_sub(target_sub) {
-                    if is_effective_super_admin(&target_u, &ctx.super_admin_google_emails) {
-                        return Some(respond(
-                            stream,
-                            "403 Forbidden",
-                            "application/json",
-                            &json_error("Akun super admin hanya dapat dikelola oleh super admin."),
-                        ));
-                    }
-                }
+            let target_opt = match ctx.db.find_user_by_sub(target_sub) {
+                Ok(t) => t,
+                Err(e) => return Some(respond_auth_error(stream, e)),
+            };
+            let Some(target_u) = target_opt else {
+                return Some(respond(
+                    stream,
+                    "404 Not Found",
+                    "application/json",
+                    &json_error("Akun tidak ditemukan."),
+                ));
+            };
+            if let Some(msg) =
+                protected_admin_target_reason(&actor.sub, actor_is_super, &target_u, ctx)
+            {
+                return Some(respond(
+                    stream,
+                    "403 Forbidden",
+                    "application/json",
+                    &json_error(msg),
+                ));
             }
             return Some(
                 match ctx
@@ -1419,12 +1470,14 @@ pub(crate) fn handle_admin_route(
             };
             let target_is_super =
                 is_effective_super_admin(&target_u, &ctx.super_admin_google_emails);
-            if target_is_super && !actor_is_super {
+            if let Some(msg) =
+                protected_admin_target_reason(&actor.sub, actor_is_super, &target_u, ctx)
+            {
                 return Some(respond(
                     stream,
                     "403 Forbidden",
                     "application/json",
-                    &json_error("Akun super admin hanya dapat dikelola oleh super admin."),
+                    &json_error(msg),
                 ));
             }
             if set_admin.is_some() {

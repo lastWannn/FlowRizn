@@ -9966,6 +9966,8 @@
                     return;
                 }
                 for (const u of users) {
+                    const isSelf = authUser && u.sub === authUser.sub;
+                    const targetProtected = !authUser.isSuperAdmin && (!!u.isSuperAdmin || (!!u.isAdmin && !isSelf));
                     const row = document.createElement('div');
                     row.className = 'adm-row';
 
@@ -10013,7 +10015,7 @@
                     info.append(nameLine, subLine);
 
                     const devEl = document.createElement('div');
-                    if (u.activeSession && !(u.isSuperAdmin && !authUser.isSuperAdmin)) {
+                    if (u.activeSession && !targetProtected) {
                         devEl.className = 'adm-device';
                         devEl.textContent = `Aktif: ${u.activeSession.deviceLabel} (${formatRelativeTimeId(u.activeSession.lastSeenAt)})`;
                     } else {
@@ -10033,7 +10035,7 @@
                         subpanel.style.display = 'none';
                     };
 
-                    if (u.provider === 'local' && !(u.isSuperAdmin && !authUser.isSuperAdmin)) {
+                    if (u.provider === 'local' && !targetProtected) {
                         const btnReset = document.createElement('button');
                         btnReset.type = 'button';
                         btnReset.className = 'fm-btn adm-btn-reset';
@@ -10191,10 +10193,10 @@
                         acts.append(btnRevoke);
                     }
 
-                    const isSelf = authUser && u.sub === authUser.sub;
-                    const targetProtected = !!u.isSuperAdmin && !authUser.isSuperAdmin;
                     if (targetProtected) {
-                        acts.innerHTML = '<span class="adm-device idle">Dilindungi (Super Admin)</span>';
+                        acts.innerHTML = u.isSuperAdmin
+                            ? '<span class="adm-device idle">Dilindungi (Super Admin)</span>'
+                            : '<span class="adm-device idle">Dilindungi (Admin)</span>';
                     }
                     if (!targetProtected && authUser.isSuperAdmin && !isSelf && !u.isSuperAdmin) {
                         const btnRole = document.createElement('button');
