@@ -52,7 +52,7 @@ jobs:
           releaseBody: |
             ## FlowRizn Desktop v__VERSION__
 
-            Aplikasi desktop offline **FlowRizn** (berbasis Rust + WebAssembly + Tauri 2) untuk Windows dan Linux.
+            Aplikasi desktop offline **FlowRizn** (berbasis Rust + WebAssembly + Tauri 2) untuk Windows, Linux, dan macOS (Universal: Apple Silicon & Intel).
 
             - **Sepenuhnya offline & berbasis file `.flowrun`**: Buka, edit, simpan (`Ctrl+S`), ekspor PNG/SVG/PDF/HTML/kode sumber 13 bahasa, dan jalankan seluruh 11 template bawaan tanpa internet.
             - **Asosiasi file `.flowrun`**: klik ganda file `.flowrun` langsung membuka di FlowRizn.
@@ -62,6 +62,8 @@ jobs:
             > **Catatan upgrade dari FlowRun 0.1.0**: Karena nama dan identitas aplikasi berubah menjadi `FlowRizn` (`sbs.sltwn.flowrizn`), versi ini terpasang terpisah dari **FlowRun 0.1.0**. Anda dapat meng-*uninstall* FlowRun 0.1.0 secara manual setelah memasang versi ini.
 
             > **Catatan Windows SmartScreen**: Karena installer belum ditandatangani dengan sertifikat code-signing komersial, Windows SmartScreen dapat menampilkan peringatan *"Windows protected your PC"*. Klik **More info** → **Run anyway** untuk melanjutkan instalasi.
+
+            > **Catatan macOS Gatekeeper**: Karena build macOS (`.dmg` Universal) belum ditandatangani sertifikat Apple Developer / notarization, macOS dapat menampilkan peringatan aplikasi belum diverifikasi atau rusak. Setelah menyalin ke *Applications*, klik kanan **FlowRizn.app** → **Open** (atau jalankan `xattr -cr /Applications/FlowRizn.app` di Terminal).
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: ${{ env.HAS_KEY == 'true' }}
@@ -125,3 +127,46 @@ jobs:
           prerelease: false
           includeUpdaterJson: false
           args: ${{ env.HAS_KEY == 'true' && '--config tauri.linux.conf.json' || '--config tauri.linux.conf.json --config ci-no-updater.json' }}
+
+  release-macos:
+    name: Release macOS (DMG Universal)
+    runs-on: macos-latest
+    needs: release-linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches tauri.conf.json version
+        run: |
+          tagVer="${GITHUB_REF_NAME#desktop-v}"
+          confVer="$(python3 -c 'import json; print(json.load(open("rust/desktop/tauri.conf.json"))["version"])')"
+          echo "Tag version: $tagVer | tauri.conf.json version: $confVer"
+          if [ "$tagVer" != "$confVer" ]; then
+            echo "Tag version ($tagVer) does not match rust/desktop/tauri.conf.json ($confVer)" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/desktop
+
+      - name: Build and upload macOS DMG to GitHub Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: rust/desktop
+          tauriScript: npx --yes @tauri-apps/cli@2
+          tagName: ${{ github.ref_name }}
+          releaseName: "FlowRizn Desktop v__VERSION__"
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: false
+          args: --target universal-apple-darwin --config tauri.macos.conf.json --config ci-no-updater.json
