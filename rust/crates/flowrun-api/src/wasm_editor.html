@@ -2183,6 +2183,41 @@
         [data-theme="dark"] .adm-device.idle { color: #64748b; }
         [data-theme="dark"] .adm-subpanel { border-top-color: #2d4261; }
         [data-theme="dark"] .adm-temp-box { background: #0f2c1c; border-color: #1e633b; color: #86efac; }
+        .lp-sel-symbol {
+            padding: 2px 6px; border: 1px solid #cde0e7; border-radius: 4px;
+            font-size: 11.5px; background: #f7fbfd; color: #16323f;
+        }
+        [data-theme="dark"] .lp-sel-symbol {
+            background: #0b1322 !important; border-color: #2c4160 !important; color: #e2e8f0 !important;
+        }
+        [data-theme="dark"] .fm-body { background: #111a2c; color: #e2e8f0; }
+        [data-theme="dark"] .fm-btn {
+            background: #1a2940; border-color: #31486a; color: #e2e8f0;
+        }
+        [data-theme="dark"] .fm-btn:hover { background: #243957; border-color: #466692; color: #f8fafc; }
+        [data-theme="dark"] .fm-btn.primary {
+            background: #0284c7; border-color: #0284c7; color: #fff;
+        }
+        [data-theme="dark"] .fm-btn.primary:hover { background: #0369a1; border-color: #0369a1; }
+        [data-theme="dark"] .fm-btn.danger {
+            background: #3b171b; border-color: #7f1d1d; color: #fca5a5;
+        }
+        [data-theme="dark"] .fm-btn.danger:hover { background: #521e24; border-color: #b91c1c; color: #fecaca; }
+        [data-theme="dark"] .fm-btn:disabled {
+            background: #162033; border-color: #24334d; color: #64748b; opacity: 0.65; cursor: not-allowed;
+        }
+        [data-theme="dark"] .fm-close {
+            background: #1b2a42; border-color: #2f4566; color: #cbd5e1;
+        }
+        [data-theme="dark"] .fm-close:hover { background: #263b5c; color: #f8fafc; }
+        [data-theme="dark"] .fm-search {
+            background: #0b1322; border-color: #2c4160; color: #f1f5f9;
+        }
+        [data-theme="dark"] .fm-search::placeholder { color: #64748b; }
+        [data-theme="dark"] .fm-tab-group { background: #0d1626; }
+        [data-theme="dark"] .fm-tab { color: #94a3b8; }
+        [data-theme="dark"] .fm-tab.active { background: #1e2d45; color: #f8fafc; }
+        [data-theme="dark"] .fm-empty { color: #94a3b8; }
         @media (max-width: 600px) {
             .flowrun-admin-dialog { width: calc(100% - 12px); max-width: none; }
             .adm-actions .fm-btn { flex: 1 1 calc(50% - 6px); justify-content: center; }
@@ -8890,7 +8925,7 @@
         }
 
         function shareBaseUrl() {
-            // Works identically behind https://api.sltwn.sbs/flowrun/, https://sltwn.sbs/flowrun/, AND http://100.106.128.9:8088/
+            // Works identically behind reverse proxies (e.g. /flowrun/) and direct local hosts
             return new URL('.', location.href).href.replace(/\/$/, '');
         }
 
@@ -9006,6 +9041,45 @@
             sessionWatchTimer = setInterval(checkSession, 45000);
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') checkSession();
+            });
+        }
+
+        function openConfirmDialog({ title = 'Konfirmasi', message = '', confirmLabel = 'Ya', cancelLabel = 'Batal', danger = false } = {}) {
+            return new Promise(resolve => {
+                const dlg = document.querySelector('dialog.flowrun-notice-dialog');
+                if (!dlg) { resolve(false); return; }
+                let settled = false;
+                const done = val => {
+                    if (settled) return;
+                    settled = true;
+                    dlg.oncancel = null;
+                    if (dlg.open) dlg.close();
+                    resolve(val);
+                };
+                dlg.innerHTML = `
+                    <div class="fm-head">
+                        <h3><span class="material-icons">${danger ? 'warning_amber' : 'help_outline'}</span> <span class="cf-title"></span></h3>
+                        <button type="button" class="fm-close" title="Tutup"><span class="material-icons">close</span></button>
+                    </div>
+                    <div class="fm-body">
+                        <div class="auth-modal-box">
+                            <p class="auth-modal-desc cf-msg"></p>
+                            <div class="auth-actions-row">
+                                <button type="button" class="fm-btn cf-cancel"></button>
+                                <button type="button" class="fm-btn ${danger ? 'danger' : 'primary'} cf-ok"></button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                dlg.querySelector('.cf-title').textContent = title;
+                dlg.querySelector('.cf-msg').textContent = message;
+                dlg.querySelector('.cf-cancel').textContent = cancelLabel;
+                dlg.querySelector('.cf-ok').textContent = confirmLabel;
+                dlg.querySelector('.fm-close').onclick = () => done(false);
+                dlg.querySelector('.cf-cancel').onclick = () => done(false);
+                dlg.querySelector('.cf-ok').onclick = () => done(true);
+                dlg.oncancel = () => done(false);
+                if (!dlg.open) dlg.showModal();
             });
         }
 
@@ -10592,7 +10666,14 @@
                         delBtn.title = 'Hapus proyek';
                         delBtn.innerHTML = '<span class="material-icons">delete_outline</span>';
                         delBtn.onclick = async () => {
-                            if (!confirm(`Hapus proyek "${it.name}"?`)) return;
+                            const okDel = await openConfirmDialog({
+                                title: 'Hapus Proyek',
+                                message: `Hapus proyek "${it.name}" secara permanen?`,
+                                confirmLabel: 'Hapus',
+                                cancelLabel: 'Batal',
+                                danger: true,
+                            });
+                            if (!okDel) return;
                             const r = await fetch(`./api/programs/${encodeURIComponent(it.id)}`, {
                                 method: 'DELETE',
                                 credentials: 'same-origin',
@@ -10607,7 +10688,10 @@
                                 renderList();
                                 toast('Proyek dihapus', '#258139');
                             } else {
-                                toast('Gagal menghapus proyek', '#d32f2f');
+                                const errD = await r.json().catch(() => ({}));
+                                if (r.status === 401 && errD.revokedReason) { dlg.close(); handleSessionRevoked(errD.revokedReason); return; }
+                                if (r.status === 403 && errD.error === 'password_change_required') { dlg.close(); openForceChangePasswordDialog(); return; }
+                                toast(errD.message || 'Gagal menghapus proyek', '#d32f2f');
                             }
                         };
 
@@ -10946,7 +11030,7 @@
                 </div>
                 <div class="lp-row">
                     <span class="lp-row-label">Gaya Simbol</span>
-                    <select class="lp-sel-symbol" style="padding:2px 6px;border:1px solid #cde0e7;border-radius:4px;font-size:11.5px;background:#f7fbfd;color:#16323f;">
+                    <select class="lp-sel-symbol">
                         <option value="iso">ISO 5807 (Standar)</option>
                         <option value="classic">Klasik (gaya FlowRun asli)</option>
                     </select>
@@ -11779,6 +11863,7 @@
                     save: desktopSave,
                     open: desktopOpen,
                     openExport: () => openShareDialog('export'),
+                    openRecent: () => openLibraryDialog('saved'),
                     toast,
                 };
             }

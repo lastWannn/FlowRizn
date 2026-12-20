@@ -136,8 +136,7 @@ Do not begin UI replacement before U6 and U7 have their own acceptance evidence.
 
 ## Hosting
 
-The working copy lives on the HK VPS at `~/projects/flowrun-rust` (user `ubuntu`,
-tailnet `100.106.128.9`, ssh alias `hk`). GitHub `origin` = `lastWannn/FlowRizn` (renamed from `flowrun-rust`)
+The working copy lives on the HK VPS at `~/projects/flowrun-rust` (user `ubuntu`, private tailnet host). GitHub `origin` = `lastWannn/FlowRizn` (renamed from `flowrun-rust`)
 is the source of truth; branch `rust-wasm-rebuild`. From another host, do not build
 here: the older cargo on the default VPS cannot read the version-4 `Cargo.lock`
 (`requires -Znext-lockfile-bump`), which is a toolchain mismatch, not a corrupt lock.
